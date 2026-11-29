@@ -1,39 +1,58 @@
 # MuseScore Studio for Android
 
 把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7 的排谱与播放引擎交叉编译到 Android，
-界面复用上游的 QML 应用壳，另加一层面向触屏的平台适配。
+并为触屏重写应用壳。
 
 当前状态：arm64 APK 可以启动，能新建乐谱、渲染谱面、输入音符，能导入/导出
 MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 
+## 移动壳
+
+上游的界面是桌面程序的界面：菜单栏、页面标签栏、四组可停靠工具栏、左右两侧的
+面板区，全部按 1150×800 的窗口设计。手机横屏只有 392dp 高，把这些原样搬过来以后
+谱面只剩下一百多 dp，输入音符时还要先去找被裁掉的工具栏。
+
+所以 Android 版没有复用桌面壳，而是另写了一层
+（`patches/qml/android/mobile/`），只共用页面机制、谱面视图和面板组件：
+
+| 位置 | 内容 |
+|---|---|
+| 顶栏 | 返回、标题、撤销、重做、菜单 |
+| 中部 | `NotationView`，占满剩余空间；页签条在触摸壳里隐藏 |
+| 底部 | 音符条（仅输入模式）+ 走带条（播放、位置、速度） |
+| 抽屉 | Palettes / Properties / Layout 三个面板，按需从底下拉起 |
+| 菜单 | 打开、新建、保存、另存为、导出、发布、偏好设置 |
+
+音符条的按键排布也不同：桌面版靠键盘输入音名，手机上既没有键盘，也不可能
+把 40 多个命令塞进一行。所以第一行是音名键 `C D E F G A B` 和休止符
+（`command://notation/add-note/next-chord/*`），第二行是上游工具栏的时值、
+附点、变音、连音线、力度、声部，可横向滑动。
+
 ## 已验证
 
-在 Waydroid（LineageOS 20，x86_64 + arm64 转译）上：
+在 Waydroid（LineageOS 20，x86_64 + arm64 转译）上，2400×1080、440dpi 模拟手机：
 
-- 完整应用壳启动，Home / Score / Publish 页面切换正常
+- 启动进首页：只有最近乐谱与操作行，侧边菜单不再占用宽度
 - 新建乐谱向导：族与乐器列表、乐器搜索、Order 下拉
 - 谱面渲染：谱号、拍号、休止符、小节线、标题、页码，Bravura 与 Edwin 字体均正确
-- 音符输入：点谱面进入输入模式，敲 C/D/E 写入四分音符，状态栏显示
-  `Note; Pitch: E5; Duration: Quarter; Voice: 1; Measure: 1; Beat: 3; Staff 1 (Flute)`
-- 导入与导出：MSCZ / MusicXML(.mxl) / MIDI / PDF / PNG / SVG 双向可用，导出走系统
-  文件选择器，文件非空
-- 播放：顶部 transport 与命令栏都能播放，位置随时间推进；Mixer 里音轨显示
-  `MS Basic`，主输出电平表随音符跳动
+- 导入：系统文件选择器返回的 `content://` 先落到缓存再交给导入器，MSCZ/MusicXML/MIDI 均可
+- 音符输入：走带条最右的铅笔按钮（或按 N）进入输入模式，音符条随即出现；
+  点 `C`/`D` 写入当前时值的音符，蓝色光标随输入前进
+- 播放：走带条播放后位置推进、谱面自动跟随滚动；Mixer 里音轨显示 `MS Basic`
 - 触摸：单指在谱面上拖动即平移画布（不会误移动音符），点按选中、再次点按进入文本编辑；
   编辑文本时 Android 软键盘自动弹出，退出编辑时收起
-- 手机分辨率：activity 锁定横屏（`sensorLandscape`），命令栏按钮按宽度自动换行，
-  Scores 页边距与底部按钮行随宽度收缩，谱面的侧栏宽度在窄屏下从 300dp 收到 260dp；
-  命令栏最右的三点菜单可以开关 Palettes / Layout / Properties（dock 面板的 tab 在触摸构建里点不动）
 - 多语言：APK 内置全部 70 种语言的翻译（42MB `.qm`，编进二进制资源）。系统语言为
   简体中文时启动即中文；偏好设置 → 通用 → 语言 可在「系统默认」与各语言间切换，
   重启生效（中日英实测：中文界面、切到日本語后整壳日文、切回系统默认恢复中文）
 
 ## 未完成
 
-- 触屏细节：双指捏合缩放已在视图层接好，但尚未在真机触摸屏上验证
-- 横屏手机的顶部音符工具栏比屏幕宽：按钮已缩小到 28dp，并在最左侧提供一个
-  “更多”按钮，弹出可滚动的全部命令列表；工具栏本身还不会横向滑动
-- transport 右端与底部状态栏右端也有少量裁剪
+- 音符条只做了时值、变音、连音线、力度与声部；Add 菜单里的音符、区间、小节、文本框
+  还没有入口，需要从菜单打开 Palettes 面板
+- 钢琴键盘面板（`PianoKeyboardPanel`）还没接到触摸壳里，音高目前只能靠音名键
+- 输入音符时视图会重排，滚动位置不会跟随光标
+- 面板抽屉一次只显示一个面板，拖拽分割大小未做
+- 双指捏合缩放已在视图层接好，但尚未在真机触摸屏上验证
 - MIDI 输入输出
 - 音频输入的设备选择与延迟调优
 - 上游的简体中文翻译本身还不完整：谱面工具栏的 Parts / Automation、偏好设置的
@@ -101,18 +120,24 @@ Android 没有对应产物。
 - 播放引擎需要名为 `MS Basic` 的 SoundFont。Android 上没有可写的安装目录，
   `soundFontDirectories()` 增加应用私有目录，启动时把 APK 里的
   `assets/sound/MS Basic.sf3` 解包到 `<应用数据>/soundfonts/`，音频引擎随后扫描加载
-- Android 命令栏增加 Play 按钮，直接派发 `command://playback/play-toggle`
+- `AndroidCommandBar`：给触摸壳派发命令与切换页面的入口。命令走 `CommandQuery`
+  而不是裸 `Command`，否则只能命中 API 命令，UI 命令（`toggle-note-input/default`
+  这类别名）会被忽略且没有任何报错
+- 首启向导与欢迎对话框在 Android 上不再打开：两者都是固定尺寸的桌面窗口，
+  手机上被裁到无法完成
 - 触摸：`QMouseEvent::source() == Qt::MouseEventSynthesizedBySystem` 的拖动一律解释为
   平移画布，避免手指划过音符时改谱；文本编辑开始/结束时显式调用
   `QInputMethod::show()/hide()`，否则自绘谱面视图不会唤起软键盘
+- 导入缓存：系统选择器给的是 `content://.../document/17` 这种没有扩展名的 URI，
+  导入前要按 `OpenableColumns.DISPLAY_NAME`（退到 MIME 类型）补出文件名，
+  否则导入器一律报「未知文件类型」
 - Android 的默认 UI 字号从 12 提到 16（`UiConfiguration::defaultFontSize()`），
   否则按钮与列表文字在手机上过小
 - 手机分辨率：自定义 `android/AndroidManifest.xml` 把 activity 锁成
-  `sensorLandscape`；命令栏用 Flow 自动换行并带 Panels 菜单（dock 面板的 tab 在
-  触摸构建里点不动，改由命令栏直接派发 `command://dock/toggle`）；Scores 页边距与
-  底部按钮行随宽度收缩；谱面侧栏宽度在窄屏下从 300dp 收到 260dp
-- 音符工具栏：手机窄屏下按钮从 32dp 缩到 28dp，最左侧加“更多”按钮，弹出
-  可滚动的全部命令列表（工具栏本身仍不可横向滑动）
+  `sensorLandscape`；Scores 页边距与底部按钮行随宽度收缩
+- 触摸壳：新的 `Main.qml` 用 `MobileWindowContent` 取代桌面 `WindowContent`，
+  页面只保留 `musescore://home` 与 `musescore://notation` 两个；`NotationView`
+  增加 `compactMode`，隐藏页签条
 
 多语言：
 
