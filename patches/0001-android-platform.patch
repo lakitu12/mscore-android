@@ -1,0 +1,789 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8c6970c..d588472 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -230,7 +230,11 @@ endif(MUE_DOWNLOAD_SOUNDFONT)
+ 
+ set(FETCHCONTENT_BASE_DIR ${PROJECT_BINARY_DIR}/_deps)
+ 
+-include(SetupDependencies)
++if (OS_IS_ANDROID)
++    include(SetupAndroidDependencies)
++else()
++    include(SetupDependencies)
++endif()
+ 
+ ###########################################
+ # Add source tree
+@@ -241,7 +245,7 @@ if (MUSE_ENABLE_UNIT_TESTS)
+ endif()
+ 
+ add_subdirectory(share)
+-add_subdirectory(${MUSE_FRAMEWORK_SRC_PATH})
++add_subdirectory(${MUSE_FRAMEWORK_SRC_PATH} ${PROJECT_BINARY_DIR}/muse_framework)
+ add_subdirectory(src)
+ 
+ 
+diff --git a/SetupConfigure.cmake b/SetupConfigure.cmake
+index 428061d..84fca22 100644
+--- a/SetupConfigure.cmake
++++ b/SetupConfigure.cmake
+@@ -150,7 +150,8 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
+ 
+     #set(MUSE_MODULE_DIAGNOSTICS OFF)
+     set(MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT OFF)
+-    set(MUSE_MODULE_AUDIO_EXPORT ON)
++    # audio export needs ogg/flac/opus/lame/fdk-aac, which have no Android prebuilt
++    set(MUSE_MODULE_AUDIO_EXPORT OFF)
+     set(MUSE_MODULE_AUDIOPLUGINS OFF)
+     set(MUSE_MODULE_AUTOMATION OFF)
+     set(MUSE_MODULE_ACCESSIBILITY OFF)
+@@ -168,6 +169,10 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
+     set(MUSE_MODULE_WORKSPACE OFF)
+     set(MUSE_MODULE_TESTFLOW OFF)
+     set(MUSE_MODULE_TOURS OFF)
++    # audio export pulls in ogg/flac/opus/lame/fdk-aac, no prebuilt for Android
++    set(MUSE_MODULE_AUDIO_EXPORT OFF)
++    # draw the notation text through Qt instead of the msdfgen dependency
++    set(MUSE_MODULE_DRAW_USE_QTTEXTDRAW ON)
+ 
+     set(MUE_ENABLE_SPLASHSCREEN OFF)
+     set(MUE_ENABLE_CONSOLEAPP OFF)
+@@ -198,6 +203,90 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
+ 
+ endif()
+ 
++###########################################
++# CONFIGURE: Android App
++###########################################
++if(BUILD_CONFIGURATION STREQUAL "APP-ANDROID")
++    set(MUE_CONFIGURATION_IS_APPANDROID ON)
++    set(MUSE_CONFIGURATION_IS_WEB OFF)
++
++    set(QT_ADD_LINGUISTTOOLS OFF)
++    set(QT_QPROCESS_SUPPORTED OFF)
++
++    set(MUSE_MODULE_UI_SYSTEMDRAG_SUPPORTED OFF)
++    set(MUSE_MODULE_INTERACTIVE_SYNC_SUPPORTED OFF)
++
++    set(MUE_GENERAL_APP ON)
++    set(MUSE_MODULE_SHORTCUTS ON)
++    set(MUSE_MODULE_AUDIO ON)
++    set(MUSE_MODULE_MPE ON)
++    # AAudio calls back on its own thread, the engine needs its own worker
++    set(MUSE_MODULE_AUDIO_WORKMODE 3)
++
++    set(MUE_BUILD_APPSHELL_MODULE ON)
++    set(MUE_BUILD_PROJECT_MODULE ON)
++    set(MUE_BUILD_PROPERTIESPANEL_MODULE ON)
++    set(MUE_BUILD_INSTRUMENTSSCENE_MODULE ON)
++    set(MUE_BUILD_PALETTE_MODULE ON)
++    set(MUE_BUILD_PLAYBACK_MODULE ON)
++    set(MUE_BUILD_NOTATION_MODULE ON)
++    set(MUE_BUILD_NOTATIONSCENE_MODULE ON)
++    set(MUE_BUILD_PREFERENCES_MODULE ON)
++
++    set(MUSE_ENABLE_UNIT_TESTS OFF)
++
++    set(MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT OFF)
++    # audio export needs ogg/flac/opus/lame/fdk-aac, no Android prebuilt
++    set(MUSE_MODULE_AUDIO_EXPORT OFF)
++    set(MUSE_MODULE_AUDIOPLUGINS OFF)
++    set(MUSE_MODULE_AUTOMATION OFF)
++    set(MUSE_MODULE_ACCESSIBILITY OFF)
++    set(MUSE_MODULE_MIDI OFF)
++    set(MUSE_MODULE_MIDIREMOTE OFF)
++    set(MUSE_MODULE_MUSESAMPLER OFF)
++    set(MUSE_MODULE_NETWORK ON)
++    set(MUSE_MODULE_VST OFF)
++    set(MUSE_MODULE_CLOUD ON)
++    # Multilingual UI: the language list and the translated .qm files are
++    # packaged into the APK by src/app/CMakeLists.txt, see the Android branch.
++    set(MUSE_MODULE_LANGUAGES ON)
++    set(MUSE_MODULE_LEARN OFF)
++    set(MUSE_MODULE_MULTIWINDOWS OFF)
++    set(MUSE_MODULE_EXTENSIONS OFF)
++    set(MUSE_MODULE_UPDATE OFF)
++    set(MUSE_MODULE_WORKSPACE OFF)
++    set(MUSE_MODULE_TESTFLOW OFF)
++    set(MUSE_MODULE_TOURS OFF)
++
++    set(MUE_ENABLE_SPLASHSCREEN OFF)
++    set(MUE_ENABLE_CONSOLEAPP OFF)
++    set(MUE_BUILD_CONVERTER_MODULE OFF)
++    set(MUE_BUILD_PRINT_MODULE OFF)
++    set(MUE_BUILD_MUSESOUNDS_MODULE OFF)
++    set(MUE_BUILD_BRAILLE_MODULE OFF)
++    set(MUE_BUILD_MACOS_INTEGRATION OFF)
++
++    # Import/Export: keep what a tablet user needs, drop legacy formats
++    set(MUE_BUILD_IMPEXP_BB_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_BWW_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_CAPELLA_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_MIDI_MODULE ON)
++    set(MUE_BUILD_IMPEXP_MLSCORE_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_MNX_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_MUSEDATA_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_MUSICXML_MODULE ON)
++    set(MUE_BUILD_IMPEXP_OVE_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_AUDIOEXPORT_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_IMAGESEXPORT_MODULE ON)
++    set(MUE_BUILD_IMPEXP_GUITARPRO_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_MEI_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_VIDEOEXPORT_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_TABLEDIT_MODULE OFF)
++    set(MUE_BUILD_IMPEXP_LYRICS_MODULE OFF)
++
++    set(MUE_INSTALL_SOUNDFONT OFF)
++endif()
++
+ ###########################################
+ # CONFIGURE: VTest
+ ###########################################
+diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
+index 8ec4563..b47144c 100644
+--- a/src/app/CMakeLists.txt
++++ b/src/app/CMakeLists.txt
+@@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
+ 
+     set(EXECUTABLE_NAME MuseScoreStudio)
+ 
++elseif(OS_IS_ANDROID)
++
++    set(EXECUTABLE_NAME mscore)
++
+ elseif(OS_IS_FBSD)
+     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -L /usr/local/lib -lasound -lpthread")
+ 
+@@ -328,6 +332,7 @@ endif()
+ install(TARGETS MuseScoreStudio
+     BUNDLE  DESTINATION .
+     RUNTIME DESTINATION bin
++    LIBRARY DESTINATION lib
+ )
+ 
+ ###########################################
+@@ -447,6 +452,34 @@ elseif(OS_IS_WASM)
+         COMMENT "Install js api..."
+     )
+ 
++elseif(OS_IS_ANDROID)
++
++    # Android: assets and QML are packaged by androiddeployqt.
++    # QML modules are linked statically, so their type/registration plugins have
++    # to be pulled in explicitly or the engine finds no Muse.* modules at all.
++    qt_import_qml_plugins(MuseScoreStudio)
++
++    # Phone builds are locked to landscape: the application shell is laid out for
++    # wide windows and a portrait phone is too narrow for the toolbars and panels.
++    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
++        "${PROJECT_SOURCE_DIR}/android")
++
++    # Translations: there is no writable "share/locale" directory inside an APK,
++    # so the .qm files are linked into the binary as Qt resources instead (the
++    # languages config points at ":/locale" on Android). scripts/build.sh runs
++    # lrelease into ${CMAKE_BINARY_DIR}/android-locale before configuring.
++    file(GLOB _android_locale_qm "${CMAKE_BINARY_DIR}/android-locale/*.qm")
++    if (NOT _android_locale_qm)
++        message(WARNING "No .qm files in ${CMAKE_BINARY_DIR}/android-locale: "
++            "the Android build will only have English UI text. Run scripts/build.sh locale first.")
++    else()
++        qt_add_resources(MuseScoreStudio "android_locale"
++            PREFIX "/locale"
++            BASE "${CMAKE_BINARY_DIR}/android-locale"
++            FILES ${_android_locale_qm}
++        )
++    endif()
++
+ else()
+     message(FATAL_ERROR "Unsupported Platform: ${CMAKE_HOST_SYSTEM_NAME}")
+ endif()
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+index 93199b9..78a8662 100644
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -36,6 +36,14 @@
+ 
+ #include "log.h"
+ 
++#if defined(Q_OS_ANDROID)
++#include <android/log.h>
++#define MU_ANDROID_LOGD(tag, msg) __android_log_print(ANDROID_LOG_DEBUG, "MUSESCORE", "%s: %s", tag, msg)
++#define MU_STAGE(name) MU_ANDROID_LOGD("stage", name)
++#else
++#define MU_STAGE(name) do { } while (0)
++#endif
++
+ // C++20 check
+ // #include <concepts>
+ // #include <type_traits>
+@@ -87,7 +95,9 @@ int main(int argc, char** argv)
+ 
+     app_init_qrc();
+ 
++#ifndef Q_OS_ANDROID
+     qputenv("QT_STYLE_OVERRIDE", "Fusion");
++#endif
+     qputenv("QML_DISABLE_DISK_CACHE", "true");
+ 
+     // HACK: Workaround for crash #28840. This disables the incremental GC
+@@ -99,7 +109,7 @@ int main(int argc, char** argv)
+         qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
+     }
+ 
+-#ifdef Q_OS_LINUX
++#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+     if (qEnvironmentVariable("MU_QT_QPA_PLATFORM") != "offscreen") {
+         qputenv("QT_QPA_PLATFORMTHEME", "gtk3");
+     }
+@@ -190,16 +200,22 @@ int main(int argc, char** argv)
+ 
+     std::shared_ptr<muse::IApplication> app;
+     QMetaObject::invokeMethod(qapp, [qapp, &app, &opt]() {
++        MU_STAGE("creating app");
+         AppFactory f;
+         app = f.newApp(opt);
++        MU_STAGE("app created");
+         IF_ASSERT_FAILED(app) {
+             return;
+         }
+         app->showSplash();
+         QMetaObject::invokeMethod(qapp, [qapp, &app]() {
++            MU_STAGE("setup");
+             app->setup();
++            MU_STAGE("setup done");
+             QMetaObject::invokeMethod(qapp, [&app]() {
++                MU_STAGE("setupNewContext");
+                 app->setupNewContext();
++                MU_STAGE("setupNewContext done");
+ 
+ #ifndef QT_NO_SSL
+                 LOGI() << QString("SSL Info: supported: %1, build: %2, runtime: %3, active backend: %4, available backends: %5")
+@@ -216,6 +232,7 @@ int main(int argc, char** argv)
+     // ====================================================
+     // Run main loop
+     // ====================================================
++    MU_STAGE("event loop start");
+     int code = qapp->exec();
+ 
+     // ====================================================
+diff --git a/src/appshell/internal/appshellcommandscontroller.cpp b/src/appshell/internal/appshellcommandscontroller.cpp
+index 55b85ce..586d403 100644
+--- a/src/appshell/internal/appshellcommandscontroller.cpp
++++ b/src/appshell/internal/appshellcommandscontroller.cpp
+@@ -318,7 +318,7 @@ void AppshellCommandsController::doQuit(bool isAllInstances, const muse::io::pat
+         }
+ 
+         if (!applied) {
+-#if defined(Q_OS_LINUX)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+             platformInteractive()->revealInFileBrowser(installerPath);
+ #else
+             platformInteractive()->openUrl(QUrl::fromLocalFile(installerPath.toQString()));
+diff --git a/src/appshell/internal/startupscenario.cpp b/src/appshell/internal/startupscenario.cpp
+index 862a0b8..51cdd7f 100644
+--- a/src/appshell/internal/startupscenario.cpp
++++ b/src/appshell/internal/startupscenario.cpp
+@@ -236,10 +236,16 @@ void StartupScenario::showStartupDialogsIfNeed(StartupModeType modeType)
+     //! to show a MuseSounds update dialog (see ProjectActionsController::doFinishOpenProject). MuseSampler's update
+     //! dialog should be shown after the welcome dialog.
+     const auto showWelcomeDialogAndSamplerUpdateIfNeed = [this, modeType]() {
++#ifndef Q_OS_ANDROID
++        //! NOTE The first launch setup is a desktop wizard (theme previews, audio
++        //! device setup) sized for a 1150x800 window; on a phone it is clipped and
++        //! cannot be completed. The touch build starts with the default theme and
++        //! does not open it.
+         if (!configuration()->hasCompletedFirstLaunchSetup()) {
+             interactive()->open(FIRST_LAUNCH_SETUP_URI);
+             return;
+         }
++#endif
+ 
+         const Version welcomeDialogLastShownVersion(configuration()->welcomeDialogLastShownVersion());
+         const Version currentMuseScoreVersion(configuration()->museScoreVersion());
+@@ -269,6 +275,13 @@ void StartupScenario::showStartupDialogsIfNeed(StartupModeType modeType)
+ 
+ bool StartupScenario::shouldShowWelcomeDialog(StartupModeType modeType) const
+ {
++#ifdef Q_OS_ANDROID
++    //! NOTE The welcome dialog is a fixed size desktop window with a promo
++    //! carousel; on a phone it covers the whole screen and cannot be dismissed
++    //! comfortably. The touch build has no welcome dialog for now.
++    (void)modeType;
++    return false;
++#else
+     if (!configuration()->welcomeDialogShowOnStartup()) {
+         return false;
+     }
+@@ -283,6 +296,7 @@ bool StartupScenario::shouldShowWelcomeDialog(StartupModeType modeType) const
+ 
+     const Uri& startupUri = startupPageUri(modeType);
+     return interactive()->currentUri().val == startupUri;
++#endif
+ }
+ 
+ void StartupScenario::checkAndShowMuseSamplerStatusIfNeed()
+diff --git a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
+index a075fbf..37ee3f4 100644
+--- a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
++++ b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
+@@ -126,6 +126,27 @@ elseif(OS_IS_LIN OR OS_IS_FREEBSD)
+         QML_FILES
+             platform/linux/Main.qml
+     )
++elseif(OS_IS_ANDROID)
++    qt_target_qml_sources(appshell_qml
++        QML_FILES
++            platform/android/Main.qml
++            platform/android/CommandBar.qml
++            platform/android/mobile/MobileWindowContent.qml
++            platform/android/mobile/MobileHomePage.qml
++            platform/android/mobile/MobileHomeContent.qml
++            platform/android/mobile/MobileNotationPage.qml
++            platform/android/mobile/MobileNotationEditor.qml
++            platform/android/mobile/MobileTopBar.qml
++            platform/android/mobile/MobileTransportBar.qml
++            platform/android/mobile/MobileNotePad.qml
++            platform/android/mobile/MobilePanelSheet.qml
++            platform/android/mobile/MobileMainMenu.qml
++    )
++
++    target_sources(appshell_qml PRIVATE
++        platform/android/androidcommandbar.cpp
++        platform/android/androidcommandbar.h
++    )
+ else()
+     message(FATAL_ERROR "Unsupported OS")
+ endif()
+diff --git a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
+index af99832..118acfd 100644
+--- a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
++++ b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
+@@ -135,16 +135,26 @@ DockPage {
+         ArticulationsProfileEditorView {}
+     }
+ 
++    // MuseSounds is optional (it is a stub in reduced builds such as the
++    // Android port), so its devtools page is loaded by URL instead of being
++    // declared inline; declaring it inline would make the whole app shell fail
++    // to load when the module is absent.
+     Component {
+         id: musesoundsComp
+ 
+-        MuseSoundsDevTools {}
++        Loader {
++            source: "MuseSounds/MuseSoundsDevTools.qml"
++        }
+     }
+ 
++    // Extensions is an optional module as well; load it by URL for the same
++    // reason as the MuseSounds devtools page above.
+     Component {
+         id: extensionsComp
+ 
+-        ExtensionsListView {}
++        Loader {
++            source: "Extensions/ExtensionsListView.qml"
++        }
+     }
+ 
+     Component {
+diff --git a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
+index 50f18bd..1b7618d 100644
+--- a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
++++ b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
+@@ -90,7 +90,12 @@ DockPage {
+         Qt.callLater(pageModel.init)
+     }
+ 
+-    readonly property int verticalPanelDefaultWidth: 300
++    //! NOTE Phone screens are narrow: a 300dp panel leaves too little room for the
++    //! score, so shrink it. The panel can still be resized by the user.
++    readonly property int verticalPanelDefaultWidth: root.width < 1000 ? 260 : 300
++
++    //! NOTE The note input toolbar uses two rows of smaller buttons on phone screens.
++    readonly property bool compactToolBars: Qt.platform.os === "android" && Screen.width < 1000
+ 
+     readonly property int horizontalPanelMinHeight: 100
+     readonly property int horizontalPanelMaxHeight: 520
+diff --git a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
+index fb476f6..63f8a03 100644
+--- a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
++++ b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
+@@ -81,6 +81,8 @@ public:
+ 
+     Q_INVOKABLE QString statusBarName() const;
+ 
++    Q_INVOKABLE void toggleDock(const QString& name);
++
+ signals:
+     void isNavigatorVisibleChanged();
+     void isBraillePanelVisibleChanged();
+@@ -88,8 +90,6 @@ signals:
+ private:
+     void onNotationChanged();
+ 
+-    void toggleDock(const QString& name);
+-
+     void scheduleUpdatePercussionPanelVisibility();
+     void doUpdatePercussionPanelVisibility();
+ 
+diff --git a/src/engraving/dom/masterscore.cpp b/src/engraving/dom/masterscore.cpp
+index 1b1a3f8..f649a1a 100644
+--- a/src/engraving/dom/masterscore.cpp
++++ b/src/engraving/dom/masterscore.cpp
+@@ -79,7 +79,7 @@ MasterScore::MasterScore(const muse::modularity::ContextPtr& iocCtx, std::weak_p
+     metaTags().insert({ u"platform", u"Microsoft Windows" });
+ #elif defined(Q_OS_MAC)
+     metaTags().insert({ u"platform", u"Apple Macintosh" });
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     metaTags().insert({ u"platform", u"Linux" });
+ #else
+     metaTags().insert({ u"platform", u"Unknown" });
+diff --git a/src/musesounds/internal/musesoundsconfiguration.cpp b/src/musesounds/internal/musesoundsconfiguration.cpp
+index 4354a61..f9a2066 100644
+--- a/src/musesounds/internal/musesoundsconfiguration.cpp
++++ b/src/musesounds/internal/musesoundsconfiguration.cpp
+@@ -47,7 +47,7 @@ static QString osCode()
+     return "win";
+ #elif defined(Q_OS_MAC)
+     return "mac";
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     return "linux";
+ #else
+     UNREACHABLE;
+diff --git a/src/notation/internal/engravingfontscontroller.cpp b/src/notation/internal/engravingfontscontroller.cpp
+index 5c17775..c01ba67 100644
+--- a/src/notation/internal/engravingfontscontroller.cpp
++++ b/src/notation/internal/engravingfontscontroller.cpp
+@@ -57,10 +57,14 @@ void EngravingFontsController::scanAllDirectories() const
+ #elif defined(Q_OS_MACOS)
+     // MacOS is correctly handled by Qt
+     QStringList globalFontsPaths = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).first(2);
+-#elif defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     // On Unix systems, we want $XDG_DATA_HOME (user-specific) and $XDG_DATA_DIRS (system-wide)
+     QStringList globalFontsPaths { qgetenv("XDG_DATA_HOME") };
+     globalFontsPaths.append(QString::fromLocal8Bit(qgetenv("XDG_DATA_DIRS")).split(':'));
++#elif defined(Q_OS_ANDROID)
++    // Android apps have no access to a system-wide SMuFL font directory: the
++    // bundled fonts are packaged as resources and the user folder is enough.
++    QStringList globalFontsPaths;
+ #endif
+ 
+     // The first location is the user-wide location, so we should iterate in reverse order so that
+diff --git a/src/notation/internal/notationconfiguration.cpp b/src/notation/internal/notationconfiguration.cpp
+index 7bc049d..7d28a22 100644
+--- a/src/notation/internal/notationconfiguration.cpp
++++ b/src/notation/internal/notationconfiguration.cpp
+@@ -249,7 +249,7 @@ void NotationConfiguration::init()
+     if (!userStylesPath().empty()) {
+         fileSystem()->makePath(userStylesPath());
+ 
+-#if !defined(Q_OS_LINUX)
++#if !(defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+         // Create shortcut or symlink to global styles folder. Doesn't overwrite an existing file
+         // or link, which means it won't work on Linux because the global styles folder is inside
+         // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
+index 1e4cfe2..efdf238 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
++++ b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
+@@ -49,6 +49,10 @@ FocusScope {
+ 
+     property alias defaultNavigationControl: fakeNavCtrl
+ 
++    //! NOTE Phones show one score at a time and have no room for a tab strip,
++    //! so the touch shell hides the notation switch panel.
++    property bool compactMode: false
++
+     readonly property alias navigationSection: navSec
+     readonly property alias navigationOrderEnd: searchPopup.navigationOrderEnd
+ 
+@@ -79,6 +83,7 @@ FocusScope {
+         NotationSwitchPanel {
+             id: tabPanel
+             Layout.fillWidth: true
++            compactMode: root.compactMode
+ 
+             navigationPanel.section: navSec
+             navigationPanel.order: 1
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
+index f778de5..836164c 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
++++ b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
+@@ -23,6 +23,7 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import QtQuick.Controls
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -38,9 +39,17 @@ Item {
+     property int maximumWidth: 0
+     property int maximumHeight: 0
+ 
++    //! NOTE Phone screens are too narrow for a single row of note input buttons.
++    //! Lay them out in two rows and use slightly smaller cells, so the whole
++    //! toolbar fits without scrolling.
++    readonly property bool compactTwoRows: Qt.platform.os === "android" && Screen.width < 1000
++
+     width: gridView.isHorizontal ? childrenRect.width : 76
+     height: !gridView.isHorizontal ? childrenRect.height : 40
+ 
++    implicitWidth: width
++    implicitHeight: height
++
+     property NavigationPanel navigationPanel: NavigationPanel {
+         name: "NoteInputBar"
+         enabled: root.enabled && root.visible
+@@ -86,12 +95,15 @@ Item {
+     GridViewSectional {
+         id: gridView
+ 
++        //! NOTE Leave room for the "more" button on phone layouts.
++        x: root.compactTwoRows ? gridView.cellWidth : 0
++
+         sectionRole: "section"
+ 
+         rowSpacing: 4
+         columnSpacing: 4
+ 
+-        cellWidth: 32
++        cellWidth: root.compactTwoRows ? 28 : 32
+         cellHeight: cellWidth
+ 
+         sectionWidth: isHorizontal ? 1 : width
+@@ -178,6 +190,67 @@ Item {
+         }
+     }
+ 
++    //! NOTE On phones the toolbar is wider than the screen, so the rightmost buttons
++    //! are cut off. This button opens a scrollable list of every note input command.
++    PopupButton {
++        id: moreButton
++
++        anchors.left: parent.left
++        anchors.verticalCenter: root.verticalCenter
++
++        width: gridView.cellWidth
++        height: gridView.cellHeight
++
++        visible: root.compactTwoRows && gridView.isHorizontal
++
++        icon: IconCode.MENU_THREE_DOTS
++        iconFont: ui.theme.toolbarIconsFont
++        toolTipTitle: qsTrc("notation", "More")
++        toolTipDescription: qsTrc("notation", "All note input tools")
++        transparent: true
++
++        enabled: noteInputModel.isInputAllowed
++
++        navigation.panel: root.navigationPanel
++        navigation.order: 101
++        navigation.accessible.name: qsTrc("notation", "More note input tools")
++
++        onClicked: morePopup.open()
++    }
++
++    Popup {
++        id: morePopup
++
++        parent: moreButton
++        y: moreButton.height + 2
++        width: 260
++        height: 360
++        padding: 4
++
++        contentItem: ListView {
++            id: moreList
++
++            clip: true
++            model: noteInputModel
++
++            delegate: FlatButton {
++                required property var model
++
++                width: moreList.width
++                height: 36
++
++                text: Boolean(model.item) ? model.item.title : ""
++
++                onClicked: {
++                    if (Boolean(model.item)) {
++                        noteInputModel.handleMenuItem(model.item.id)
++                    }
++                    morePopup.close()
++                }
++            }
++        }
++    }
++
+     PopupButton {
+         id: customizeButton
+ 
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
+index b3c66fa..f97c375 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
++++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
+@@ -22,6 +22,11 @@
+ 
+ #include "abstractnotationpaintview.h"
+ 
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++#  include <QGuiApplication>
++#  include <QInputMethod>
++#endif
++
+ #include <QCursor>
+ #include <QPainter>
+ #include <QMimeData>
+@@ -317,12 +322,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
+         setFlag(ItemAcceptsInputMethod, true);
+         setFocus(false); // Remove focus once so that the IME reloads the state
+         forceFocusIn();
++
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++        //! NOTE The score view is a custom painted item, so nothing else asks Android
++        //! for the soft keyboard. Without this the IME never appears and text can only
++        //! be typed with a hardware keyboard.
++        if (QInputMethod* im = QGuiApplication::inputMethod()) {
++            im->show();
++        }
++#endif
+     });
+ 
+     interaction->textEditingEnded().onReceive(this, [this](const engraving::TextBase*) {
+         setFlag(ItemAcceptsInputMethod, false);
+         setFocus(false); // Remove focus once so that the IME reloads the state
+         forceFocusIn();
++
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++        if (QInputMethod* im = QGuiApplication::inputMethod()) {
++            im->hide();
++        }
++#endif
+     });
+ 
+     interaction->dropChanged().onNotify(this, [this]() {
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
+index 5367ca8..72af5ba 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
++++ b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
+@@ -34,9 +34,12 @@ Rectangle {
+     id: root
+ 
+     height: 26
+-    visible: notationsView.count > 0
++    visible: !root.compactMode && notationsView.count > 0
+     color: ui.theme.backgroundSecondaryColor
+ 
++    //! NOTE The touch shell shows the score title in its own header instead.
++    property bool compactMode: false
++
+     property NavigationPanel navigationPanel: NavigationPanel {
+         name: "NotationViewTabs"
+         enabled: root.enabled && root.visible
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
+index 9b51db6..e83e434 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
++++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
+@@ -1101,7 +1101,13 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+ 
+     const bool isNoteEnterMode = m_view->isNoteEnterMode();
+     const bool isMiddleButton  = (event->buttons() & Qt::MiddleButton);
+-    const bool isDragObjectsAllowed = !(readonly() || isNoteEnterMode || playbackController()->isPlaying() || isMiddleButton);
++
++    //! NOTE Touch input (QMouseEvent synthesized from a touch screen) always pans the canvas:
++    //! dragging a finger over a note must not move the note by accident. Editing gestures
++    //! stay available through the same single tap, which is handled on press/release.
++    const bool isTouchInput = (event->source() == Qt::MouseEventSynthesizedBySystem);
++    const bool isDragObjectsAllowed = !(readonly() || isNoteEnterMode || playbackController()->isPlaying() || isMiddleButton
++                                        || isTouchInput);
+     if (isDragObjectsAllowed) {
+         const EngravingItem* hitElement = hitElementContext().element;
+ 
+@@ -1144,7 +1150,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+     }
+ 
+     // move canvas
+-    if (!isNoteEnterMode || isMiddleButton) {
++    if (!isNoteEnterMode || isMiddleButton || isTouchInput) {
+         const PointF logicalDragDelta = logicPos - m_mouseDownInfo.logicalBeginPoint;
+         m_view->moveCanvas(logicalDragDelta.x(), logicalDragDelta.y());
+ 
+diff --git a/src/project/qml/MuseScore/Project/ScoresPage.qml b/src/project/qml/MuseScore/Project/ScoresPage.qml
+index 7dbeaac..5598941 100644
+--- a/src/project/qml/MuseScore/Project/ScoresPage.qml
++++ b/src/project/qml/MuseScore/Project/ScoresPage.qml
+@@ -36,7 +36,9 @@ FocusScope {
+     QtObject {
+         id: prv
+ 
+-        readonly property int sideMargin: 46
++        //! NOTE Phones have much less horizontal room; keep the same content but
++        //! with smaller side margins so the action row does not overlap.
++        readonly property int sideMargin: root.width < 1000 ? 16 : 46
+     }
+ 
+     onSubSectionChanged: applySubSection()
+@@ -348,7 +350,7 @@ FocusScope {
+ 
+         anchors.bottom: parent.bottom
+ 
+-        height: 100
++        height: bottomFlow.implicitHeight + 24
+         width: parent.width
+ 
+         color: ui.theme.backgroundSecondaryColor
+@@ -364,29 +366,30 @@ FocusScope {
+             accessible.name: qsTrc("project", "Scores actions")
+         }
+ 
+-        FlatButton {
++        Flow {
++            id: bottomFlow
++
+             anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: parent.top
++            anchors.margins: 12
+             anchors.leftMargin: prv.sideMargin
+-            anchors.verticalCenter: parent.verticalCenter
+-
+-            navigation.name: "ScoreManager"
+-            navigation.panel: navBottomPanel
+-            navigation.column: 1
++            anchors.rightMargin: prv.sideMargin
+ 
+-            minWidth: 216
+-            text: qsTrc("project", "Score manager (online)")
++            spacing: 12
+ 
+-            onClicked: {
+-                scoresPageModel.openScoreManager()
+-            }
+-        }
++            FlatButton {
++                navigation.name: "ScoreManager"
++                navigation.panel: navBottomPanel
++                navigation.column: 1
+ 
+-        Row {
+-            anchors.right : parent.right
+-            anchors.rightMargin: prv.sideMargin
+-            anchors.verticalCenter: parent.verticalCenter
++                minWidth: 216
++                text: qsTrc("project", "Score manager (online)")
+ 
+-            spacing: 12
++                onClicked: {
++                    scoresPageModel.openScoreManager()
++                }
++            }
+ 
+             FlatButton {
+                 navigation.name: "NewScore"

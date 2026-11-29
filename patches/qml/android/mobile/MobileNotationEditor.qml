@@ -1,0 +1,169 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * MuseScore-Studio-CLA-applies
+ *
+ * MuseScore Studio
+ * Music Composition & Notation
+ *
+ * Copyright (C) 2026 MuseScore Limited and others
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Window
+
+import Muse.Ui
+import Muse.UiComponents
+
+import MuseScore.AppShell
+import MuseScore.NotationScene
+
+// Touch layout of the notation editor.
+//
+//   header:  back / title / undo / redo / menu        (46dp)
+//   score:   the usual NotationView, full width
+//   bottom:  note pad (only while note input is on) + transport bar
+//   sheet:   palettes / properties / layout, on demand
+//
+// Nothing is permanently docked next to the score: on a 392dp tall landscape
+// phone a 260dp side panel and three toolbar rows leave no room for music.
+Item {
+    id: root
+
+    property NotationPageModel pageModel: null
+
+    readonly property alias notationView: notationView
+    readonly property alias paintView: notationView.paintView
+
+    readonly property string scoreTitle: Window.window ? Window.window.title : ""
+
+    // The note input bar model keeps the "note input" command item, whose check
+    // state follows the notation engine. Binding to it mirrors the toolbar the
+    // desktop shell shows without polling the engine.
+    readonly property bool noteInputActive: root.noteInputItem ? root.noteInputItem.checked : false
+
+    property var noteInputItem: null
+
+    function findNoteInputItem() {
+        for (var i = 0; i < noteInputModel.length; ++i) {
+            var row = noteInputModel.get(i)
+            if (row && row.item && row.item.id.indexOf("command://notation/toggle-note-input") === 0) {
+                return row.item
+            }
+        }
+
+        return null
+    }
+
+    Component.onCompleted: {
+        root.noteInputItem = root.findNoteInputItem()
+    }
+
+    // The upstream note input bar model: same commands, same check states as the
+    // desktop toolbar, reused by the touch note pad.
+    NoteInputBarModel {
+        id: noteInputModel
+    }
+
+    Connections {
+        target: noteInputModel
+
+        function onItemsChanged() {
+            root.noteInputItem = root.findNoteInputItem()
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+
+        color: ui.theme.backgroundPrimaryColor
+    }
+
+    MobileTopBar {
+        id: topBar
+
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+
+        title: root.scoreTitle
+
+        onBackRequested: shell.openUri("musescore://home")
+        onMenuRequested: {
+            mainMenu.x = Math.max(8, root.width - mainMenu.width - 8)
+            mainMenu.y = topBar.height + 4
+            mainMenu.open()
+        }
+    }
+
+    NotationView {
+        id: notationView
+
+        anchors.top: topBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: bottomArea.top
+
+        name: "MainNotationView"
+        isMainView: true
+
+        compactMode: true
+
+        isNavigatorVisible: root.pageModel ? root.pageModel.isNavigatorVisible : false
+        isBraillePanelVisible: root.pageModel ? root.pageModel.isBraillePanelVisible : false
+    }
+
+    Column {
+        id: bottomArea
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+
+        MobileNotePad {
+            width: parent.width
+
+            model: noteInputModel
+            visible: root.noteInputActive
+        }
+
+        MobileTransportBar {
+            width: parent.width
+
+            noteInputActive: root.noteInputActive
+        }
+    }
+
+    MobilePanelSheet {
+        id: panelSheet
+
+        anchors.fill: parent
+
+        notationView: root.paintView
+    }
+
+    MobileMainMenu {
+        id: mainMenu
+
+        onSheetRequested: function(tab) {
+            panelSheet.open(tab)
+        }
+    }
+
+    AndroidCommandBar {
+        id: shell
+    }
+}

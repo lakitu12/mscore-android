@@ -1,0 +1,1328 @@
+diff --git a/buildscripts/cmake/GetPlatformInfo.cmake b/buildscripts/cmake/GetPlatformInfo.cmake
+index 8c51c7b..8d4d030 100644
+--- a/buildscripts/cmake/GetPlatformInfo.cmake
++++ b/buildscripts/cmake/GetPlatformInfo.cmake
+@@ -22,6 +22,24 @@ if (PLATFORM_DETECTED)
+     return()
+ endif()
+ 
++if (CMAKE_SYSTEM_NAME MATCHES "Android" OR ANDROID)
++    set(OS_IS_ANDROID 1)
++
++    if (CMAKE_ANDROID_ARCH_ABI MATCHES "arm64")
++        set(ARCH_IS_AARCH64 1)
++    elseif (CMAKE_ANDROID_ARCH_ABI MATCHES "x86_64")
++        set(ARCH_IS_X86_64 1)
++    else()
++        message(FATAL_ERROR "Unsupported Android ABI: ${CMAKE_ANDROID_ARCH_ABI}")
++    endif()
++
++    set(PLATFORM_DETECTED 1)
++    message(STATUS "[platform] Android detected, ABI=${CMAKE_ANDROID_ARCH_ABI}")
++    return()
++endif()
++
++message(STATUS "[platform] system=${CMAKE_SYSTEM_NAME} host=${CMAKE_HOST_SYSTEM_NAME} ANDROID='${ANDROID}'")
++
+ if(${CMAKE_CXX_COMPILER} MATCHES "/em\\+\\+(-[a-zA-Z0-9.])?$")
+     set(OS_IS_WASM 1)
+ elseif(${CMAKE_HOST_SYSTEM_NAME} MATCHES "Windows")
+diff --git a/framework/audio/driver/CMakeLists.txt b/framework/audio/driver/CMakeLists.txt
+index 1e790b7..1ddc4f3 100644
+--- a/framework/audio/driver/CMakeLists.txt
++++ b/framework/audio/driver/CMakeLists.txt
+@@ -79,6 +79,13 @@ elseif(OS_IS_LIN OR OS_IS_FBSD)
+         target_include_directories(muse_audio_driver PRIVATE ${JACK_INCLUDE_DIRS})
+         target_link_libraries(muse_audio_driver PRIVATE ${JACK_LIBRARIES} pthread)
+     endif()
++elseif(OS_IS_ANDROID)
++    target_sources(muse_audio_driver PRIVATE
++        platform/android/androidaudiodriver.cpp
++        platform/android/androidaudiodriver.h
++    )
++
++    target_link_libraries(muse_audio_driver PRIVATE aaudio log)
+ elseif(OS_IS_MAC)
+     target_sources(muse_audio_driver PRIVATE
+         platform/osx/osxaudiodriver.mm
+diff --git a/framework/audio/main/audiomodule.cpp b/framework/audio/main/audiomodule.cpp
+index 440ac23..0171510 100644
+--- a/framework/audio/main/audiomodule.cpp
++++ b/framework/audio/main/audiomodule.cpp
+@@ -53,6 +53,13 @@
+ 
+ #include "log.h"
+ 
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++#  include <QDir>
++#  include <QFile>
++#  include <QFileInfo>
++#  include <QStandardPaths>
++#endif
++
+ using namespace muse;
+ using namespace muse::modularity;
+ using namespace muse::audio;
+@@ -62,6 +69,43 @@ AudioModule::AudioModule()
+     AudioSanitizer::setupMainThread();
+ }
+ 
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++static void installBundledSoundFont()
++{
++    const QString dirPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/soundfonts";
++    QDir().mkpath(dirPath);
++
++    const QString dstPath = dirPath + "/MS Basic.sf3";
++    if (QFile::exists(dstPath) && QFileInfo(dstPath).size() > 0) {
++        return;
++    }
++
++    QFile src("assets:/sound/MS Basic.sf3");
++    if (!src.open(QIODevice::ReadOnly)) {
++        LOGE() << "bundled soundfont not found in assets";
++        return;
++    }
++
++    QFile dst(dstPath);
++    if (!dst.open(QIODevice::WriteOnly)) {
++        LOGE() << "cannot write bundled soundfont to " << dstPath.toStdString();
++        return;
++    }
++
++    qint64 total = 0;
++    while (!src.atEnd()) {
++        const QByteArray chunk = src.read(1 << 20);
++        if (chunk.isEmpty()) {
++            break;
++        }
++        total += dst.write(chunk);
++    }
++    dst.close();
++
++    LOGI() << "installed bundled soundfont: " << dstPath.toStdString() << ", size: " << total;
++}
++#endif
++
+ static const std::string mname("audio");
+ 
+ std::string AudioModule::moduleName() const
+@@ -115,6 +159,10 @@ void AudioModule::onInit(const IApplication::RunMode& mode)
+ {
+     m_configuration->init();
+ 
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++    installBundledSoundFont();
++#endif
++
+     if (mode == IApplication::RunMode::AudioPluginRegistration) {
+         return;
+     }
+diff --git a/framework/audio/main/internal/audioconfiguration.cpp b/framework/audio/main/internal/audioconfiguration.cpp
+index 9ff6cba..5e8541f 100644
+--- a/framework/audio/main/internal/audioconfiguration.cpp
++++ b/framework/audio/main/internal/audioconfiguration.cpp
+@@ -24,6 +24,10 @@
+ //TODO: remove with global clearing of Q_OS_*** defines
+ #include <QtGlobal>
+ 
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++#  include <QStandardPaths>
++#endif
++
+ #include "global/settings.h"
+ 
+ #include "audio/common/soundfonttypes.h"
+@@ -61,6 +65,8 @@ void AudioConfiguration::init()
+ 
+ #if defined(Q_OS_WIN)
+     settings()->setDefaultValue(AUDIO_DRIVER_KEY, Val("WASAPI"));
++#elif defined(Q_OS_ANDROID)
++    settings()->setDefaultValue(AUDIO_DRIVER_KEY, Val("AAudio"));
+ #elif defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
+     settings()->setDefaultValue(AUDIO_DRIVER_KEY, Val("ALSA"));
+ #elif defined(Q_OS_MACOS)
+@@ -218,6 +224,16 @@ OutputSpec AudioConfiguration::desiredOutputSpec() const
+ io::paths_t AudioConfiguration::soundFontDirectories() const
+ {
+     io::paths_t paths = userSoundFontDirectories();
++
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++    //! NOTE Android: there is no writable installation "share" directory, so the
++    //! bundled soundfont is unpacked into the app private data directory at startup.
++    const QString androidSoundFontsDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/soundfonts";
++    if (!androidSoundFontsDir.isEmpty()) {
++        paths.push_back(io::path_t(androidSoundFontsDir));
++    }
++#endif
++
+     paths.push_back(globalConfiguration()->appDataPath());
+ 
+     return paths;
+diff --git a/framework/audio/main/internal/audiodriverfactory.cpp b/framework/audio/main/internal/audiodriverfactory.cpp
+index b302083..6dd9b0d 100644
+--- a/framework/audio/main/internal/audiodriverfactory.cpp
++++ b/framework/audio/main/internal/audiodriverfactory.cpp
+@@ -30,7 +30,7 @@
+ #include "audio/driver/platform/jack/jackaudiodriver.h"
+ #endif
+ 
+-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+ #include <QtEnvironmentVariables>
+ #include "audio/driver/platform/lin/alsaaudiodriver.h"
+ #ifdef MUSE_MODULE_AUDIO_PIPEWIRE
+@@ -54,6 +54,10 @@
+ #include "audio/driver/platform/web/webaudiodriver.h"
+ #endif
+ 
++#ifdef Q_OS_ANDROID
++#include "audio/driver/platform/android/androidaudiodriver.h"
++#endif
++
+ #include "log.h"
+ 
+ using namespace muse;
+@@ -76,7 +80,7 @@ std::vector<std::string> AudioDriverFactory::availableAudioDrivers() const
+     return names;
+ #endif // Q_OS_WIN
+ 
+-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     names.push_back("ALSA");
+     if (qEnvironmentVariableIsSet("MUSESCORE_FORCE_ALSA")) {
+         return names;
+@@ -99,6 +103,11 @@ std::vector<std::string> AudioDriverFactory::availableAudioDrivers() const
+     names.push_back("WASM");
+     return names;
+ #endif
++
++#ifdef Q_OS_ANDROID
++    names.push_back(AndroidAudioDriver::NAME);
++    return names;
++#endif
+ }
+ 
+ IAudioDriverPtr AudioDriverFactory::createDriver(const std::string& name) const
+@@ -125,7 +134,7 @@ IAudioDriverPtr AudioDriverFactory::createDriver(const std::string& name) const
+     return std::shared_ptr<IAudioDriver>(new WasapiAudioDriver());
+ #endif
+ 
+-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     if (qEnvironmentVariableIsSet("MUSESCORE_FORCE_ALSA")) {
+         if (name != "ALSA") {
+             LOGW() << "required: " << name << ", but is set MUSESCORE_FORCE_ALSA";
+@@ -161,4 +170,9 @@ IAudioDriverPtr AudioDriverFactory::createDriver(const std::string& name) const
+     UNUSED(name);
+     return std::shared_ptr<IAudioDriver>(new WebAudioDriver());
+ #endif
++
++#ifdef Q_OS_ANDROID
++    UNUSED(name);
++    return std::shared_ptr<IAudioDriver>(new AndroidAudioDriver());
++#endif
+ }
+diff --git a/framework/global/CMakeLists.txt b/framework/global/CMakeLists.txt
+index 40c0c71..a3e05de 100644
+--- a/framework/global/CMakeLists.txt
++++ b/framework/global/CMakeLists.txt
+@@ -163,6 +163,13 @@ target_sources(muse_global PRIVATE
+ 
+ target_link_libraries(muse_global PRIVATE pugixml utfcpp)
+ 
++if (OS_IS_ANDROID)
++    target_sources(muse_global PRIVATE
++        io/platform/android/androidfilebridge.cpp
++        io/platform/android/androidfilebridge.h
++    )
++endif()
++
+ if (MUSE_THREADS_SUPPORT)
+     target_sources(muse_global PRIVATE
+         concurrency/taskscheduler.h
+diff --git a/framework/global/internal/systeminfo.cpp b/framework/global/internal/systeminfo.cpp
+index f3f5cbc..d35755f 100644
+--- a/framework/global/internal/systeminfo.cpp
++++ b/framework/global/internal/systeminfo.cpp
+@@ -49,7 +49,7 @@ void SystemInfo::init()
+     productType = ProductType::Windows;
+ #elif defined(Q_OS_MACOS)
+     productType = ProductType::MacOS;
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     productType = ProductType::Linux;
+ #endif
+ 
+diff --git a/framework/global/io/internal/filesystem.cpp b/framework/global/io/internal/filesystem.cpp
+index d3cb97d..e012500 100644
+--- a/framework/global/io/internal/filesystem.cpp
++++ b/framework/global/io/internal/filesystem.cpp
+@@ -34,6 +34,10 @@
+ #include "../ioretcodes.h"
+ #include "log.h"
+ 
++#ifdef Q_OS_ANDROID
++#include "io/platform/android/androidfilebridge.h"
++#endif
++
+ using namespace muse;
+ using namespace muse::io;
+ 
+@@ -223,6 +227,14 @@ Ret FileSystem::writeFile(const io::path_t& filePath, const ByteArray& data)
+         return ret;
+     }
+ 
++#ifdef Q_OS_ANDROID
++    // The export pipeline writes into a temporary folder and never signals
++    // completion, while the user picked a content:// URI as the destination.
++    // Publishing on every full write keeps the destination in sync and avoids
++    // guessing when the writer is done.
++    io::AndroidFileBridge::publishIfExportTarget(filePath);
++#endif
++
+     file.close();
+ 
+     return ret;
+@@ -565,6 +577,9 @@ Ret FileSystem::closeStream(StreamId fileId)
+         return make_ret(Err::FSWriteError);
+     }
+ 
++    #ifdef Q_OS_ANDROID
++    const QString fileName = file->fileName();
++#endif
+     file->close();
+ 
+     if (file->error() != QFileDevice::NoError) {
+@@ -573,6 +588,14 @@ Ret FileSystem::closeStream(StreamId fileId)
+         return ret;
+     }
+ 
++#ifdef Q_OS_ANDROID
++    // Export writers stream several megabytes through FileStream, which never
++    // goes through writeFile(). Closing the stream is the only signal that the
++    // temporary file is complete, so publish it to the picked content:// URI
++    // here.
++    io::AndroidFileBridge::publishIfExportTarget(fileName.toStdString());
++#endif
++
+     return make_ret(Err::NoError);
+ }
+ 
+diff --git a/framework/global/io/platform/android/androidfilebridge.cpp b/framework/global/io/platform/android/androidfilebridge.cpp
+new file mode 100644
+index 0000000..9c08ea1
+--- /dev/null
++++ b/framework/global/io/platform/android/androidfilebridge.cpp
+@@ -0,0 +1,466 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "androidfilebridge.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QUrl>
++
++#include <QBasicTimer>
++#include <QCoreApplication>
++#include <QFileSystemWatcher>
++#include <QHash>
++#include <QJniEnvironment>
++#include <QJniObject>
++#include <QTimerEvent>
++#include <qcoreapplication_platform.h>
++
++#include <android/log.h>
++
++#include "log.h"
++
++#define MU_ANDROID_LOG(...) __android_log_print(ANDROID_LOG_DEBUG, "MSBRIDGE", __VA_ARGS__)
++
++using namespace muse;
++using namespace muse::io;
++
++namespace {
++constexpr int CHUNK_SIZE = 64 * 1024;
++
++QJniObject androidContext()
++{
++    return QNativeInterface::QAndroidApplication::context();
++}
++
++bool isContentUri(const QString& uri)
++{
++    return uri.startsWith("content://");
++}
++
++// The picker usually leaves the display name at the end of the URI, but the
++// document id is percent-encoded, so decode before taking the last segment.
++QString guessFileName(const QString& uri, const QString& fallback)
++{
++    const QString decoded = QUrl::fromPercentEncoding(uri.toUtf8());
++    const int slash = decoded.lastIndexOf('/');
++    QString name = slash >= 0 ? decoded.mid(slash + 1) : decoded;
++
++    // Document ids look like "raw:/storage/emulated/0/Download/x.mscz"; keep
++    // only the final path element and reject anything still carrying a scheme.
++    const int innerSlash = name.lastIndexOf('/');
++    if (innerSlash >= 0) {
++        name = name.mid(innerSlash + 1);
++    }
++
++    name = QFileInfo(name).fileName();
++    if (name.isEmpty() || name.contains(':')) {
++        return fallback;
++    }
++
++    return name;
++}
++
++// The importer is chosen by the file suffix, so a URI that carries neither a
++// display name nor a path has to get one from its MIME type.
++QString extensionForMimeType(const QString& mimeType)
++{
++    if (mimeType == "audio/midi" || mimeType == "audio/x-midi") {
++        return ".mid";
++    }
++    if (mimeType == "application/vnd.recordare.musicxml" || mimeType == "application/vnd.recordare.musicxml+xml") {
++        return ".musicxml";
++    }
++    if (mimeType == "application/zip" || mimeType == "application/x-zip-compressed") {
++        return ".mxl";
++    }
++    return ".mscz";
++}
++
++
++// Content URIs often end with an opaque document id (".../document/10"), which
++// carries no file name at all. Everything downstream dispatches on the suffix,
++// so the real display name has to come from the provider.
++QString queryDisplayName(const QJniObject& resolver, const QJniObject& uri)
++{
++    if (!resolver.isValid() || !uri.isValid()) {
++        return QString();
++    }
++
++    QJniObject nameColumn = QJniObject::getStaticObjectField(
++        "android/provider/OpenableColumns", "DISPLAY_NAME", "Ljava/lang/String;");
++
++    QJniObject projection("java/lang/String", "(Ljava/lang/String;)V", nameColumn.object<jstring>());
++    QJniEnvironment env;
++
++    // Build String[]{ DISPLAY_NAME } by hand: there is no QJniArray helper for
++    // a single element projection.
++    jobjectArray columns = env->NewObjectArray(1, env->FindClass("java/lang/String"), nullptr);
++    env->SetObjectArrayElement(columns, 0, nameColumn.object<jstring>());
++
++    QJniObject cursor = resolver.callObjectMethod(
++        "query",
++        "(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;",
++        uri.object(), columns, nullptr, nullptr, nullptr);
++
++    env->DeleteLocalRef(columns);
++
++    if (!cursor.isValid()) {
++        return QString();
++    }
++
++    const jboolean moved = cursor.callMethod<jboolean>("moveToFirst", "()Z");
++    QString result;
++    if (moved) {
++        const jint index = cursor.callMethod<jint>(
++            "getColumnIndex", "(Ljava/lang/String;)I", nameColumn.object<jstring>());
++        if (index >= 0) {
++            QJniObject value = cursor.callObjectMethod(
++                "getString", "(I)Ljava/lang/String;", index);
++            if (value.isValid()) {
++                result = value.toString();
++            }
++        }
++    }
++
++    cursor.callMethod<void>("close", "()V");
++    if (env->ExceptionCheck()) {
++        env->ExceptionClear();
++    }
++
++    return result;
++}
++
++QString importCacheDir()
++{
++    const QString base = QDir::tempPath() + "/musescore-import";
++    QDir().mkpath(base);
++    return base;
++}
++
++// Thin wrapper around a Java stream handle. Every call goes through
++// QJniObject, which resolves the method id itself; doing it by hand here is
++// what made FindClass return null on some devices.
++class StreamHandle
++{
++public:
++    explicit StreamHandle(QJniObject stream)
++        : m_stream(std::move(stream)) {}
++
++    bool isValid() const { return m_stream.isValid(); }
++
++    // Returns the number of bytes read, 0 at end of stream, -1 on error.
++    int read(QByteArray& out) const
++    {
++        QJniEnvironment env;
++        jbyteArray buffer = env->NewByteArray(CHUNK_SIZE);
++        const jint read = m_stream.callMethod<jint>("read", "([B)I", buffer);
++
++        out.clear();
++        const bool failed = env->ExceptionCheck();
++        if (failed) {
++            env->ExceptionClear();
++        }
++
++        if (!failed && read > 0) {
++            out.resize(read);
++            env->GetByteArrayRegion(buffer, 0, read, reinterpret_cast<jbyte*>(out.data()));
++        }
++
++        env->DeleteLocalRef(buffer);
++        return failed ? -1 : read;
++    }
++
++    bool write(const QByteArray& data) const
++    {
++        QJniEnvironment env;
++        jbyteArray buffer = env->NewByteArray(static_cast<jsize>(data.size()));
++        env->SetByteArrayRegion(buffer, 0, static_cast<jsize>(data.size()),
++                                reinterpret_cast<const jbyte*>(data.constData()));
++
++        m_stream.callMethod<void>("write", "([B)V", buffer);
++        env->DeleteLocalRef(buffer);
++
++        if (env->ExceptionCheck()) {
++            env->ExceptionClear();
++            return false;
++        }
++        return true;
++    }
++
++    void close() const
++    {
++        QJniEnvironment env;
++        m_stream.callMethod<void>("close", "()V");
++        if (env->ExceptionCheck()) {
++            env->ExceptionClear();
++        }
++    }
++
++private:
++    QJniObject m_stream;
++};
++
++// Export targets are registered per temporary folder. The folder is emptied
++// whenever a new export starts, so a folder identifies exactly one export.
++class ExportTargets
++{
++public:
++    static ExportTargets* instance()
++    {
++        static ExportTargets* t = new ExportTargets();
++        return t;
++    }
++
++    void registerTarget(const QString& dir, const QString& uri)
++    {
++        m_uris.insert(dir, uri);
++    }
++
++    QString uriForPath(const QString& path) const
++    {
++        for (auto it = m_uris.cbegin(); it != m_uris.cend(); ++it) {
++            if (path.startsWith(it.key() + "/")) {
++                return it.value();
++            }
++        }
++        return QString();
++    }
++
++private:
++    QHash<QString, QString> m_uris;
++};
++}
++
++path_t AndroidFileBridge::importToCache(const std::string& uri)
++{
++    const QString quri = QString::fromStdString(uri);
++
++    if (!isContentUri(quri)) {
++        const QUrl url = QUrl::fromUserInput(quri);
++        return url.isLocalFile() ? url.toLocalFile().toStdString() : uri;
++    }
++
++    QJniObject context = androidContext();
++    if (!context.isValid()) {
++        LOGE() << "no Android context, cannot read " << uri;
++        return path_t();
++    }
++
++    QJniObject juri = QJniObject::callStaticObjectMethod(
++        "android/net/Uri", "parse",
++        "(Ljava/lang/String;)Landroid/net/Uri;",
++        QJniObject::fromString(quri).object<jstring>());
++
++    QJniObject resolver = context.callObjectMethod(
++        "getContentResolver", "()Landroid/content/ContentResolver;");
++
++    if (!juri.isValid() || !resolver.isValid()) {
++        LOGE() << "failed to resolve content uri " << uri;
++        return path_t();
++    }
++
++    QJniObject stream = resolver.callObjectMethod(
++        "openInputStream", "(Landroid/net/Uri;)Ljava/io/InputStream;", juri.object());
++
++    StreamHandle in(stream);
++    if (!in.isValid()) {
++        LOGE() << "cannot open input stream for " << uri;
++        return path_t();
++    }
++
++    //! NOTE The picker usually returns an opaque document id (".../document/17"),
++    //! so the display name has to be asked for explicitly; without a suffix the
++    //! importer dispatch reports "unknown file type" for every picked file.
++    QString name = queryDisplayName(resolver, juri);
++    if (!name.contains('.')) {
++        const QString guessed = guessFileName(quri, QString());
++        if (guessed.contains('.')) {
++            name = guessed;
++        }
++    }
++    if (!name.contains('.')) {
++        QJniObject mime = resolver.callObjectMethod(
++            "getType", "(Landroid/net/Uri;)Ljava/lang/String;", juri.object());
++        name += extensionForMimeType(mime.toString());
++    }
++
++    const QString target = importCacheDir() + "/" + name;
++    QFile out(target);
++    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
++        LOGE() << "cannot write import cache " << target.toStdString();
++        return path_t();
++    }
++
++    QByteArray chunk;
++    while (true) {
++        const int read = in.read(chunk);
++        if (read <= 0) {
++            break;
++        }
++        if (out.write(chunk) != chunk.size()) {
++            out.close();
++            QFile::remove(target);
++            LOGE() << "short write while importing " << uri;
++            return path_t();
++        }
++    }
++
++    out.close();
++    in.close();
++
++    if (out.size() == 0) {
++        QFile::remove(target);
++        LOGE() << "imported nothing from " << uri;
++        return path_t();
++    }
++
++    LOGD() << "imported " << uri << " -> " << target.toStdString();
++    return target.toStdString();
++}
++
++path_t AndroidFileBridge::prepareExportTarget(const std::string& uri)
++{
++    const QString quri = QString::fromStdString(uri);
++
++    if (!isContentUri(quri)) {
++        const QUrl url = QUrl::fromUserInput(quri);
++        return url.isLocalFile() ? url.toLocalFile().toStdString() : uri;
++    }
++
++    // A fresh folder per export: the writer derives its own file names, so the
++    // only way to tell "our" output from a stale one is to start empty.
++    const QString dir = importCacheDir() + "/exports";
++    QDir(dir).removeRecursively();
++    QDir().mkpath(dir);
++
++    QJniObject context = androidContext();
++    QJniObject juri = QJniObject::callStaticObjectMethod(
++        "android/net/Uri", "parse",
++        "(Ljava/lang/String;)Landroid/net/Uri;",
++        QJniObject::fromString(quri).object<jstring>());
++    QJniObject resolver = context.isValid()
++                          ? context.callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;")
++                          : QJniObject();
++
++    QString name = queryDisplayName(resolver, juri);
++    if (name.isEmpty() || !name.contains('.')) {
++        name = guessFileName(quri, QString());
++    }
++    if (!name.contains('.')) {
++        // Last resort: the export writer dispatches on the suffix, so it must
++        // exist even when the provider gives us nothing usable.
++        name += ".pdf";
++    }
++
++    const QString temp = dir + "/" + name;
++
++    ExportTargets::instance()->registerTarget(dir, quri);
++
++    MU_ANDROID_LOG("export target %s -> %s", uri.c_str(), temp.toLocal8Bit().constData());
++    return temp.toStdString();
++}
++
++void AndroidFileBridge::publishIfExportTarget(const path_t& path)
++{
++    const QString filePath = path.toQString();
++    const QString uri = ExportTargets::instance()->uriForPath(filePath);
++
++    if (uri.isEmpty()) {
++        return;
++    }
++
++    const qint64 size = QFileInfo(filePath).size();
++    MU_ANDROID_LOG("publish %s (%lld bytes) -> %s", filePath.toLocal8Bit().constData(),
++                   static_cast<long long>(size), uri.toLocal8Bit().constData());
++
++    if (size <= 0) {
++        // An empty temporary file means the writer bailed out; copying it would
++        // replace the user's destination with a 0-byte file.
++        LOGE() << "export target is empty, not publishing: " << filePath.toStdString();
++        return;
++    }
++
++    AndroidFileBridge::exportFromPath(uri.toStdString(), path);
++}
++
++bool AndroidFileBridge::exportFromPath(const std::string& uri, const path_t& localPath)
++{
++    const QString quri = QString::fromStdString(uri);
++    const QString source = path_t(localPath).toQString();
++
++    if (!isContentUri(quri)) {
++        if (source.isEmpty() || quri.isEmpty()) {
++            return false;
++        }
++        QFile::remove(quri);
++        return QFile::copy(source, quri);
++    }
++
++    QJniObject context = androidContext();
++    if (!context.isValid()) {
++        LOGE() << "no Android context, cannot write " << uri;
++        return false;
++    }
++
++    QJniObject juri = QJniObject::callStaticObjectMethod(
++        "android/net/Uri", "parse",
++        "(Ljava/lang/String;)Landroid/net/Uri;",
++        QJniObject::fromString(quri).object<jstring>());
++
++    QJniObject resolver = context.callObjectMethod(
++        "getContentResolver", "()Landroid/content/ContentResolver;");
++
++    if (!juri.isValid() || !resolver.isValid()) {
++        return false;
++    }
++
++    QJniObject stream = resolver.callObjectMethod(
++        "openOutputStream", "(Landroid/net/Uri;)Ljava/io/OutputStream;", juri.object());
++
++    StreamHandle out(stream);
++    if (!out.isValid()) {
++        LOGE() << "cannot open output stream for " << uri;
++        return false;
++    }
++
++    QFile in(source);
++    if (!in.open(QIODevice::ReadOnly)) {
++        LOGE() << "cannot read export source " << localPath;
++        return false;
++    }
++
++    bool ok = true;
++    while (!in.atEnd()) {
++        if (!out.write(in.read(CHUNK_SIZE))) {
++            ok = false;
++            break;
++        }
++    }
++
++    in.close();
++    out.close();
++
++    MU_ANDROID_LOG("export %s ok=%d", uri.c_str(), static_cast<int>(ok));
++
++    return ok;
++}
+\ No newline at end of file
+diff --git a/framework/global/io/platform/android/androidfilebridge.h b/framework/global/io/platform/android/androidfilebridge.h
+new file mode 100644
+index 0000000..1e8135e
+--- /dev/null
++++ b/framework/global/io/platform/android/androidfilebridge.h
+@@ -0,0 +1,56 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <string>
++
++#include "io/path.h"
++
++namespace muse::io {
++// Android hands out content://... URIs from the system file picker instead of
++// filesystem paths. Everything in the app expects a path, so these helpers
++// translate between the two worlds.
++class AndroidFileBridge
++{
++public:
++
++    // Copies the content behind uri into the app cache and returns the path of
++    // the copy. A filesystem path (or a file:// URI) is returned unchanged.
++    // An empty path means the content could not be read.
++    static io::path_t importToCache(const std::string& uri);
++
++    // Registers a save target. The app is given a writable temporary path; the
++    // file is copied to the content URI once writing stops, because nothing in
++    // the export pipeline reports "file finished".
++    // Returns the temporary path to write to, or the plain path when uri is not
++    // a content URI.
++    static io::path_t prepareExportTarget(const std::string& uri);
++
++    // Copies localPath into the content behind uri. Used directly by callers
++    // that know when they are done.
++    static bool exportFromPath(const std::string& uri, const io::path_t& localPath);
++
++    // Copies path to its content URI when path belongs to an export target
++    // registered by prepareExportTarget. Called after every full file write.
++    static void publishIfExportTarget(const io::path_t& path);
++};
++}
+\ No newline at end of file
+diff --git a/framework/global/runtime.cpp b/framework/global/runtime.cpp
+index 973b994..87352c4 100644
+--- a/framework/global/runtime.cpp
++++ b/framework/global/runtime.cpp
+@@ -22,7 +22,7 @@
+ 
+ #include "runtime.h"
+ 
+-#if defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_MACOS)
+ #include <pthread.h>
+ #endif
+ #if defined(Q_OS_FREEBSD)
+@@ -38,7 +38,7 @@ static thread_local std::string s_threadName;
+ void muse::runtime::setThreadName(const std::string& name)
+ {
+     s_threadName = name;
+-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     // Set thread name through pthreads to aid debuggers that display such names.
+     // Thread names are limited to 16 bytes on Linux, including the
+     // terminating null.
+diff --git a/framework/interactive/internal/interactive.cpp b/framework/interactive/internal/interactive.cpp
+index 506e0ca..d369a1f 100644
+--- a/framework/interactive/internal/interactive.cpp
++++ b/framework/interactive/internal/interactive.cpp
+@@ -25,6 +25,10 @@
+ #include <QColorDialog>
+ #include <QDialog>
+ #include <QFileDialog>
++
++#ifdef Q_OS_ANDROID
++#include "io/platform/android/androidfilebridge.h"
++#endif
+ #include <QGuiApplication>
+ #include <QMetaProperty>
+ #include <QMetaType>
+@@ -407,7 +411,23 @@ static async::Promise<T> openFileDialog(QFileDialog* dlg, QWindow* parent, std::
+ async::Promise<io::path_t> Interactive::selectOpeningFile(const std::string& title, const io::path_t& dir,
+                                                           const std::vector<std::string>& filter)
+ {
+-#ifndef Q_OS_LINUX
++#if defined(Q_OS_ANDROID)
++    // The system picker returns content:// URIs; everything downstream works
++    // with paths, so the file is copied into the cache first.
++    UriQuery q = makeSelectFileQuery(FileDialogMode::OpenFile, title, dir, filter);
++
++    async::Promise<Val> promise = openAsync(q);
++
++    return async::make_promise<io::path_t>([promise, this](auto resolve, auto reject) {
++        async::Promise<Val> mut = promise;
++        mut.onResolve(this, [resolve](const Val& val) {
++            (void)resolve(io::AndroidFileBridge::importToCache(val.toQString().toStdString()));
++        }).onReject(this, [reject](int code, const std::string& err) {
++            (void)reject(code, err);
++        });
++        return async::Promise<io::path_t>::Result::unchecked();
++    }, async::PromiseType::AsyncByBody);
++#elif !defined(Q_OS_LINUX)
+     QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(filter));
+ 
+     dlg->setFileMode(QFileDialog::ExistingFile);
+@@ -515,7 +535,25 @@ io::paths_t Interactive::selectOpeningFilesSync(const std::string& title, const
+ async::Promise<io::path_t> Interactive::selectSavingFile(const std::string& title, const io::path_t& dir,
+                                                          const std::vector<std::string>& filter, bool confirmOverwrite)
+ {
+-#ifndef Q_OS_LINUX
++#if defined(Q_OS_ANDROID)
++    // The picker returns a content:// URI for the destination. Nothing can write
++    // to it as a path, so the caller gets a temporary file and the bridge moves
++    // the result into place once writing stops.
++    UriQuery q
++        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? QFileDialog::DontConfirmOverwrite : 0);
++
++    async::Promise<Val> promise = openAsync(q);
++
++    return async::make_promise<io::path_t>([promise, this](auto resolve, auto reject) {
++        async::Promise<Val> mut = promise;
++        mut.onResolve(this, [resolve](const Val& val) {
++            (void)resolve(io::AndroidFileBridge::prepareExportTarget(val.toQString().toStdString()));
++        }).onReject(this, [reject](int code, const std::string& err) {
++            (void)reject(code, err);
++        });
++        return async::Promise<io::path_t>::Result::unchecked();
++    }, async::PromiseType::AsyncByBody);
++#elif !defined(Q_OS_LINUX)
+     QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(filter));
+ 
+     dlg->setAcceptMode(QFileDialog::AcceptSave);
+@@ -546,7 +584,17 @@ async::Promise<io::path_t> Interactive::selectSavingFile(const std::string& titl
+ io::path_t Interactive::selectSavingFileSync(const std::string& title, const io::path_t& dir, const std::vector<std::string>& filter,
+                                              bool confirmOverwrite)
+ {
+-#ifndef Q_OS_LINUX
++#if defined(Q_OS_ANDROID)
++    UriQuery q
++        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? QFileDialog::DontConfirmOverwrite : 0);
++
++    RetVal<Val> rv = openSync(q);
++    if (!rv.ret) {
++        return io::path_t();
++    }
++
++    return io::AndroidFileBridge::prepareExportTarget(rv.val.toQString().toStdString());
++#elif !defined(Q_OS_LINUX)
+     QFileDialog::Options options;
+     options.setFlag(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
+     QString result = QFileDialog::getSaveFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
+diff --git a/framework/languages/internal/languagesconfiguration.cpp b/framework/languages/internal/languagesconfiguration.cpp
+index 67a3278..de3f76a 100644
+--- a/framework/languages/internal/languagesconfiguration.cpp
++++ b/framework/languages/internal/languagesconfiguration.cpp
+@@ -73,7 +73,13 @@ QUrl LanguagesConfiguration::languageFileServerUrl(const QString& languageCode)
+ 
+ io::path_t LanguagesConfiguration::languagesAppDataPath() const
+ {
++#ifdef Q_OS_ANDROID
++    // An APK has no writable install directory, so the translations are
++    // compiled into the binary as Qt resources (see src/app/CMakeLists.txt).
++    return ":/locale";
++#else
+     return globalConfiguration()->appDataPath() + "/locale";
++#endif
+ }
+ 
+ io::path_t LanguagesConfiguration::languagesUserAppDataPath() const
+diff --git a/framework/languages/internal/languagesservice.cpp b/framework/languages/internal/languagesservice.cpp
+index 7ab2980..7df1bd7 100644
+--- a/framework/languages/internal/languagesservice.cpp
++++ b/framework/languages/internal/languagesservice.cpp
+@@ -231,7 +231,7 @@ QString LanguagesService::effectiveLanguageCode(QString languageCode) const
+ {
+     languageCode.replace(u'-', u'_');
+ 
+-    auto tryCode = [this](const QString& code) -> QString {
++    auto tryExactCode = [this](const QString& code) -> QString {
+         if (m_languagesHash.contains(code)) {
+             return code;
+         }
+@@ -256,6 +256,48 @@ QString LanguagesService::effectiveLanguageCode(QString languageCode) const
+         return QString();
+     };
+ 
++    // Android (and other platforms that follow BCP 47) report tags such as
++    // "zh-Hans-CN", which carry a script subtag that the language list does not
++    // use. Try the exact code first, then drop the script, then the region.
++    auto tryCode = [this, &tryExactCode](const QString& code) -> QString {
++        QString found = tryExactCode(code);
++        if (!found.isEmpty()) {
++            return found;
++        }
++
++        const QStringList parts = code.split(u'_', Qt::SkipEmptyParts);
++        if (parts.size() >= 3) {
++            found = tryExactCode(parts.first() + u'_' + parts.last());
++            if (!found.isEmpty()) {
++                return found;
++            }
++        }
++
++        if (parts.size() >= 2) {
++            // Script-only tag ("zh_Hans"): a script does not name a region, but
++            // the two Chinese scripts do imply one.
++            static const std::map<QString, QString> SCRIPT_DEFAULTS {
++                { u"zh_Hans"_s, u"zh_CN"_s },
++                { u"zh_Hant"_s, u"zh_TW"_s }
++            };
++
++            auto scriptIt = SCRIPT_DEFAULTS.find(parts.at(0) + u'_' + parts.at(1));
++            if (scriptIt != SCRIPT_DEFAULTS.cend()) {
++                found = tryExactCode(scriptIt->second);
++                if (!found.isEmpty()) {
++                    return found;
++                }
++            }
++
++            found = tryExactCode(parts.first());
++            if (!found.isEmpty()) {
++                return found;
++            }
++        }
++
++        return QString();
++    };
++
+     if (languageCode.isEmpty() || languageCode == SYSTEM_LANGUAGE_CODE) {
+         const QStringList systemLanguages = QLocale::system().uiLanguages();
+         LOGI() << "System languages: " << systemLanguages;
+@@ -316,6 +358,28 @@ Ret LanguagesService::doLoadLanguage(Language& lang)
+ 
+     QString languageSuffix = QString("_%1.qm").arg(lang.code);
+ 
++#ifdef Q_OS_ANDROID
++    // The application translations are Qt resources (":/locale"), and resource
++    // directories cannot be scanned the way real directories can. Build the
++    // candidate names from the configured resource list instead. Translations
++    // downloaded into the user directory still win when they are newer.
++    for (const QString& resourceName : configuration()->languageResourceNames()) {
++        QString filename = resourceName + languageSuffix;
++        io::path_t appFilePath = languagesAppDataPath.appendingComponent(filename);
++        io::path_t userFilePath = languagesUserAppDataPath.appendingComponent(filename);
++
++        QFileInfo appFileInfo(appFilePath.toQString());
++        QFileInfo userFileInfo(userFilePath.toQString());
++        bool useUserPath = userFileInfo.exists()
++                           && (!appFileInfo.exists() || userFileInfo.lastModified() > appFileInfo.lastModified());
++
++        if (useUserPath) {
++            lang.files[resourceName] = userFilePath;
++        } else if (appFileInfo.exists()) {
++            lang.files[resourceName] = appFilePath;
++        }
++    }
++#else
+     std::string filter = ("*" + languageSuffix).toStdString();
+ 
+     RetVal<io::paths_t> appFilePaths = fileSystem()->scanFiles(languagesAppDataPath, { filter });
+@@ -335,6 +399,7 @@ Ret LanguagesService::doLoadLanguage(Language& lang)
+         QString resourceName = filename.toQString().chopped(languageSuffix.size());
+         lang.files[resourceName] = useUserPath ? userFilePath : appFilePath;
+     }
++#endif
+ 
+     for (const QString& resourceName : configuration()->languageResourceNames()) {
+         if (!lang.files.contains(resourceName)) {
+diff --git a/framework/media/internal/ffmpegutils.cpp b/framework/media/internal/ffmpegutils.cpp
+index 45de7fe..7838952 100644
+--- a/framework/media/internal/ffmpegutils.cpp
++++ b/framework/media/internal/ffmpegutils.cpp
+@@ -94,7 +94,7 @@ static FFmpegLibPaths libraryPathsForVersion(int ffmpegVer, const io::path_t& se
+     avformatName = io::path_t("libavformat." + std::to_string(ffmpegVersionInfo.avFormatVersion) + ".dylib");
+     swscaleName = io::path_t("libswscale." + std::to_string(ffmpegVersionInfo.swScaleVersion) + ".dylib");
+     swresampleName = io::path_t("libswresample." + std::to_string(ffmpegVersionInfo.swResampleVersion) + ".dylib");
+-#elif defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     avutilName = io::path_t("libavutil.so." + std::to_string(ffmpegVersionInfo.avUtilVersion));
+     avcodecName = io::path_t("libavcodec.so." + std::to_string(ffmpegVersionInfo.avCodecVersion));
+     avformatName = io::path_t("libavformat.so." + std::to_string(ffmpegVersionInfo.avFormatVersion));
+@@ -146,7 +146,7 @@ FFmpegVersion versionFromAVFormatPath(const io::path_t& path)
+             } catch (...) {}
+         }
+     }
+-#elif defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     // libavformat.so.60
+     size_t so = name.rfind(".so.");
+     if (so != std::string::npos && so + 4 < name.size()) {
+diff --git a/framework/midi/midimodule.cpp b/framework/midi/midimodule.cpp
+index 545de20..fa16260 100644
+--- a/framework/midi/midimodule.cpp
++++ b/framework/midi/midimodule.cpp
+@@ -24,7 +24,7 @@
+ 
+ #include "internal/midiconfiguration.h"
+ 
+-#if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+ #include "internal/platform/lin/alsamidioutport.h"
+ #include "internal/platform/lin/alsamidiinport.h"
+ #elif defined(Q_OS_WIN)
+@@ -49,7 +49,7 @@ void MidiModule::registerExports()
+ {
+     m_configuration = std::make_shared<MidiConfiguration>();
+ 
+-    #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++    #if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     m_midiOutPort = std::make_shared<AlsaMidiOutPort>();
+     m_midiInPort = std::make_shared<AlsaMidiInPort>();
+     #elif defined(Q_OS_WIN)
+diff --git a/framework/midi/midimodule.h b/framework/midi/midimodule.h
+index fd85719..1ffee1f 100644
+--- a/framework/midi/midimodule.h
++++ b/framework/midi/midimodule.h
+@@ -28,7 +28,7 @@
+ 
+ namespace muse::midi {
+ class MidiConfiguration;
+-#if defined(Q_OS_LINUX)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+ class AlsaMidiOutPort;
+ class AlsaMidiInPort;
+ #elif defined(Q_OS_FREEBSD)
+@@ -56,7 +56,7 @@ public:
+ private:
+     std::shared_ptr<MidiConfiguration> m_configuration;
+ 
+-    #if defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)
++    #if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_FREEBSD)
+     std::shared_ptr<AlsaMidiOutPort> m_midiOutPort;
+     std::shared_ptr<AlsaMidiInPort> m_midiInPort;
+ 
+diff --git a/framework/musesampler/internal/musesamplerconfiguration.cpp b/framework/musesampler/internal/musesamplerconfiguration.cpp
+index bbd6e60..48a9058 100644
+--- a/framework/musesampler/internal/musesamplerconfiguration.cpp
++++ b/framework/musesampler/internal/musesamplerconfiguration.cpp
+@@ -43,7 +43,7 @@ muse::io::path_t MuseSamplerConfiguration::libraryPath() const
+     return defaultLibraryPath();
+ }
+ 
+-#if defined(Q_OS_LINUX)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+ muse::io::path_t MuseSamplerConfiguration::defaultLibraryPath() const
+ {
+     return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
+diff --git a/framework/ui/internal/guiapplication.cpp b/framework/ui/internal/guiapplication.cpp
+index dfc5053..965fbde 100644
+--- a/framework/ui/internal/guiapplication.cpp
++++ b/framework/ui/internal/guiapplication.cpp
+@@ -37,6 +37,14 @@
+ 
+ #include "muse_framework_config.h"
+ 
++#ifdef Q_OS_ANDROID
++#include <android/log.h>
++#define MU_UI_LOGI(msg) __android_log_print(ANDROID_LOG_DEBUG, "MUSESCORE_UI", "%s", msg)
++#else
++#define MU_UI_LOGI(msg) do { } while (0)
++#endif
++
++
+ using namespace muse;
+ using namespace muse::ui;
+ 
+@@ -166,6 +174,8 @@ bool GuiApplication::loadMainWindow(const muse::modularity::ContextPtr& ctxId)
+     QString platform = "mac";
+ #elif defined(Q_OS_WIN)
+     QString platform = "win";
++#elif defined(Q_OS_ANDROID)
++    QString platform = "android";
+ #else
+     QString platform = "linux";
+ #endif
+@@ -181,11 +191,16 @@ bool GuiApplication::loadMainWindow(const muse::modularity::ContextPtr& ctxId)
+     }
+ 
+     QString path = mainWindowQmlPath(platform);
++    MU_UI_LOGI("loading main window qml");
+     QQmlComponent component = QQmlComponent(engine, path);
+     if (!component.isReady()) {
+         LOGE() << "Failed to load main qml file, err: " << component.errorString();
++#ifdef Q_OS_ANDROID
++        __android_log_print(ANDROID_LOG_ERROR, "MUSESCORE_UI", "load failed: %s", qPrintable(component.errorString()));
++#endif
+         return false;
+     }
++    MU_UI_LOGI("main window qml ready");
+ 
+     QQmlContext* qmlCtx = new QQmlContext(engine);
+     qmlCtx->setObjectName(QString("QQmlContext: %1").arg(ctxId->id));
+@@ -194,8 +209,12 @@ bool GuiApplication::loadMainWindow(const muse::modularity::ContextPtr& ctxId)
+     qmlCtx->setContextProperty("ioc_context", QVariant::fromValue(iocCtx));
+ 
+     QObject* obj = component.create(qmlCtx);
++    MU_UI_LOGI(obj ? "main window object created" : "main window object NOT created");
+     if (!obj) {
+         LOGE() << "failed Qml load\n";
++#ifdef Q_OS_ANDROID
++        __android_log_print(ANDROID_LOG_ERROR, "MUSESCORE_UI", "create failed: %s", qPrintable(component.errorString()));
++#endif
+         QCoreApplication::exit(-1);
+         return false;
+     }
+@@ -203,7 +222,12 @@ bool GuiApplication::loadMainWindow(const muse::modularity::ContextPtr& ctxId)
+     // The main window must be shown at this point so KDDockWidgets can read its size correctly
+     // and scale all sizes properly. https://github.com/musescore/MuseScore/issues/21148
+     QQuickWindow* window = dynamic_cast<QQuickWindow*>(obj);
++    MU_UI_LOGI(window ? "window is QQuickWindow" : "object is NOT a QQuickWindow");
++    if (!window) {
++        return false;
++    }
+     window->setVisible(true);
++    MU_UI_LOGI("window set visible");
+ 
+     m_windows[ctxId->id] = window;
+ 
+diff --git a/framework/ui/internal/uiconfiguration.cpp b/framework/ui/internal/uiconfiguration.cpp
+index e004ebc..7e395a3 100644
+--- a/framework/ui/internal/uiconfiguration.cpp
++++ b/framework/ui/internal/uiconfiguration.cpp
+@@ -672,7 +672,13 @@ std::string UiConfiguration::defaultFontFamily() const
+ 
+ int UiConfiguration::defaultFontSize() const
+ {
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++    //! NOTE Phones and tablets are held further away, and the stock desktop size
++    //! (12) makes every label and toolbar icon too small to hit reliably.
++    return 16;
++#else
+     return 12;
++#endif
+ }
+ 
+ void UiConfiguration::resetFonts()
+diff --git a/framework/ui/qml/Muse/Ui/qmlaccessible.cpp b/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
+index 8e8b8f2..55eb09b 100644
+--- a/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
++++ b/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
+@@ -175,7 +175,7 @@ int AccessibleItem::accessibleCursorPosition() const
+ 
+ QString AccessibleItem::accessibleText(int start, int end) const
+ {
+-#if defined(Q_OS_LINUX)
++#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     return text().mid(start, end - start + 1);
+ #else
+     return text().mid(start, end - start);
+diff --git a/framework/ui/uimodule.cpp b/framework/ui/uimodule.cpp
+index fc7a08d..f81bf97 100644
+--- a/framework/ui/uimodule.cpp
++++ b/framework/ui/uimodule.cpp
+@@ -47,7 +47,7 @@
+ #elif defined(Q_OS_WIN)
+ #include "internal/platform/windows/windowsplatformtheme.h"
+ #include "internal/platform/windows/winwindowscontroller.h"
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+ #include "internal/platform/linux/linuxplatformtheme.h"
+ #include "internal/windowscontroller.h"
+ #else
+@@ -88,7 +88,7 @@ void UiModule::registerExports()
+     m_platformTheme = std::make_shared<MacOSPlatformTheme>();
+     #elif defined(Q_OS_WIN)
+     m_platformTheme = std::make_shared<WindowsPlatformTheme>();
+-    #elif defined(Q_OS_LINUX)
++    #elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     m_platformTheme = std::make_shared<LinuxPlatformTheme>();
+     #else
+     m_platformTheme = std::make_shared<StubPlatformTheme>();
+@@ -171,7 +171,7 @@ void UiModuleContext::registerExports()
+     m_windowsController = std::make_shared<WindowsController>();
+     #elif defined(Q_OS_WIN)
+     m_windowsController = std::make_shared<WinWindowsController>(iocContext());
+-    #elif defined(Q_OS_LINUX)
++    #elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     m_windowsController = std::make_shared<WindowsController>();
+     #else
+     m_windowsController = std::make_shared<WindowsController>();
+diff --git a/framework/ui/uimodule.h b/framework/ui/uimodule.h
+index 748d322..8a8f2a3 100644
+--- a/framework/ui/uimodule.h
++++ b/framework/ui/uimodule.h
+@@ -38,7 +38,7 @@ class WidgetStyle;
+ class MacOSPlatformTheme;
+ #elif defined(Q_OS_WIN)
+ class WindowsPlatformTheme;
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+ class LinuxPlatformTheme;
+ #else
+ class StubPlatformTheme;
+@@ -68,7 +68,7 @@ private:
+     std::shared_ptr<MacOSPlatformTheme> m_platformTheme;
+     #elif defined(Q_OS_WIN)
+     std::shared_ptr<WindowsPlatformTheme> m_platformTheme;
+-    #elif defined(Q_OS_LINUX)
++    #elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     std::shared_ptr<LinuxPlatformTheme> m_platformTheme;
+     #else
+     std::shared_ptr<StubPlatformTheme> m_platformTheme;
+diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
+index 336f520..527acbc 100644
+--- a/framework/update/updatemodule.cpp
++++ b/framework/update/updatemodule.cpp
+@@ -42,7 +42,7 @@
+ #include "internal/platform/mac/macupdateinstaller.h"
+ #elif defined(Q_OS_WIN)
+ #include "internal/platform/win/winupdateinstaller.h"
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+ #include "internal/platform/linux/linuxupdateinstaller.h"
+ #else
+ #include "internal/platform/stub/updateinstallerstub.h"
+@@ -72,7 +72,7 @@ void UpdateModule::registerExports()
+     m_updateInstaller = std::make_shared<MacUpdateInstaller>(globalCtx());
+ #elif defined(Q_OS_WIN)
+     m_updateInstaller = std::make_shared<WinUpdateInstaller>(globalCtx());
+-#elif defined(Q_OS_LINUX)
++#elif (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
+     m_updateInstaller = std::make_shared<LinuxUpdateInstaller>(globalCtx());
+ #else
+     m_updateInstaller = std::make_shared<UpdateInstallerStub>();
