@@ -55,12 +55,6 @@ Rectangle {
         color: ui.theme.strokeColor
     }
 
-    NavigationSection {
-        id: navSec
-        name: "MobileTransport"
-        enabled: root.visible
-    }
-
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 2
@@ -71,7 +65,12 @@ Rectangle {
         PlaybackToolBar {
             Layout.fillHeight: true
 
-            navigationPanelSection: navSec
+            //! NOTE The phone bar is about 350dp wide: dropping the measure and
+            //! beat fields keeps the tempo next to the note input button instead
+            //! of under it.
+            compact: root.width < 520
+
+            clip: true
         }
 
         Item {

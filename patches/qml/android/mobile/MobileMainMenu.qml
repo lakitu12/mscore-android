@@ -140,6 +140,10 @@ Popup {
         { label: qsTrc("appshell", "Properties"), command: "", sheetTab: 1 },
         { label: qsTrc("appshell", "Layout"), command: "", sheetTab: 2 },
         { label: "", command: "" },
+        { label: qsTrc("notation", "Zoom in"), command: "command://notation/view/zoom-in" },
+        { label: qsTrc("notation", "Zoom out"), command: "command://notation/view/zoom-out" },
+        { label: qsTrc("notation", "Whole page"), command: "command://notation/view/zoom-to-whole-page" },
+        { label: "", command: "" },
         { label: qsTrc("action", "Preferences"), command: "command://app/preferences" }
     ]
 

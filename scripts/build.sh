@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Apply the Android port patches to upstream MuseScore Studio and muse_framework,
-# then configure and build an arm64 APK.
+# then configure and build an APK. ARCH=x86_64 builds the native emulator ABI,
+# which is what waydroid (x86_64) runs without the ARM translator.
 #
 # Usage:
 #   bash scripts/build.sh deps       # clone upstream at the pinned commits
@@ -16,11 +17,24 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 MUSESCORE_SRC="${MUSESCORE_SRC:-$HOME/code/MuseScore}"
 MUSE_FRAMEWORK_SRC="${MUSE_FRAMEWORK_SRC:-$HOME/code/muse_framework}"
-QT_ANDROID="${QT_ANDROID:-$HOME/Qt/6.11.2/android_arm64_v8a}"
+
+# ARCH is the target ABI: arm64 (default, phones) or x86_64 (waydroid / emulator).
+ARCH="${ARCH:-arm64}"
+if [ "$ARCH" = "x86_64" ]; then
+    ABI="x86_64"
+    QT_ARCH_DIR="android_x86_64"
+    DEFAULT_BUILD_DIR="$HOME/build/mscore-x86_64"
+else
+    ABI="arm64-v8a"
+    QT_ARCH_DIR="android_arm64_v8a"
+    DEFAULT_BUILD_DIR="$HOME/build/mscore-android"
+fi
+
+QT_ANDROID="${QT_ANDROID:-$HOME/Qt/6.11.2/$QT_ARCH_DIR}"
 QT_HOST="${QT_HOST:-$HOME/Qt/6.11.2/gcc_64}"
 ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
 ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-$ANDROID_SDK_ROOT/ndk/30.0.14904198}"
-BUILD_DIR="${BUILD_DIR:-$HOME/build/mscore-android}"
+BUILD_DIR="${BUILD_DIR:-$DEFAULT_BUILD_DIR}"
 JOBS="${JOBS:-$(nproc)}"
 QT_LRELEASE="${QT_LRELEASE:-$QT_HOST/bin/lrelease}"
 
@@ -108,7 +122,7 @@ step_configure() {
     cmake -S "$MUSESCORE_SRC" -B "$BUILD_DIR" -GNinja \
         -DCMAKE_TOOLCHAIN_FILE="$QT_ANDROID/lib/cmake/Qt6/qt.toolchain.cmake" \
         -DQT_CHAINLOAD_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
-        -DANDROID_ABI=arm64-v8a \
+        -DANDROID_ABI=$ABI \
         -DANDROID_PLATFORM=android-28 \
         -DQT_HOST_PATH="$QT_HOST" \
         -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
@@ -145,7 +159,7 @@ step_build() {
 
 step_sign() {
     local unsigned="$BUILD_DIR/src/app/android-build/build/outputs/apk/release/android-build-release-unsigned.apk"
-    local signed="$ROOT/out/MuseScoreStudio-android-arm64.apk"
+    local signed="$ROOT/out/MuseScoreStudio-android-$ARCH.apk"
     mkdir -p "$ROOT/out"
     "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" sign \
         --ks "${ANDROID_DEBUG_KEYSTORE:-$HOME/.android/debug.keystore}" \

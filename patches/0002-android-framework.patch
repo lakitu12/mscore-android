@@ -45,6 +45,272 @@ index 1e790b7..1ddc4f3 100644
  elseif(OS_IS_MAC)
      target_sources(muse_audio_driver PRIVATE
          platform/osx/osxaudiodriver.mm
+diff --git a/framework/audio/driver/platform/android/androidaudiodriver.cpp b/framework/audio/driver/platform/android/androidaudiodriver.cpp
+new file mode 100644
+index 0000000..dafe3f4
+--- /dev/null
++++ b/framework/audio/driver/platform/android/androidaudiodriver.cpp
+@@ -0,0 +1,181 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "androidaudiodriver.h"
++
++#include <cstring>
++
++#include "log.h"
++
++using namespace muse;
++using namespace muse::audio;
++
++AndroidAudioDriver::~AndroidAudioDriver()
++{
++    close();
++}
++
++void AndroidAudioDriver::init()
++{
++}
++
++std::string AndroidAudioDriver::name() const
++{
++    return NAME;
++}
++
++AudioDeviceID AndroidAudioDriver::defaultDevice() const
++{
++    return DEFAULT_DEVICE_ID;
++}
++
++bool AndroidAudioDriver::open(const Spec& spec, Spec* activeSpec)
++{
++    if (m_opened) {
++        close();
++    }
++
++    if (!spec.output.isValid() || !spec.callback) {
++        LOGE() << "invalid spec: " << spec;
++        return false;
++    }
++
++    AAudioStreamBuilder* builder = nullptr;
++    aaudio_result_t result = AAudio_createStreamBuilder(&builder);
++    if (result != AAUDIO_OK || !builder) {
++        LOGE() << "cannot create AAudio stream builder, error: " << AAudio_convertResultToText(result);
++        return false;
++    }
++
++    AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
++    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
++    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
++    AAudioStreamBuilder_setChannelCount(builder, spec.output.audioChannelCount);
++    AAudioStreamBuilder_setSampleRate(builder, spec.output.sampleRate);
++    AAudioStreamBuilder_setDataCallback(builder, &AndroidAudioDriver::onAudioData, this);
++    AAudioStreamBuilder_setErrorCallback(builder, &AndroidAudioDriver::onAudioError, this);
++
++    result = AAudioStreamBuilder_openStream(builder, &m_stream);
++    AAudioStreamBuilder_delete(builder);
++    if (result != AAUDIO_OK || !m_stream) {
++        LOGE() << "cannot open AAudio stream, error: " << AAudio_convertResultToText(result);
++        m_stream = nullptr;
++        return false;
++    }
++
++    m_callback = spec.callback;
++
++    m_activeSpec = spec;
++    m_activeSpec.deviceId = DEFAULT_DEVICE_ID;
++    // The device decides the actual rate and channel count; the callback is
++    // sized from the stream, but the rest of the engine reads them from here.
++    m_activeSpec.output.sampleRate = static_cast<sample_rate_t>(AAudioStream_getSampleRate(m_stream));
++    m_activeSpec.output.audioChannelCount = static_cast<audioch_t>(AAudioStream_getChannelCount(m_stream));
++
++    if (activeSpec) {
++        *activeSpec = m_activeSpec;
++    }
++    m_activeSpecChanged.send(m_activeSpec);
++
++    result = AAudioStream_requestStart(m_stream);
++    if (result != AAUDIO_OK) {
++        LOGE() << "cannot start AAudio stream, error: " << AAudio_convertResultToText(result);
++        close();
++        return false;
++    }
++
++    m_opened = true;
++    LOGI() << "AAudio stream opened: " << m_activeSpec.output.dump();
++    return true;
++}
++
++void AndroidAudioDriver::close()
++{
++    m_opened = false;
++
++    if (!m_stream) {
++        return;
++    }
++
++    AAudioStream_requestStop(m_stream);
++    AAudioStream_close(m_stream);
++    m_stream = nullptr;
++}
++
++bool AndroidAudioDriver::isOpened() const
++{
++    return m_opened;
++}
++
++const IAudioDriver::Spec& AndroidAudioDriver::activeSpec() const
++{
++    return m_activeSpec;
++}
++
++async::Channel<IAudioDriver::Spec> AndroidAudioDriver::activeSpecChanged() const
++{
++    return m_activeSpecChanged;
++}
++
++std::vector<samples_t> AndroidAudioDriver::availableOutputDeviceBufferSizes() const
++{
++    return { 256, 512, 1024, 2048, 4096 };
++}
++
++std::vector<sample_rate_t> AndroidAudioDriver::availableOutputDeviceSampleRates() const
++{
++    return { 44100, 48000, 88200, 96000 };
++}
++
++AudioDeviceList AndroidAudioDriver::availableOutputDevices() const
++{
++    return { AudioDevice { DEFAULT_DEVICE_ID, "Android" } };
++}
++
++async::Notification AndroidAudioDriver::availableOutputDevicesChanged() const
++{
++    return m_availableOutputDevicesChanged;
++}
++
++aaudio_data_callback_result_t AndroidAudioDriver::onAudioData(AAudioStream* stream, void* userData, void* audioData,
++                                                             int32_t numFrames)
++{
++    auto* self = static_cast<AndroidAudioDriver*>(userData);
++    const int32_t channels = AAudioStream_getChannelCount(stream);
++    const int byteCount = numFrames * channels * static_cast<int32_t>(sizeof(float));
++
++    // AAudio makes no promise about the content of the buffer; silence first so
++    // that a short callback never repeats the previous period.
++    std::memset(audioData, 0, static_cast<size_t>(byteCount));
++
++    if (self->m_callback) {
++        self->m_callback(reinterpret_cast<uint8_t*>(audioData), byteCount);
++    }
++
++    return AAUDIO_CALLBACK_RESULT_CONTINUE;
++}
++
++void AndroidAudioDriver::onAudioError(AAudioStream* stream, void* userData, aaudio_result_t error)
++{
++    UNUSED(stream);
++    UNUSED(userData);
++    LOGE() << "AAudio stream error: " << AAudio_convertResultToText(error);
++}
+\ No newline at end of file
+diff --git a/framework/audio/driver/platform/android/androidaudiodriver.h b/framework/audio/driver/platform/android/androidaudiodriver.h
+new file mode 100644
+index 0000000..4ea4f19
+--- /dev/null
++++ b/framework/audio/driver/platform/android/androidaudiodriver.h
+@@ -0,0 +1,71 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <atomic>
++
++#include <aaudio/AAudio.h>
++
++#include "async/asyncable.h"
++
++#include "../../../iaudiodriver.h"
++
++namespace muse::audio {
++//! NOTE Pulls the audio from a low latency AAudio output stream (API 26+).
++class AndroidAudioDriver : public IAudioDriver
++{
++public:
++    static constexpr char NAME[] = "AAudio";
++
++    AndroidAudioDriver() = default;
++    ~AndroidAudioDriver() override;
++
++    void init() override;
++
++    std::string name() const override;
++
++    AudioDeviceID defaultDevice() const override;
++
++    bool open(const Spec& spec, Spec* activeSpec) override;
++    void close() override;
++    bool isOpened() const override;
++
++    const Spec& activeSpec() const override;
++    async::Channel<Spec> activeSpecChanged() const override;
++
++    std::vector<samples_t> availableOutputDeviceBufferSizes() const override;
++    std::vector<sample_rate_t> availableOutputDeviceSampleRates() const override;
++    AudioDeviceList availableOutputDevices() const override;
++    async::Notification availableOutputDevicesChanged() const override;
++
++private:
++    static aaudio_data_callback_result_t onAudioData(AAudioStream* stream, void* userData, void* audioData, int32_t numFrames);
++    static void onAudioError(AAudioStream* stream, void* userData, aaudio_result_t error);
++
++    Spec m_activeSpec;
++    Callback m_callback;
++    AAudioStream* m_stream = nullptr;
++    std::atomic<bool> m_opened = false;
++    async::Channel<Spec> m_activeSpecChanged;
++    async::Notification m_availableOutputDevicesChanged;
++};
++}
+\ No newline at end of file
 diff --git a/framework/audio/main/audiomodule.cpp b/framework/audio/main/audiomodule.cpp
 index 440ac23..0171510 100644
 --- a/framework/audio/main/audiomodule.cpp
@@ -1304,6 +1570,28 @@ index 748d322..8a8f2a3 100644
      std::shared_ptr<LinuxPlatformTheme> m_platformTheme;
      #else
      std::shared_ptr<StubPlatformTheme> m_platformTheme;
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml b/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
+index 6e5e1d5..d22a201 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
+@@ -29,6 +29,9 @@ FocusableControl {
+     property string hint
+ 
+     property bool isSelected: false
++    //! NOTE Rows that offer a context menu opt in to right clicks; everything
++    //! else only sees the left button, so a stray right click does nothing.
++    property bool acceptRightClick: false
+     // HACK: Workaround debug assert failure "coreIndex >= 0" (https://bugreports.qt.io/browse/QTBUG-124476)
+     //property alias radius: background.radius
+     property double radius: 0
+@@ -64,6 +67,7 @@ FocusableControl {
+     focusBorder.drawOutsideParent: false
+ 
+     mouseArea.enabled: root.visible && root.enabled
++    mouseArea.acceptedButtons: root.acceptRightClick ? (Qt.LeftButton | Qt.RightButton) : Qt.LeftButton
+     mouseArea.hoverEnabled: true
+     mouseArea.onHoveredChanged: root.hovered(mouseArea.containsMouse, mouseArea.mouseX, mouseArea.mouseY)
+ 
 diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
 index 336f520..527acbc 100644
 --- a/framework/update/updatemodule.cpp

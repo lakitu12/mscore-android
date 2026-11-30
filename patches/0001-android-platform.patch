@@ -199,15 +199,24 @@ index 8ec4563..b47144c 100644
      message(FATAL_ERROR "Unsupported Platform: ${CMAKE_HOST_SYSTEM_NAME}")
  endif()
 diff --git a/src/app/main.cpp b/src/app/main.cpp
-index 93199b9..78a8662 100644
+index 93199b9..b188fdc 100644
 --- a/src/app/main.cpp
 +++ b/src/app/main.cpp
-@@ -36,6 +36,14 @@
+@@ -36,6 +36,23 @@
  
  #include "log.h"
  
 +#if defined(Q_OS_ANDROID)
 +#include <android/log.h>
++
++#include <cstdlib>
++#include <exception>
++#include <dlfcn.h>
++#include <signal.h>
++#include <ucontext.h>
++#include <unistd.h>
++#include <unwind.h>
++
 +#define MU_ANDROID_LOGD(tag, msg) __android_log_print(ANDROID_LOG_DEBUG, "MUSESCORE", "%s: %s", tag, msg)
 +#define MU_STAGE(name) MU_ANDROID_LOGD("stage", name)
 +#else
@@ -217,7 +226,161 @@ index 93199b9..78a8662 100644
  // C++20 check
  // #include <concepts>
  // #include <type_traits>
-@@ -87,7 +95,9 @@ int main(int argc, char** argv)
+@@ -44,6 +61,121 @@
+ // ========================
+ 
+ #ifndef MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT
++#if defined(Q_OS_ANDROID)
++//! NOTE A tombstone only has the frames of the translated process, which says
++//! nothing about the C++ side. Printing the frames here gives the crash a symbol
++//! name in logcat; a plain SIGSEGV handler cannot use the logger, so this talks
++//! to logcat directly.
++struct Backtrace {
++    uintptr_t frames[48];
++    int count = 0;
++};
++
++static _Unwind_Reason_Code collectFrame(_Unwind_Context* context, void* arg)
++{
++    Backtrace* backtrace = static_cast<Backtrace*>(arg);
++    if (backtrace->count >= int(std::size(backtrace->frames))) {
++        return _URC_END_OF_STACK;
++    }
++
++    const uintptr_t ip = _Unwind_GetIP(context);
++    if (ip) {
++        backtrace->frames[backtrace->count++] = ip;
++    }
++
++    return _URC_NO_REASON;
++}
++
++static void logBacktrace(const char* reason)
++{
++    __android_log_print(ANDROID_LOG_FATAL, "MSCrash", "%s", reason);
++
++    Backtrace backtrace;
++    _Unwind_Backtrace(collectFrame, &backtrace);
++
++    for (int i = 0; i < backtrace.count; ++i) {
++        const uintptr_t pc = backtrace.frames[i];
++
++        Dl_info info;
++        if (dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_fbase) {
++            // The offset from the load base is what addr2line wants; the shipped
++            // libraries are stripped, so the symbol name is usually unavailable.
++            const uintptr_t offset = pc - reinterpret_cast<uintptr_t>(info.dli_fbase);
++            const char* module = info.dli_fname ? info.dli_fname : "?";
++            const char* symbol = info.dli_sname ? info.dli_sname : "?";
++            __android_log_print(ANDROID_LOG_FATAL, "MSCrash", "#%02d %s +0x%zx (%s)", i, module, size_t(offset), symbol);
++        } else {
++            __android_log_print(ANDROID_LOG_FATAL, "MSCrash", "#%02d pc=0x%zx", i, size_t(pc));
++        }
++    }
++}
++
++static void logModuleOffset(int priority, int index, uintptr_t pc)
++{
++    Dl_info info;
++    if (dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_fbase) {
++        const uintptr_t offset = pc - reinterpret_cast<uintptr_t>(info.dli_fbase);
++        __android_log_print(priority, "MSCrash", "#%02d %s +0x%zx", index, info.dli_fname ? info.dli_fname : "?", size_t(offset));
++    } else {
++        __android_log_print(priority, "MSCrash", "#%02d pc=0x%zx", index, size_t(pc));
++    }
++}
++
++//! NOTE A backtrace taken inside a signal handler describes the handler itself,
++//! so the faulting instruction has to come from the saved context.
++static void crashCallback(int signum, siginfo_t* siginfo, void* context)
++{
++    const char* signame = "UNKNOWN SIGNAME";
++    switch (signum) {
++    case SIGILL:
++        signame = "SIGILL";
++        break;
++    case SIGSEGV:
++        signame = "SIGSEGV";
++        break;
++    case SIGABRT:
++        signame = "SIGABRT";
++        break;
++    }
++
++    __android_log_print(ANDROID_LOG_FATAL, "MSCrash", "%s (fault addr %p)", signame, siginfo ? siginfo->si_addr : nullptr);
++
++    if (const ucontext_t* uc = static_cast<const ucontext_t*>(context)) {
++        //! NOTE mcontext_t is per architecture: aarch64 keeps pc and a register
++        //! array, x86_64 keeps rip and no array. Both builds of this port log the
++        //! same two frames, so the emulator ABI needs its own field names.
++#if defined(__aarch64__)
++        logModuleOffset(ANDROID_LOG_FATAL, 0, uintptr_t(uc->uc_mcontext.pc));
++        logModuleOffset(ANDROID_LOG_FATAL, 1, uintptr_t(uc->uc_mcontext.regs[30])); // LR
++#elif defined(__x86_64__)
++        logModuleOffset(ANDROID_LOG_FATAL, 0, uintptr_t(uc->uc_mcontext.gregs[REG_RIP]));
++        logModuleOffset(ANDROID_LOG_FATAL, 1, uintptr_t(uc->uc_mcontext.gregs[REG_RBP])); // frame pointer
++#endif
++    }
++
++    _exit(EXIT_FAILURE);
++}
++
++static void terminateCallback()
++{
++    const std::exception_ptr error = std::current_exception();
++    if (!error) {
++        logBacktrace("terminate without an exception");
++        abort();
++    }
++
++    try {
++        std::rethrow_exception(error);
++    } catch (const std::exception& e) {
++        __android_log_print(ANDROID_LOG_FATAL, "MSCrash", "uncaught exception: %s", e.what());
++    } catch (...) {
++        __android_log_write(ANDROID_LOG_FATAL, "MSCrash", "uncaught exception of an unknown type");
++    }
++
++    logBacktrace("terminate backtrace");
++    abort();
++}
++#else
+ static void crashCallback(int signum)
+ {
+     const char* signame = "UNKNOWN SIGNAME";
+@@ -62,6 +194,7 @@ static void crashCallback(int signum)
+     exit(EXIT_FAILURE);
+ }
+ 
++#endif
+ #endif
+ 
+ static void app_init_qrc()
+@@ -76,9 +209,23 @@ static void app_init_qrc()
+ int main(int argc, char** argv)
+ {
+ #ifndef MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT
++#if defined(Q_OS_ANDROID)
++    std::set_terminate(terminateCallback); // needs no signal context, the backtrace is accurate there
++
++    struct sigaction action = {};
++    action.sa_sigaction = crashCallback;
++    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
++    sigemptyset(&action.sa_mask);
++
++    sigaction(SIGSEGV, &action, nullptr);
++    sigaction(SIGILL, &action, nullptr);
++    sigaction(SIGFPE, &action, nullptr);
++    sigaction(SIGABRT, &action, nullptr);
++#else
+     signal(SIGSEGV, crashCallback);
+     signal(SIGILL, crashCallback);
+     signal(SIGFPE, crashCallback);
++#endif
+ #endif
+ 
+     // ====================================================
+@@ -87,7 +234,9 @@ int main(int argc, char** argv)
  
      app_init_qrc();
  
@@ -227,7 +390,7 @@ index 93199b9..78a8662 100644
      qputenv("QML_DISABLE_DISK_CACHE", "true");
  
      // HACK: Workaround for crash #28840. This disables the incremental GC
-@@ -99,7 +109,7 @@ int main(int argc, char** argv)
+@@ -99,7 +248,7 @@ int main(int argc, char** argv)
          qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
      }
  
@@ -236,7 +399,7 @@ index 93199b9..78a8662 100644
      if (qEnvironmentVariable("MU_QT_QPA_PLATFORM") != "offscreen") {
          qputenv("QT_QPA_PLATFORMTHEME", "gtk3");
      }
-@@ -190,16 +200,22 @@ int main(int argc, char** argv)
+@@ -190,16 +339,22 @@ int main(int argc, char** argv)
  
      std::shared_ptr<muse::IApplication> app;
      QMetaObject::invokeMethod(qapp, [qapp, &app, &opt]() {
@@ -259,7 +422,7 @@ index 93199b9..78a8662 100644
  
  #ifndef QT_NO_SSL
                  LOGI() << QString("SSL Info: supported: %1, build: %2, runtime: %3, active backend: %4, available backends: %5")
-@@ -216,6 +232,7 @@ int main(int argc, char** argv)
+@@ -216,6 +371,7 @@ int main(int argc, char** argv)
      // ====================================================
      // Run main loop
      // ====================================================
@@ -441,6 +604,48 @@ index 1b1a3f8..f649a1a 100644
      metaTags().insert({ u"platform", u"Linux" });
  #else
      metaTags().insert({ u"platform", u"Unknown" });
+diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
+index acb57ee..1895a86 100644
+--- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
++++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
+@@ -135,6 +135,10 @@ Rectangle {
+         InstrumentsView {
+             id: instrumentsView
+ 
++            //! NOTE A phone has no double click, which is how the desktop adds
++            //! the selected instrument to the score. Tap once there instead.
++            tapToAdd: root.canSelectMultipleInstruments && Qt.platform.os === "android"
++
+             Layout.minimumWidth: 276
+             Layout.preferredWidth: root.canSelectMultipleInstruments ? root.width / 4 : 0
+             Layout.fillWidth: !root.canSelectMultipleInstruments
+diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
+index cb5a39a..c7cc94d 100644
+--- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
++++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
+@@ -36,6 +36,11 @@ Item {
+ 
+     property alias searching: searchField.hasText
+ 
++    //! NOTE Adding an instrument means double clicking on the desktop. A phone
++    //! has no double click, so the new score dialog asks this view to add the
++    //! tapped instrument directly.
++    property bool tapToAdd: false
++
+     signal addSelectedInstrumentsToScoreRequested()
+ 
+     function clearSearch() {
+@@ -126,6 +131,10 @@ Item {
+ 
+             onClicked: {
+                 root.instrumentsModel.selectInstrument(index)
++
++                if (root.tapToAdd) {
++                    root.addSelectedInstrumentsToScoreRequested()
++                }
+             }
+ 
+             onDoubleClicked: {
 diff --git a/src/musesounds/internal/musesoundsconfiguration.cpp b/src/musesounds/internal/musesoundsconfiguration.cpp
 index 4354a61..f9a2066 100644
 --- a/src/musesounds/internal/musesoundsconfiguration.cpp
@@ -626,10 +831,10 @@ index f778de5..836164c 100644
          id: customizeButton
  
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-index b3c66fa..f97c375 100644
+index b3c66fa..3136530 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-@@ -22,6 +22,11 @@
+@@ -22,12 +22,18 @@
  
  #include "abstractnotationpaintview.h"
  
@@ -641,7 +846,14 @@ index b3c66fa..f97c375 100644
  #include <QCursor>
  #include <QPainter>
  #include <QMimeData>
-@@ -317,12 +322,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
+ 
+ #include "async/async.h"
+ 
++#include "engraving/dom/chordrest.h"
+ #include "engraving/dom/score.h"
+ #include "engraving/dom/shadownote.h"
+ 
+@@ -317,12 +323,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
          setFlag(ItemAcceptsInputMethod, true);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -669,6 +881,89 @@ index b3c66fa..f97c375 100644
      });
  
      interaction->dropChanged().onNotify(this, [this]() {
+@@ -617,6 +638,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
+     updateLoopMarkers();
+     updateShadowNoteVisibility();
+     scheduleRedraw();
++
++#if defined(Q_OS_ANDROID)
++    ensureNoteInputCursorVisible();
++#endif
++}
++
++void AbstractNotationPaintView::ensureNoteInputCursorVisible()
++{
++#if defined(Q_OS_ANDROID)
++    //! NOTE The auto-pan in NotationInteraction works with the bounding box of a
++    //! whole system. A phone screen is smaller than a system, so that box never
++    //! fits in the viewport: the canvas either refuses to move (the cursor walks
++    //! off screen) or moves by a whole system. Follow the cursor instead, and
++    //! leave the canvas alone while the cursor is already visible.
++    if (!isNoteEnterMode()) {
++        return;
++    }
++
++    INotationNoteInputPtr noteInput = notationNoteInput();
++    if (!noteInput) {
++        return;
++    }
++
++    const ChordRest* cr = noteInput->state().cr();
++    if (!cr) {
++        return;
++    }
++
++    const RectF viewRect = viewport();
++    RectF cursorRect = cr->canvasBoundingRect();
++    if (!viewRect.isValid() || !cursorRect.isValid()) {
++        return;
++    }
++
++    if (viewRect.contains(cursorRect)) {
++        return;
++    }
++
++    //! NOTE Put the cursor a third of the way down the viewport rather than at
++    //! its edge: the notes that follow stay visible while typing.
++    constexpr qreal CURSOR_VIEWPORT_RATIO = 1.0 / 3.0;
++
++    PointF pos = viewRect.topLeft();
++
++    if (cursorRect.top() < viewRect.top() || cursorRect.bottom() > viewRect.bottom()) {
++        pos.setY(cursorRect.top() - viewRect.height() * CURSOR_VIEWPORT_RATIO);
++    }
++
++    if (cursorRect.right() < viewRect.left()) {
++        pos.setX(cursorRect.left() - viewRect.width() * CURSOR_VIEWPORT_RATIO);
++    } else if (cursorRect.left() > viewRect.right()) {
++        pos.setX(cursorRect.right() - viewRect.width() * (1.0 - CURSOR_VIEWPORT_RATIO));
++    }
++
++    if (pos == viewRect.topLeft()) {
++        return;
++    }
++
++    moveCanvasToPosition(pos);
++#endif
+ }
+ 
+ void AbstractNotationPaintView::onShowItemRequested(const INotationInteraction::ShowItemRequest& request)
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
+index f18493d..ddec68d 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
++++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
+@@ -266,6 +266,11 @@ private:
+ 
+     void onNoteInputStateChanged();
+ 
++    //! NOTE A phone viewport is smaller than a system, so the system based
++    //! auto-pan either refuses to move or jumps a whole page. Keep the note
++    //! input cursor itself on screen instead.
++    void ensureNoteInputCursorVisible();
++
+     void onShowItemRequested(const INotationInteraction::ShowItemRequest& request);
+ 
+     void onPlayingChanged();
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 index 5367ca8..72af5ba 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
@@ -688,10 +983,82 @@ index 5367ca8..72af5ba 100644
          name: "NotationViewTabs"
          enabled: root.enabled && root.visible
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-index 9b51db6..e83e434 100644
+index 9b51db6..107620e 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-@@ -1101,7 +1101,13 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+@@ -55,6 +55,15 @@
+ using namespace muse::rcommand;
+ using namespace mu;
+ using namespace mu::notation;
++
++//! NOTE A phone has one pointer and no hover: in note input mode a press has to
++//! mean "put a note here" and "start scrolling" at the same time, so the note is
++//! put on the release of a tap that did not turn into a drag.
++#if defined(Q_OS_ANDROID)
++static constexpr bool NOTE_INPUT_TAP_ON_RELEASE = true;
++#else
++static constexpr bool NOTE_INPUT_TAP_ON_RELEASE = false;
++#endif
+ using namespace mu::engraving;
+ 
+ static constexpr int PIXELSSTEPSFACTOR = 5;
+@@ -672,6 +681,13 @@ void NotationViewInputController::mousePressEvent(QMouseEvent* event)
+ 
+     // note enter mode
+     if (m_view->isNoteEnterMode()) {
++        //! NOTE On a touch screen the same press both puts a note and scrolls the
++        //! canvas: wait for the release, a tap puts the note, a drag pans.
++        if (NOTE_INPUT_TAP_ON_RELEASE && event->button() == Qt::LeftButton) {
++            m_mouseDownInfo.dragAction = MouseDownInfo::NoteInputTapPending;
++            return;
++        }
++
+         handleClickInNoteInputMode(event);
+         return;
+     }
+@@ -750,19 +766,23 @@ void NotationViewInputController::handleClickInNoteInputMode(QMouseEvent* event)
+         query.set("pos_y", muse::Val(logicPos.y()));
+         commandDispatcher()->dispatch(query);
+     } else {
+-        const Qt::KeyboardModifiers keyState = event->modifiers();
+-        const bool replace = keyState & Qt::ShiftModifier;
+-        const bool insert = keyState & Qt::ControlModifier;
+-
+-        muse::rcommand::CommandQuery query(SCREEN_PUT_NOTE_COMMAND);
+-        query.set("pos_x", muse::Val(logicPos.x()));
+-        query.set("pos_y", muse::Val(logicPos.y()));
+-        query.set("replace", replace);
+-        query.set("insert", insert);
+-        commandDispatcher()->dispatch(query);
++        putNoteAt(logicPos, event->modifiers());
+     }
+ }
+ 
++void NotationViewInputController::putNoteAt(const muse::PointF& logicPos, Qt::KeyboardModifiers keyState)
++{
++    const bool replace = keyState & Qt::ShiftModifier;
++    const bool insert = keyState & Qt::ControlModifier;
++
++    muse::rcommand::CommandQuery query(SCREEN_PUT_NOTE_COMMAND);
++    query.set("pos_x", muse::Val(logicPos.x()));
++    query.set("pos_y", muse::Val(logicPos.y()));
++    query.set("replace", replace);
++    query.set("insert", insert);
++    commandDispatcher()->dispatch(query);
++}
++
+ bool NotationViewInputController::mousePress_considerGrip(const ClickContext& ctx)
+ {
+     if (ctx.isHitGrip && ctx.event->button() == Qt::LeftButton) {
+@@ -1086,6 +1106,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+     }
+     case MouseDownInfo::Nothing:
+         return;
++    case MouseDownInfo::NoteInputTapPending: // a drag that started as a note tap pans the canvas
+     case MouseDownInfo::Other:
+         break;
+     }
+@@ -1101,7 +1122,13 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
  
      const bool isNoteEnterMode = m_view->isNoteEnterMode();
      const bool isMiddleButton  = (event->buttons() & Qt::MiddleButton);
@@ -706,20 +1073,226 @@ index 9b51db6..e83e434 100644
      if (isDragObjectsAllowed) {
          const EngravingItem* hitElement = hitElementContext().element;
  
-@@ -1144,7 +1150,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+@@ -1144,7 +1171,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
      }
  
      // move canvas
 -    if (!isNoteEnterMode || isMiddleButton) {
-+    if (!isNoteEnterMode || isMiddleButton || isTouchInput) {
++    if (!isNoteEnterMode || isMiddleButton || isTouchInput || NOTE_INPUT_TAP_ON_RELEASE) {
          const PointF logicalDragDelta = logicPos - m_mouseDownInfo.logicalBeginPoint;
          m_view->moveCanvas(logicalDragDelta.x(), logicalDragDelta.y());
  
+@@ -1196,6 +1223,20 @@ void NotationViewInputController::mouseReleaseEvent(QMouseEvent* event)
+         m_view->asItem()->setCursor(QCursor());
+     };
+ 
++    if (m_mouseDownInfo.dragAction == MouseDownInfo::NoteInputTapPending) {
++        // A drag that started as a note tap has already panned the canvas; a tap
++        // that did not move puts the note. The flag is cleared here because this
++        // branch returns before the regular drag cleanup below.
++        const bool wasCanvasDragged = m_isCanvasDragged;
++        m_isCanvasDragged = false;
++
++        if (!wasCanvasDragged) {
++            putNoteAt(m_mouseDownInfo.logicalBeginPoint, event->modifiers());
++        }
++
++        return;
++    }
++
+     if (m_mouseDownInfo.dragAction == MouseDownInfo::PasteRangeOnRelease) {
+         INotationSelectionPtr selection = interaction->selection();
+         if (!selection->isRange() || !selection->canCopy()) {
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
+index 677be6c..67e79af 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
++++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
+@@ -220,6 +220,7 @@ private:
+     };
+ 
+     void handleClickInNoteInputMode(QMouseEvent* event);
++    void putNoteAt(const muse::PointF& logicPos, Qt::KeyboardModifiers keyState);
+     bool mousePress_considerGrip(const ClickContext& ctx); // returns true if event is consumed
+     bool mousePress_considerDragOutgoingElement(const ClickContext& ctx);
+     void mousePress_considerSelect(const ClickContext& ctx);
+@@ -251,6 +252,7 @@ private:
+             DragOutgoingElement,
+             DragOutgoingRange,
+             PasteRangeOnRelease,
++            NoteInputTapPending,
+             Other,
+             Nothing
+         } dragAction = Other;
+diff --git a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
+index 4b77e55..3e16784 100644
+--- a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
++++ b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
+@@ -33,6 +33,12 @@ Item {
+ 
+     property alias floating: thePlaybackModel.isToolbarFloating
+ 
++    //! NOTE A phone transport bar is about 350dp wide, which is less than the
++    //! desktop toolbar needs once the note input button takes its corner. The
++    //! compact toolbar drops the measure/beat fields and keeps the buttons, the
++    //! time and the tempo.
++    property bool compact: false
++
+     property NavigationPanel navigationPanel: NavigationPanel {
+         id: navPanel
+         name: "PlaybackToolBar"
+@@ -68,6 +74,7 @@ Item {
+ 
+             playbackModel: thePlaybackModel
+             floating: root.floating
++            compact: root.compact
+ 
+             navPanel: root.navigationPanel
+         }
+diff --git a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
+index 279eb90..d478142 100644
+--- a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
++++ b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
+@@ -40,6 +40,9 @@ Item {
+ 
+     property bool floating: false
+ 
++    //! NOTE See PlaybackToolBar::compact.
++    property bool compact: false
++
+     // Not `+ endSeparator.width`: this way, the separator itself is outside the view,
+     // which means that it will be exactly at the position of the KDDockWidgets separator
+     // between this toolbar and the undo/redo toolbar.
+@@ -150,6 +153,8 @@ Item {
+     MeasureAndBeatFields {
+         id: measureAndBeatFields
+ 
++        visible: !root.compact
++
+         anchors.left: timeField.right
+         anchors.leftMargin: 6
+         anchors.verticalCenter: parent.verticalCenter
+@@ -177,7 +182,7 @@ Item {
+     Loader {
+         id: tempoLoader
+ 
+-        anchors.left: measureAndBeatFields.right
++        anchors.left: root.compact ? timeField.right : measureAndBeatFields.right
+         anchors.leftMargin: 6
+ 
+         readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
+diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
+index b2d176f..6de4315 100644
+--- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
++++ b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
+@@ -21,6 +21,7 @@
+  */
+ import QtQuick
+ import QtQuick.Layouts
++import QtQuick.Window
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -33,8 +34,15 @@ StyledDialogView {
+ 
+     title: qsTrc("project", "New score")
+ 
+-    contentHeight: 600
+-    contentWidth: 1024
++    //! NOTE The dialog is laid out for a desktop window (1024x600). On a phone
++    //! that is wider than the screen: the instrument description in the footer
++    //! grows into several lines and is drawn over the Cancel/Next/Done buttons,
++    //! which then cannot be tapped. Fit the dialog to the screen and drop the
++    //! description there.
++    readonly property bool compactDialog: Qt.platform.os === "android" && Screen.width < 1000
++
++    contentHeight: compactDialog ? Screen.height - 64 : 600
++    contentWidth: compactDialog ? Screen.width - 8 : 1024
+     resizable: true
+ 
+     objectName: "NewScoreDialog"
+@@ -110,19 +118,23 @@ StyledDialogView {
+         id: footer
+ 
+         anchors.left: parent.left
+-        anchors.leftMargin: 24
++        anchors.leftMargin: root.compactDialog ? 8 : 24
+         anchors.right: parent.right
+-        anchors.rightMargin: 16
++        anchors.rightMargin: root.compactDialog ? 8 : 16
+         anchors.bottom: parent.bottom
+-        anchors.bottomMargin: 16
++        anchors.bottomMargin: root.compactDialog ? 8 : 16
+ 
+-        spacing: 12
++        spacing: root.compactDialog ? 8 : 12
+ 
+         StyledTextLabel {
+             id: descriptionLabel
+             text: pagesStack.currentIndex === 0
+                   ? chooseInstrumentsAndTemplatePage.description
+                   : ""
++
++            //! NOTE No room for it on a phone, and it is what pushes the buttons
++            //! out of the footer.
++            visible: !root.compactDialog
+             displayTruncatedTextOnHover: true
+ 
+             Layout.fillWidth: true
+@@ -145,6 +157,7 @@ StyledDialogView {
+ 
+             FlatButton {
+                 text: qsTrc("global", "Cancel")
++                minWidth: root.compactDialog ? 88 : 132
+                 buttonRole: ButtonBoxModel.CustomRole
+                 buttonId: ButtonBoxModel.CustomButton + 1
+ 
+@@ -155,6 +168,7 @@ StyledDialogView {
+ 
+             FlatButton {
+                 text: qsTrc("global", "Back")
++                minWidth: root.compactDialog ? 88 : 132
+                 buttonRole: ButtonBoxModel.CustomRole
+                 buttonId: ButtonBoxModel.CustomButton + 2
+                 visible: pagesStack.currentIndex > 0
+@@ -166,6 +180,7 @@ StyledDialogView {
+ 
+             FlatButton {
+                 text: qsTrc("global", "Next")
++                minWidth: root.compactDialog ? 88 : 132
+                 buttonRole: ButtonBoxModel.CustomRole
+                 buttonId: ButtonBoxModel.CustomButton + 3
+                 visible: pagesStack.currentIndex < pagesStack.count - 1
+@@ -178,6 +193,7 @@ StyledDialogView {
+ 
+             FlatButton {
+                 text: qsTrc("global", "Done")
++                minWidth: root.compactDialog ? 88 : 132
+                 buttonRole: ButtonBoxModel.AcceptRole
+                 buttonId: ButtonBoxModel.Done
+                 accentButton: true
 diff --git a/src/project/qml/MuseScore/Project/ScoresPage.qml b/src/project/qml/MuseScore/Project/ScoresPage.qml
-index 7dbeaac..5598941 100644
+index 7dbeaac..6418754 100644
 --- a/src/project/qml/MuseScore/Project/ScoresPage.qml
 +++ b/src/project/qml/MuseScore/Project/ScoresPage.qml
-@@ -36,7 +36,9 @@ FocusScope {
+@@ -33,10 +33,27 @@ FocusScope {
+ 
+     signal subSectionApplied()
+ 
++    //! NOTE A landscape phone leaves less than 300dp for the page content. The
++    //! recent scores grid needs 294dp per row plus the header above it, so a
++    //! short page shows the list instead; the grid stays for portrait.
++    readonly property bool shortPage: root.height > 0 && root.height < 420
++
++    //! NOTE On a short page the desktop spacing (46dp margins, three stacked
++    //! rows of padding) leaves no room for the scores themselves, so the touch
++    //! shell asks for tighter spacing.
++    property bool compactHeader: false
++
++    readonly property int headerTopMargin: root.compactHeader ? 6 : prv.sideMargin
++    readonly property int headerSpacing: root.compactHeader ? 8 : prv.sideMargin
++    readonly property int contentTopMargin: root.compactHeader ? 8 : 24
++    readonly property int bottomPanelMargin: root.compactHeader ? 6 : 12
++
      QtObject {
          id: prv
  
@@ -730,16 +1303,68 @@ index 7dbeaac..5598941 100644
      }
  
      onSubSectionChanged: applySubSection()
-@@ -348,7 +350,7 @@ FocusScope {
+@@ -89,7 +106,7 @@ FocusScope {
+         id: topLayout
+ 
+         anchors.top: parent.top
+-        anchors.topMargin: prv.sideMargin
++        anchors.topMargin: root.headerTopMargin
+         anchors.left: parent.left
+         anchors.leftMargin: prv.sideMargin
+         anchors.right: parent.right
+@@ -111,7 +128,7 @@ FocusScope {
+             Layout.fillWidth: true
+ 
+             text: qsTrc("project", "Scores")
+-            font: ui.theme.titleBoldFont
++            font: root.compactHeader ? ui.theme.headerBoldFont : ui.theme.titleBoldFont
+             horizontalAlignment: Text.AlignLeft
+         }
+ 
+@@ -131,7 +148,7 @@ FocusScope {
+         id: controlsRow
+ 
+         anchors.top: topLayout.bottom
+-        anchors.topMargin: prv.sideMargin
++        anchors.topMargin: root.headerSpacing
+         anchors.left: parent.left
+         anchors.leftMargin: prv.sideMargin
+         anchors.right: parent.right
+@@ -246,7 +263,7 @@ FocusScope {
+         id: contentLoader
+ 
+         anchors.top: controlsRow.bottom
+-        anchors.topMargin: 24
++        anchors.topMargin: root.contentTopMargin
+         anchors.left: parent.left
+         anchors.right: parent.right
+         anchors.bottom: buttonsPanel.top
+@@ -266,6 +283,7 @@ FocusScope {
+         RecentScoresView {
+             anchors.fill: parent
+ 
++            forceList: root.shortPage
+             viewType: scoresPageModel.viewType
+             searchText: searchField.searchText
+ 
+@@ -304,6 +322,7 @@ FocusScope {
+             id: cloudScoresView
+             anchors.fill: parent
+ 
++            forceList: root.shortPage
+             viewType: scoresPageModel.viewType
+             searchText: searchField.searchText
+ 
+@@ -348,7 +367,7 @@ FocusScope {
  
          anchors.bottom: parent.bottom
  
 -        height: 100
-+        height: bottomFlow.implicitHeight + 24
++        height: bottomFlow.implicitHeight + 2 * root.bottomPanelMargin
          width: parent.width
  
          color: ui.theme.backgroundSecondaryColor
-@@ -364,29 +366,30 @@ FocusScope {
+@@ -364,29 +383,30 @@ FocusScope {
              accessible.name: qsTrc("project", "Scores actions")
          }
  
@@ -750,7 +1375,7 @@ index 7dbeaac..5598941 100644
              anchors.left: parent.left
 +            anchors.right: parent.right
 +            anchors.top: parent.top
-+            anchors.margins: 12
++            anchors.margins: root.bottomPanelMargin
              anchors.leftMargin: prv.sideMargin
 -            anchors.verticalCenter: parent.verticalCenter
 -
@@ -787,3 +1412,137 @@ index 7dbeaac..5598941 100644
  
              FlatButton {
                  navigation.name: "NewScore"
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
+index 806423f..a7d48dc 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
+@@ -30,6 +30,9 @@ import MuseScore.Project
+ ScoresView {
+     id: root
+ 
++    //! NOTE See RecentScoresView::forceList.
++    property bool forceList: false
++
+     CloudScoresModel {
+         id: cloudScoresModel
+     }
+@@ -57,7 +60,7 @@ ScoresView {
+             return emptyComp
+         }
+ 
+-        return root.viewType === ScoresPageModel.List ? listComp : gridComp
++        return (root.viewType === ScoresPageModel.List || root.forceList) ? listComp : gridComp
+     }
+ 
+     Component {
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
+index 24e389a..d857ae0 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
+@@ -29,6 +29,10 @@ import MuseScore.Project
+ ScoresView {
+     id: root
+ 
++    //! NOTE A short page (landscape phone) cannot show a 294dp tall grid cell
++    //! at all, so the scores are shown as rows there whatever the view type is.
++    property bool forceList: false
++
+     RecentScoresModel {
+         id: recentScoresModel
+     }
+@@ -37,7 +41,7 @@ ScoresView {
+         recentScoresModel.load()
+     }
+ 
+-    sourceComponent: root.viewType === ScoresPageModel.List ? listComp : gridComp
++    sourceComponent: (root.viewType === ScoresPageModel.List || root.forceList) ? listComp : gridComp
+ 
+     Component {
+         id: gridComp
+@@ -100,7 +104,10 @@ ScoresView {
+             backgroundColor: root.backgroundColor
+             sideMargin: root.sideMargin
+ 
+-            showNewScoreItem: true
++            //! NOTE The bottom action row already has "New", and the header row
++            //! costs room a short page does not have.
++            showNewScoreItem: !root.forceList
++            showHeader: !root.forceList
+ 
+             navigation.section: root.navigationSection
+             navigation.order: root.navigationOrder
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
+index 46cd3cd..bac16b3 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
+@@ -83,14 +83,15 @@ ListItemBlank {
+ 
+     focusBorder.anchors.bottomMargin: bottomBorder.visible ? bottomBorder.height : 0
+ 
+-    MouseArea {
+-        anchors.fill: parent
+-        enabled: root.visible && root.enabled
+-        acceptedButtons: Qt.RightButton
+-        onClicked: function(mouse) {
+-            if (contextMenu.menuModel.length > 0) {
+-                contextMenu.show(Qt.point(mouse.x, mouse.y), root)
+-            }
++    //! NOTE The context menu used to be opened by a full-row MouseArea that only
++    //! accepted the right button. On a touch screen that layer swallowed the
++    //! taps meant for the row itself, so the row handles the right button
++    //! instead (see `handleRightClick`) and the *Button* only shows for hover.
++    acceptRightClick: true
++
++    function handleRightClick(mouse) {
++        if (contextMenu.menuModel.length > 0) {
++            contextMenu.show(Qt.point(mouse.x, mouse.y), root)
+         }
+     }
+ 
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
+index 449e0c0..fc7ef55 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
+@@ -33,6 +33,9 @@ Item {
+     property AbstractScoresModel model
+     property list<ColumnItem> columns
+     property alias showNewScoreItem: newScoreItem.visible
++    //! NOTE On a phone the column headers cost more vertical room than they are
++    //! worth, so the touch shell hides them.
++    property bool showHeader: true
+     property string searchText
+     property bool allowRemoveFromRecentFiles: false
+ 
+@@ -145,7 +148,8 @@ Item {
+ 
+                 // Column headers
+                 RowLayout {
+-                    Layout.preferredHeight: 44
++                    visible: root.showHeader
++                    Layout.preferredHeight: root.showHeader ? 44 : 0
+                     Layout.leftMargin: view.itemInset
+                     Layout.rightMargin: view.itemInset
+ 
+@@ -184,7 +188,7 @@ Item {
+                     }
+                 }
+ 
+-                SeparatorLine {}
++                SeparatorLine { visible: root.showHeader }
+ 
+                 StyledListView {
+                     id: view
+@@ -229,7 +233,12 @@ Item {
+                         navigation.row: index + 1
+                         navigation.column: 0
+ 
+-                        onClicked: {
++                        onClicked: function(mouse) {
++                            if (mouse && mouse.button === Qt.RightButton) {
++                                item.handleRightClick(mouse)
++                                return
++                            }
++
+                             if (!item.isProcessing) {
+                                 root.openScoreRequested(score.path, score.name)
+                             }

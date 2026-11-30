@@ -157,6 +157,23 @@ Rectangle {
         }
     }
 
+    // The duration row keeps more buttons than a phone can show; fade the last
+    // few pixels so the cut is not mistaken for a broken button.
+    Rectangle {
+        anchors.right: parent.right
+        anchors.top: commandRow.top
+        anchors.bottom: commandRow.bottom
+
+        width: 24
+
+        visible: commandRow.contentWidth > commandRow.width
+
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 1.0; color: ui.theme.backgroundSecondaryColor }
+        }
+    }
+
     AndroidCommandBar {
         id: shell
     }

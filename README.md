@@ -21,7 +21,7 @@ MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 | 中部 | `NotationView`，占满剩余空间；页签条在触摸壳里隐藏 |
 | 底部 | 音符条（仅输入模式）+ 走带条（播放、位置、速度） |
 | 抽屉 | Palettes / Properties / Layout 三个面板，按需从底下拉起 |
-| 菜单 | 打开、新建、保存、另存为、导出、发布、偏好设置 |
+| 菜单 | 打开、新建、保存、另存为、导出、发布、缩放、偏好设置 |
 
 音符条的按键排布也不同：桌面版靠键盘输入音名，手机上既没有键盘，也不可能
 把 40 多个命令塞进一行。所以第一行是音名键 `C D E F G A B` 和休止符
@@ -33,12 +33,15 @@ MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 在 Waydroid（LineageOS 20，x86_64 + arm64 转译）上，2400×1080、440dpi 模拟手机：
 
 - 启动进首页：只有最近乐谱与操作行，侧边菜单不再占用宽度
-- 新建乐谱向导：族与乐器列表、乐器搜索、Order 下拉
+- 新建乐谱向导：族与乐器列表、乐器搜索、Order 下拉；竖屏下说明文字不再压住
+  「取消/下一步/完成」，点一下乐器即加入乐谱（手机上不需要双击）
 - 谱面渲染：谱号、拍号、休止符、小节线、标题、页码，Bravura 与 Edwin 字体均正确
 - 导入：系统文件选择器返回的 `content://` 先落到缓存再交给导入器，MSCZ/MusicXML/MIDI 均可
 - 音符输入：走带条最右的铅笔按钮（或按 N）进入输入模式，音符条随即出现；
   点 `C`/`D` 写入当前时值的音符，蓝色光标随输入前进
 - 播放：走带条播放后位置推进、谱面自动跟随滚动；Mixer 里音轨显示 `MS Basic`
+- 输入跟随：光标走出视口时视图跟着滚到光标（放在视口上方三分之一处），
+  光标在视口内时画布不动；放大以后连续输入跨行验证
 - 触摸：单指在谱面上拖动即平移画布（不会误移动音符），点按选中、再次点按进入文本编辑；
   编辑文本时 Android 软键盘自动弹出，退出编辑时收起
 - 多语言：APK 内置全部 70 种语言的翻译（42MB `.qm`，编进二进制资源）。系统语言为
@@ -50,7 +53,6 @@ MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 - 音符条只做了时值、变音、连音线、力度与声部；Add 菜单里的音符、区间、小节、文本框
   还没有入口，需要从菜单打开 Palettes 面板
 - 钢琴键盘面板（`PianoKeyboardPanel`）还没接到触摸壳里，音高目前只能靠音名键
-- 输入音符时视图会重排，滚动位置不会跟随光标
 - 面板抽屉一次只显示一个面板，拖拽分割大小未做
 - 双指捏合缩放已在视图层接好，但尚未在真机触摸屏上验证
 - MIDI 输入输出
@@ -60,14 +62,21 @@ MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 
 ## 构建
 
-需要 Qt 6.11.2（`android_arm64_v8a` 与 `gcc_64` 两套）、NDK 30、SDK（build-tools 36）、JDK 17。
+需要 Qt 6.11.2（`android_arm64_v8a`、`android_x86_64` 与 `gcc_64`）、NDK 30、SDK（build-tools 36）、JDK 17。
 
 ```bash
-bash scripts/build.sh all
+bash scripts/build.sh all              # arm64，给手机
+ARCH=x86_64 bash scripts/build.sh all  # x86_64，给 waydroid 或模拟器
 ```
 
 分步：`deps`（拉取上游固定提交）、`patch`（打补丁）、`locale`（编译翻译）、
-`configure`、`build`、`sign`。产物在 `out/MuseScoreStudio-android-arm64.apk`。
+`configure`、`build`、`sign`。产物在 `out/MuseScoreStudio-android-<arch>.apk`，
+x86_64 用单独的构建目录 `build/mscore-x86_64`。
+
+x86_64 那一份是为 waydroid 准备的：arm64 包在同一台机器上要经 arm64 转译层执行，
+转译层在 Qt 的文本渲染路径上会崩（进入输入模式或连续输入十几个音符即 SIGSEGV，
+调用栈落在 `libQt6Gui` 内部），拿它测输入和滚动会一直被打断。
+同一份代码编成 x86_64 原生执行就正常。
 
 `locale` 用宿主 Qt 的 `lrelease` 把 `share/locale/*.ts` 编译成 `.qm`，放到
 `$BUILD_DIR/android-locale/`，`configure` 时再编进二进制。Qt for Android 没有
@@ -128,16 +137,47 @@ Android 没有对应产物。
 - 触摸：`QMouseEvent::source() == Qt::MouseEventSynthesizedBySystem` 的拖动一律解释为
   平移画布，避免手指划过音符时改谱；文本编辑开始/结束时显式调用
   `QInputMethod::show()/hide()`，否则自绘谱面视图不会唤起软键盘
+- 音符输入模式下的手势：桌面版按下即写入音符，手机上同一个按下既要写音符又要
+  滚谱。Android 构建改成 `NOTE_INPUT_TAP_ON_RELEASE`：按下只记录起点，松手时
+  移动未超过阈值才写音符（`putNoteAt`），超过了就当作平移画布
+- 崩溃日志：Android 构建接管了 `SIGSEGV`/`SIGILL`/`SIGFPE`/`SIGABRT` 和
+  `std::set_terminate`。信号处理走 `SA_SIGINFO`，从 `ucontext` 取崩溃 PC 和 LR
+  （在 handler 里调 `_Unwind_Backtrace` 只能拿到 handler 自己的栈），未捕获异常
+  则打印 `what()` 和 `_Unwind_Backtrace` + `dladdr` 展开的帧。输出都在 logcat
+  的 `MSCrash` 标签，每帧给出 `模块 + 相对偏移`，可用 NDK 的 `llvm-addr2line`
+  对构建目录里未 strip 的 `.so` 反查
 - 导入缓存：系统选择器给的是 `content://.../document/17` 这种没有扩展名的 URI，
   导入前要按 `OpenableColumns.DISPLAY_NAME`（退到 MIME 类型）补出文件名，
   否则导入器一律报「未知文件类型」
 - Android 的默认 UI 字号从 12 提到 16（`UiConfiguration::defaultFontSize()`），
   否则按钮与列表文字在手机上过小
-- 手机分辨率：自定义 `android/AndroidManifest.xml` 把 activity 锁成
-  `sensorLandscape`；Scores 页边距与底部按钮行随宽度收缩
+- 手机方向：自定义 `android/AndroidManifest.xml` 不锁方向（`sensor`）。触摸壳的
+  布局随窗口宽度收缩，竖屏和横屏都能用；A4 纵版乐谱在竖屏下按页宽适配，
+  横屏则保持 100%，旋转时按新窗口形状重新适配（`MobileNotationEditor`）
+- 矮窗口首页：横屏只剩约 270dp 的内容高度，桌面间距（46dp 边距、标题行、
+  标签行、24dp 间隔）会把乐谱挤出页面。`ScoresPage` 增加 `compactHeader`
+  （触摸壳在高度小于 420dp 时打开），收紧边距；此时最近乐谱改用列表视图，
+  并隐藏列表的列头与"新建乐谱"行（底部动作栏已有"新建"）
+- 列表行的右键菜单：上游 `ScoreListItem` 用一层只接受右键的 `MouseArea`
+  覆盖整行，触摸合成的鼠标事件会被这层吞掉，导致列表行点不开。改为
+  `ListItemBlank.acceptRightClick` 让行本身接受右键，右键分派交给
+  `ScoresListView` 的 `onClicked(mouse)` → `handleRightClick`
+- 走带条：手机宽度放不下桌面播放工具栏的全部字段（按钮组 + 时间 + 小节/拍 +
+  速度刚好压到音符输入的铅笔按钮上）。`PlaybackToolBar` 增加 `compact`，
+  触摸壳在宽度小于 520dp 时打开，隐藏小节/拍号字段，保留按钮、时间与速度；
+  `MobileNotePad` 的时长行在末尾渐隐，提示还能横向滑动
 - 触摸壳：新的 `Main.qml` 用 `MobileWindowContent` 取代桌面 `WindowContent`，
   页面只保留 `musescore://home` 与 `musescore://notation` 两个；`NotationView`
   增加 `compactMode`，隐藏页签条
+- 输入时跟随光标：上游的自动平移按整个系统（`showRect` 用到系统高度）判断，
+  手机视口比一个系统还小，于是要么不滚（光标走到屏幕外），要么整页跳走。
+  `AbstractNotationPaintView::ensureNoteInputCursorVisible()` 改为跟光标本身：
+  光标已经在视口内就不动画布，走出视口才滚，并把它放在视口上方三分之一处
+- 新建乐谱对话框：内容是固定的 1024×600，手机上比屏幕还宽，底部的乐器说明
+  换行后盖住「取消/下一步/完成」，按钮点不到。Android 窄屏按屏幕尺寸放开，
+  隐藏说明文字并收窄按钮；乐器列表单击即加入乐谱（桌面上是双击）
+- 触摸壳菜单补上缩放（放大、缩小、整页）：页面按 100% 显示时一屏放不下整页，
+  没有缩放就没法看全
 
 多语言：
 

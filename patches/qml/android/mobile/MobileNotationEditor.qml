@@ -57,6 +57,41 @@ Item {
 
     property var noteInputItem: null
 
+    //! NOTE The zoom is fitted once the view has a matrix, and again whenever
+    //! the window changes shape. A portrait window shows an A4 page at about
+    //! half width, so it needs a page-width zoom; a landscape window is wider
+    //! than the page already, so 100% is the honest default there. A rotation
+    //! re-fits, which is what a reader expects from a page-shaped document.
+    property bool zoomFitted: false
+    property bool refitPending: false
+
+    function fitZoom() {
+        if (!root.paintView || root.width <= 0 || root.height <= 0) {
+            return
+        }
+
+        if (root.height > root.width) {
+            shell.dispatch("command://notation/view/zoom-to-page-width")
+        } else {
+            shell.dispatch("command://notation/view/zoom-to-100")
+        }
+    }
+
+    function scheduleRefit() {
+        if (!root.zoomFitted || root.refitPending) {
+            return
+        }
+
+        root.refitPending = true
+        Qt.callLater(function() {
+            root.refitPending = false
+            root.fitZoom()
+        })
+    }
+
+    onWidthChanged: root.scheduleRefit()
+    onHeightChanged: root.scheduleRefit()
+
     function findNoteInputItem() {
         for (var i = 0; i < noteInputModel.length; ++i) {
             var row = noteInputModel.get(i)
@@ -70,6 +105,23 @@ Item {
 
     Component.onCompleted: {
         root.noteInputItem = root.findNoteInputItem()
+    }
+
+    // The desktop zoom is a percentage, which on a phone page shows a page
+    // wider than the screen: a portrait A4 page needs about twice the width of
+    // a portrait phone, and less than a landscape one. Fit the zoom once the
+    // view has its first matrix, then keep it fitted across rotations.
+    Connections {
+        target: root.paintView
+
+        function onMatrixChanged() {
+            if (root.zoomFitted || !root.paintView) {
+                return
+            }
+
+            root.zoomFitted = true
+            Qt.callLater(root.fitZoom)
+        }
     }
 
     // The upstream note input bar model: same commands, same check states as the

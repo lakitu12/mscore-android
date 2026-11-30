@@ -95,6 +95,11 @@ Item {
     ScoresPage {
         id: scoresPage
 
+        //! NOTE A landscape phone leaves about 330dp below the header, less
+        //! than the desktop spacing (title row, tab row, 24dp gaps, action row)
+        //! needs, so the scores themselves get squeezed out of the page.
+        compactHeader: height > 0 && height < 420
+
         anchors.top: header.bottom
         anchors.left: parent.left
         anchors.right: parent.right
