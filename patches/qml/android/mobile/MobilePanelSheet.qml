@@ -45,6 +45,11 @@ Item {
     property int currentTab: 0
     property var notationView: null
 
+    //! NOTE How much of the window the sheet covers. A portrait phone can
+    //! spare two thirds for palettes, a landscape one cannot: there the sheet
+    //! is dragged up while looking for a symbol and pushed back after.
+    property real heightRatio: 0.64
+
     // Set once the sheet has been opened, so the panels load lazily and stay
     // loaded afterwards.
     property bool everOpened: false
@@ -91,7 +96,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
-        height: Math.round(parent.height * 0.64)
+        height: Math.round(parent.height * root.heightRatio)
 
         color: ui.theme.backgroundPrimaryColor
 
@@ -104,19 +109,51 @@ Item {
             color: ui.theme.strokeColor
         }
 
-        // Grabber
-        Rectangle {
+        // Grabber: drag it to resize the sheet, double tap to toggle between
+        // the reading height and full height.
+        Item {
             id: grabber
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: 6
 
-            width: 36
-            height: 4
-            radius: 2
+            width: 140
+            height: 24
 
-            color: ui.theme.strokeColor
+            Rectangle {
+                anchors.centerIn: parent
+
+                width: 36
+                height: 4
+                radius: 2
+
+                color: ui.theme.strokeColor
+            }
+
+            MouseArea {
+                anchors.fill: parent
+
+                property real pressY: 0
+                property real startRatio: 0
+
+                onPressed: function(mouse) {
+                    pressY = mouse.y
+                    startRatio = root.heightRatio
+                }
+
+                onPositionChanged: function(mouse) {
+                    if (!pressed) {
+                        return
+                    }
+
+                    var delta = (pressY - mouse.y) / root.height
+                    root.heightRatio = Math.max(0.35, Math.min(0.95, startRatio + delta))
+                }
+
+                onDoubleClicked: {
+                    root.heightRatio = root.heightRatio > 0.8 ? 0.64 : 0.95
+                }
+            }
         }
 
         RowLayout {
@@ -125,7 +162,6 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: grabber.bottom
-            anchors.topMargin: 4
             anchors.leftMargin: 4
             anchors.rightMargin: 4
 
@@ -164,6 +200,22 @@ Item {
                 transparent: root.currentTab !== 2
 
                 onClicked: root.currentTab = 2
+            }
+
+            FlatButton {
+                Layout.preferredWidth: 40
+                Layout.preferredHeight: 40
+
+                icon: root.heightRatio > 0.8 ? IconCode.ARROW_DOWN : IconCode.ARROW_UP
+                iconFont: ui.theme.toolbarIconsFont
+                transparent: true
+
+                toolTipTitle: root.heightRatio > 0.8 ? qsTrc("appshell", "Shrink panel")
+                                                      : qsTrc("appshell", "Expand panel")
+
+                onClicked: {
+                    root.heightRatio = root.heightRatio > 0.8 ? 0.64 : 0.95
+                }
             }
 
             FlatButton {
