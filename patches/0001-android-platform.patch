@@ -605,20 +605,163 @@ index 1b1a3f8..f649a1a 100644
  #else
      metaTags().insert({ u"platform", u"Unknown" });
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
-index acb57ee..1895a86 100644
+index acb57ee..72c48b4 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
 +++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
-@@ -135,6 +135,10 @@ Rectangle {
+@@ -21,6 +21,7 @@
+  */
+ 
+ import QtQuick
++import QtQuick.Controls
+ import QtQuick.Layouts
+ 
+ import Muse.Ui
+@@ -44,6 +45,18 @@ Rectangle {
+ 
+     property NavigationSection navigationSection: null
+ 
++    //! NOTE The desktop page is three columns: families, instruments, and the
++    //! instruments already on the score. A phone is narrower than the sum of
++    //! their minimum widths, so the last column moves into a sheet and the
++    //! family column shrinks.
++    readonly property bool compact: Qt.platform.os === "android" && root.width < 700
++
++    //! NOTE Height of the instrument list that sits under the family and
++    //! instrument columns on a phone. The heading, the order row and three
++    //! rows of the list need about 190dp; anything less and the list paints
++    //! over the dialog buttons.
++    readonly property int addedListHeight: root.compact ? 200 : 150
++
+     property alias navigation: instrumentsView.navigation
+     property alias highlightsNewInstruments: instrumentsOnScoreView.highlightsNewInstruments
+ 
+@@ -94,15 +107,16 @@ Rectangle {
+ 
+     RowLayout {
+         anchors.fill: parent
++        anchors.bottomMargin: root.compact && root.canSelectMultipleInstruments ? addedListHeight + 6 : 0
+ 
+-        spacing: 12
++        spacing: root.compact ? 6 : 12
+ 
+         FamilyView {
+             id: familyView
+ 
+-            Layout.minimumWidth: 200
+-            Layout.preferredWidth: root.canSelectMultipleInstruments ? root.width / 5 : 0
+-            Layout.fillWidth: !root.canSelectMultipleInstruments
++            Layout.minimumWidth: root.compact ? 132 : 200
++            Layout.preferredWidth: root.compact ? 132 : (root.canSelectMultipleInstruments ? root.width / 5 : 0)
++            Layout.fillWidth: !root.compact && !root.canSelectMultipleInstruments
+             Layout.fillHeight: true
+ 
+             navigation.section: root.navigationSection
+@@ -130,14 +144,21 @@ Rectangle {
+             }
+         }
+ 
+-        SeparatorLine { orientation: Qt.Vertical }
++        SeparatorLine {
++            visible: !root.compact
++            orientation: Qt.Vertical
++        }
+ 
          InstrumentsView {
              id: instrumentsView
  
+-            Layout.minimumWidth: 276
+-            Layout.preferredWidth: root.canSelectMultipleInstruments ? root.width / 4 : 0
+-            Layout.fillWidth: !root.canSelectMultipleInstruments
 +            //! NOTE A phone has no double click, which is how the desktop adds
 +            //! the selected instrument to the score. Tap once there instead.
 +            tapToAdd: root.canSelectMultipleInstruments && Qt.platform.os === "android"
 +
-             Layout.minimumWidth: 276
-             Layout.preferredWidth: root.canSelectMultipleInstruments ? root.width / 4 : 0
-             Layout.fillWidth: !root.canSelectMultipleInstruments
++            Layout.minimumWidth: root.compact ? 0 : 276
++            Layout.preferredWidth: root.compact ? 0 : (root.canSelectMultipleInstruments ? root.width / 4 : 0)
++            Layout.fillWidth: root.compact || !root.canSelectMultipleInstruments
+             Layout.fillHeight: true
+ 
+             navigation.section: root.navigationSection
+@@ -155,7 +176,7 @@ Rectangle {
+         }
+ 
+         SeparatorLine {
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+             orientation: Qt.Vertical
+         }
+ 
+@@ -174,7 +195,7 @@ Rectangle {
+ 
+             toolTipTitle: qsTrc("instruments", "Add selected instruments to score")
+ 
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+ 
+             Layout.preferredWidth: 30
+ 
+@@ -188,7 +209,7 @@ Rectangle {
+         }
+ 
+         SeparatorLine {
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+             orientation: Qt.Vertical
+         }
+ 
+@@ -198,7 +219,7 @@ Rectangle {
+             navigation.section: root.navigationSection
+             navigation.order: 5
+ 
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+ 
+             Layout.fillWidth: true
+             Layout.fillHeight: true
+@@ -207,12 +228,12 @@ Rectangle {
+         }
+ 
+         SeparatorLine {
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+             orientation: Qt.Vertical
+         }
+ 
+         Column {
+-            visible: root.canSelectMultipleInstruments
++            visible: root.canSelectMultipleInstruments && !root.compact
+ 
+             Layout.preferredWidth: 30
+             Layout.alignment: Qt.AlignVCenter
+@@ -259,4 +280,28 @@ Rectangle {
+             }
+         }
+     }
++
++    //! NOTE The desktop keeps the instruments already on the score in a third
++    //! column. On a phone there is no room next to the family and instrument
++    //! columns, so the list moves under them instead of into a sheet: a sheet
++    //! opened by itself when the dialog appeared under the finger.
++    InstrumentsOnScoreView {
++        id: addedListView
++
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++
++        height: root.addedListHeight
++
++        clip: true
++
++        visible: root.compact && root.canSelectMultipleInstruments
++
++        instrumentsOnScoreModel: root.instrumentsOnScoreModel
++        highlightsNewInstruments: root.highlightsNewInstruments
++
++        navigation.section: root.navigationSection
++        navigation.order: 20
++    }
+ }
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
 index cb5a39a..c7cc94d 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
@@ -1180,6 +1323,47 @@ index 279eb90..d478142 100644
          anchors.leftMargin: 6
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
+diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
+index 9b0477c..04ffb6f 100644
+--- a/src/project/internal/projectactionscontroller.cpp
++++ b/src/project/internal/projectactionscontroller.cpp
+@@ -254,6 +254,28 @@ muse::Ret ProjectActionsController::newProject()
+     };
+ 
+     if (projectSession()->project()) {
++#ifdef Q_OS_ANDROID
++        //! NOTE A phone has a single window. The desktop puts the new score into
++        //! another window, which a phone cannot show, so the button would do
++        //! nothing. Close the opened score first (asking for a save if it needs
++        //! one) and then show the same dialog in this window.
++        return runAsync(closeProjectScenario()->closeOpenedProject(true)
++                        .then<Ret>(this, [this](const Ret& ret, auto resolve) {
++            if (!ret) {
++                return resolve(ret);
++            }
++
++            auto promise = interactive()->open(NEW_SCORE_URI);
++            promise.onResolve(this, [this](const Val&) {
++                Ret openingRet = openProjectScenario()->finishOpening();
++                if (!openingRet) {
++                    LOGE() << openingRet.toString();
++                }
++            });
++
++            return resolve(make_ok());
++        }));
++#else
+         if (multiwindowsProvider()->isHasWindowWithoutProject()) {
+             multiwindowsProvider()->activateWindowWithoutProject({ QString::fromStdString(PROJECT_NEW_COMMAND.toString()) });
+             return make_ok();
+@@ -262,6 +284,7 @@ muse::Ret ProjectActionsController::newProject()
+         args << "--session-type" << "start-with-new";
+         multiwindowsProvider()->openNewWindow(args);
+         return make_ok();
++#endif
+     }
+ 
+     auto promise = interactive()->open(NEW_SCORE_URI);
 diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 index b2d176f..6de4315 100644
 --- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
