@@ -46,12 +46,18 @@ Rectangle {
     // Upstream NoteInputBarModel, owned by the editor
     property var model: null
 
+    // The piano keyboard sits above the pad; this button toggles it.
+    property bool keyboardVisible: false
+
+    signal keyboardToggleRequested()
+
     implicitHeight: 88
 
     color: ui.theme.backgroundSecondaryColor
 
     readonly property int buttonSize: 42
     readonly property int rowHeight: 40
+    readonly property int noteButtonWidth: 36
 
     Rectangle {
         anchors.left: parent.left
@@ -85,7 +91,7 @@ Rectangle {
                 delegate: FlatButton {
                     required property string modelData
 
-                    width: root.rowHeight
+                    width: root.noteButtonWidth
                     height: root.rowHeight
 
                     text: modelData.toUpperCase()
@@ -97,7 +103,7 @@ Rectangle {
             }
 
             FlatButton {
-                width: root.rowHeight
+                width: root.noteButtonWidth
                 height: root.rowHeight
 
                 icon: IconCode.REST
@@ -110,6 +116,22 @@ Rectangle {
                 // advance, the same as pressing the duration button twice does
                 // not. Toggle-rest only arms the next note.
                 onClicked: shell.dispatch("command://notation/enter-rest")
+            }
+
+            // The pitch row names seven notes; a keyboard adds the octave and
+            // the black keys between them. The label is text because the icon
+            // font has no key cap glyph that reads as a keyboard on a phone.
+            FlatButton {
+                width: 60
+                height: root.rowHeight
+
+                text: qsTrc("notation", "Keys")
+                accentButton: root.keyboardVisible
+                transparent: !root.keyboardVisible
+
+                toolTipTitle: qsTrc("notation", "Piano keyboard")
+
+                onClicked: root.keyboardToggleRequested()
             }
         }
 

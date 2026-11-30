@@ -35,7 +35,8 @@ import MuseScore.NotationScene
 //
 //   header:  back / title / undo / redo / menu        (46dp)
 //   score:   the usual NotationView, full width
-//   bottom:  note pad (only while note input is on) + transport bar
+//   bottom:  piano keyboard and note pad (only while note input is on), then
+//            the transport bar
 //   sheet:   palettes / properties / layout, on demand
 //
 // Nothing is permanently docked next to the score: on a 392dp tall landscape
@@ -56,6 +57,10 @@ Item {
     readonly property bool noteInputActive: root.noteInputItem ? root.noteInputItem.checked : false
 
     property var noteInputItem: null
+
+    // Note input from the piano keyboard. Off by default: the pad with the note
+    // names takes 88dp and the score keeps the rest of the screen.
+    property bool pianoKeyboardVisible: false
 
     //! NOTE The zoom is fitted once the view has a matrix, and again whenever
     //! the window changes shape. A portrait window shows an A4 page at about
@@ -185,11 +190,23 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
+        MobilePianoKeyboard {
+            width: parent.width
+
+            visible: root.noteInputActive && root.pianoKeyboardVisible
+        }
+
         MobileNotePad {
             width: parent.width
 
             model: noteInputModel
             visible: root.noteInputActive
+
+            keyboardVisible: root.pianoKeyboardVisible
+
+            onKeyboardToggleRequested: {
+                root.pianoKeyboardVisible = !root.pianoKeyboardVisible
+            }
         }
 
         MobileTransportBar {

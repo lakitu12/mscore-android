@@ -487,10 +487,10 @@ index 862a0b8..51cdd7f 100644
  
  void StartupScenario::checkAndShowMuseSamplerStatusIfNeed()
 diff --git a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
-index a075fbf..37ee3f4 100644
+index a075fbf..a1d0028 100644
 --- a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
 +++ b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
-@@ -126,6 +126,27 @@ elseif(OS_IS_LIN OR OS_IS_FREEBSD)
+@@ -126,6 +126,28 @@ elseif(OS_IS_LIN OR OS_IS_FREEBSD)
          QML_FILES
              platform/linux/Main.qml
      )
@@ -507,6 +507,7 @@ index a075fbf..37ee3f4 100644
 +            platform/android/mobile/MobileTopBar.qml
 +            platform/android/mobile/MobileTransportBar.qml
 +            platform/android/mobile/MobileNotePad.qml
++            platform/android/mobile/MobilePianoKeyboard.qml
 +            platform/android/mobile/MobilePanelSheet.qml
 +            platform/android/mobile/MobileMainMenu.qml
 +    )
@@ -973,6 +974,35 @@ index f778de5..836164c 100644
      PopupButton {
          id: customizeButton
  
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
+index 54eeb3b..276d3b7 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
++++ b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
+@@ -30,6 +30,14 @@ Item {
+ 
+     property alias contextMenuModel: contextMenuModel
+ 
++    //! NOTE The desktop dock is as wide as a monitor, so it can show the 88 keys
++    //! straight away. A phone can show about two octaves without scrolling;
++    //! a host that knows the width sets its own count here. The width of the
++    //! keys follows for the same reason: a portrait phone needs narrower keys
++    //! to fit two octaves, the desktop keeps its own scale.
++    property int forcedNumberOfKeys: 0
++    property real forcedKeyWidthScaling: 0
++
+     property alias navigationSection: navPanel.section
+     property alias contentNavigationPanelOrderStart: navPanel.order
+ 
+@@ -66,7 +74,8 @@ Item {
+             id: keyboardView
+             anchors.fill: parent
+ 
+-            numberOfKeys: contextMenuModel.numberOfKeys
++            numberOfKeys: root.forcedNumberOfKeys > 0 ? root.forcedNumberOfKeys : contextMenuModel.numberOfKeys
++            keyWidthScaling: root.forcedKeyWidthScaling > 0 ? root.forcedKeyWidthScaling : 1.0
+ 
+             //! NOTE: bidirectional binding; C++ code should guard against loops
+             scrollBarPosition: scrollBar.position
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 index b3c66fa..3136530 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
@@ -1266,6 +1296,52 @@ index 677be6c..67e79af 100644
              Other,
              Nothing
          } dragAction = Other;
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
+index a3799f8..7e5b8b0 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
++++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
+@@ -436,11 +436,15 @@ void PianoKeyboardView::scale(qreal factor, qreal x)
+ 
+ void PianoKeyboardView::setScaling(qreal scaling, qreal x)
+ {
++    qreal newScaling = std::clamp(scaling, SMALL_KEY_WIDTH_SCALING, LARGE_KEY_WIDTH_SCALING);
++
+     if (!m_isInitialized) {
++        //! NOTE QML sets the property while the view is being built, before
++        //! init(); keep the value so the first calculateKeyRects() uses it.
++        m_keyWidthScaling = newScaling;
+         return;
+     }
+ 
+-    qreal newScaling = std::clamp(scaling, SMALL_KEY_WIDTH_SCALING, LARGE_KEY_WIDTH_SCALING);
+     qreal correctedFactor = newScaling / m_keyWidthScaling;
+ 
+     if (qFuzzyCompare(correctedFactor, 1.0)) {
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
+index f1bfd8f..3f76e4e 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
++++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
+@@ -40,7 +40,7 @@ class PianoKeyboardView : public muse::uicomponents::QuickPaintedView, public mu
+     QML_ELEMENT;
+ 
+     Q_PROPERTY(int numberOfKeys READ numberOfKeys WRITE setNumberOfKeys NOTIFY numberOfKeysChanged)
+-    Q_PROPERTY(qreal keyWidthScaling READ keyWidthScaling WRITE setScaling NOTIFY keyWidthScalingChanged)
++    Q_PROPERTY(qreal keyWidthScaling READ keyWidthScaling WRITE setKeyWidthScaling NOTIFY keyWidthScalingChanged)
+ 
+     Q_PROPERTY(qreal scrollBarPosition READ scrollBarPosition WRITE setScrollBarPosition NOTIFY scrollBarChanged)
+     Q_PROPERTY(qreal scrollBarSize READ scrollBarSize NOTIFY scrollBarChanged)
+@@ -63,6 +63,11 @@ public:
+     Q_INVOKABLE void scale(qreal factor, qreal x);
+     void setScaling(qreal scaling, qreal x = 0.0);
+ 
++    //! NOTE Q_PROPERTY needs a setter with exactly one parameter: a default
++    //! argument still counts as two for the property system, which silently
++    //! made `keyWidthScaling:` assignments in QML do nothing.
++    void setKeyWidthScaling(qreal scaling) { setScaling(scaling, 0.0); }
++
+     qreal scrollBarPosition() const;
+     qreal scrollBarSize() const;
+     void setScrollBarPosition(qreal position);
 diff --git a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
 index 4b77e55..3e16784 100644
 --- a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
