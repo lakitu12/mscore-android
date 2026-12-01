@@ -47,10 +47,10 @@ index 1e790b7..1ddc4f3 100644
          platform/osx/osxaudiodriver.mm
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.cpp b/framework/audio/driver/platform/android/androidaudiodriver.cpp
 new file mode 100644
-index 0000000..dafe3f4
+index 0000000..e777b0f
 --- /dev/null
 +++ b/framework/audio/driver/platform/android/androidaudiodriver.cpp
-@@ -0,0 +1,181 @@
+@@ -0,0 +1,212 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-CLA-applies
@@ -76,7 +76,15 @@ index 0000000..dafe3f4
 +
 +#include <cstring>
 +
++#include <android/log.h>
++
 +#include "log.h"
++
++//! NOTE muse::logger writes to stdout, which does not reach logcat on Android,
++//! so the stream parameters that matter for latency are printed directly.
++#define MSAUDIO_TAG "MSAUDIO"
++#define MSAUDIO_LOG(...) __android_log_print(ANDROID_LOG_INFO, MSAUDIO_TAG, __VA_ARGS__)
++#define MSAUDIO_WARN(...) __android_log_print(ANDROID_LOG_WARN, MSAUDIO_TAG, __VA_ARGS__)
 +
 +using namespace muse;
 +using namespace muse::audio;
@@ -115,6 +123,7 @@ index 0000000..dafe3f4
 +    aaudio_result_t result = AAudio_createStreamBuilder(&builder);
 +    if (result != AAUDIO_OK || !builder) {
 +        LOGE() << "cannot create AAudio stream builder, error: " << AAudio_convertResultToText(result);
++        MSAUDIO_WARN("cannot create AAudio stream builder: %s", AAudio_convertResultToText(result));
 +        return false;
 +    }
 +
@@ -122,14 +131,24 @@ index 0000000..dafe3f4
 +    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
 +    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
 +    AAudioStreamBuilder_setChannelCount(builder, spec.output.audioChannelCount);
-+    AAudioStreamBuilder_setSampleRate(builder, spec.output.sampleRate);
++    //! NOTE Deliberately no sample rate: asking for the engine's 44100 when the
++    //! device runs at 48000 makes AAudio resample in every callback. Leaving it
++    //! out opens the native rate and the engine follows the rate read back below.
++    //! Also no framesPerDataCallback: AAudio then calls us once per burst, the
++    //! shortest period the device offers, and the engine renders exactly the
++    //! frames each callback hands over.
 +    AAudioStreamBuilder_setDataCallback(builder, &AndroidAudioDriver::onAudioData, this);
 +    AAudioStreamBuilder_setErrorCallback(builder, &AndroidAudioDriver::onAudioError, this);
++
++    MSAUDIO_LOG("opening: requested rate=%d channels=%d buffer=%d",
++                static_cast<int>(spec.output.sampleRate), static_cast<int>(spec.output.audioChannelCount),
++                static_cast<int>(spec.output.samplesPerChannel));
 +
 +    result = AAudioStreamBuilder_openStream(builder, &m_stream);
 +    AAudioStreamBuilder_delete(builder);
 +    if (result != AAUDIO_OK || !m_stream) {
 +        LOGE() << "cannot open AAudio stream, error: " << AAudio_convertResultToText(result);
++        MSAUDIO_WARN("cannot open AAudio stream: %s", AAudio_convertResultToText(result));
 +        m_stream = nullptr;
 +        return false;
 +    }
@@ -143,6 +162,14 @@ index 0000000..dafe3f4
 +    m_activeSpec.output.sampleRate = static_cast<sample_rate_t>(AAudioStream_getSampleRate(m_stream));
 +    m_activeSpec.output.audioChannelCount = static_cast<audioch_t>(AAudioStream_getChannelCount(m_stream));
 +
++    MSAUDIO_LOG("opened: rate=%d channels=%d burst=%d capacity=%d callbackFrames=%d mode=%d",
++                static_cast<int>(m_activeSpec.output.sampleRate),
++                static_cast<int>(m_activeSpec.output.audioChannelCount),
++                static_cast<int>(AAudioStream_getFramesPerBurst(m_stream)),
++                static_cast<int>(AAudioStream_getBufferCapacityInFrames(m_stream)),
++                static_cast<int>(AAudioStream_getFramesPerDataCallback(m_stream)),
++                static_cast<int>(AAudioStream_getPerformanceMode(m_stream)));
++
 +    if (activeSpec) {
 +        *activeSpec = m_activeSpec;
 +    }
@@ -151,6 +178,7 @@ index 0000000..dafe3f4
 +    result = AAudioStream_requestStart(m_stream);
 +    if (result != AAUDIO_OK) {
 +        LOGE() << "cannot start AAudio stream, error: " << AAudio_convertResultToText(result);
++        MSAUDIO_WARN("cannot start AAudio stream: %s", AAudio_convertResultToText(result));
 +        close();
 +        return false;
 +    }
@@ -167,6 +195,8 @@ index 0000000..dafe3f4
 +    if (!m_stream) {
 +        return;
 +    }
++
++    MSAUDIO_LOG("closing: xruns=%d", static_cast<int>(AAudioStream_getXRunCount(m_stream)));
 +
 +    AAudioStream_requestStop(m_stream);
 +    AAudioStream_close(m_stream);
@@ -231,6 +261,7 @@ index 0000000..dafe3f4
 +    UNUSED(stream);
 +    UNUSED(userData);
 +    LOGE() << "AAudio stream error: " << AAudio_convertResultToText(error);
++    MSAUDIO_WARN("stream error: %s", AAudio_convertResultToText(error));
 +}
 \ No newline at end of file
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.h b/framework/audio/driver/platform/android/androidaudiodriver.h

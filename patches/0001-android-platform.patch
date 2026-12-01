@@ -1449,6 +1449,21 @@ index 279eb90..d478142 100644
          anchors.leftMargin: 6
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
+index 30d25a0..60138c8 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
+@@ -71,6 +71,10 @@ Item {
+             title: qsTrc("preferences", "Buffer size")
+             columnWidth: root.columnWidth
+ 
++            //! NOTE AAudio always calls back once per device burst, so a buffer
++            //! size picked here would only add latency on a phone.
++            visible: Qt.platform.os !== "android"
++
+             currentIndex: indexOfValue(audioDriverModel.bufferSize)
+             model: audioDriverModel.bufferSizeList
+ 
 diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
 index 9b0477c..04ffb6f 100644
 --- a/src/project/internal/projectactionscontroller.cpp
