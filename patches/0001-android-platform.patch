@@ -1781,6 +1781,23 @@ index 24e389a..d857ae0 100644
  
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrder
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
+index f5ff146..c0aaada 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
+@@ -114,8 +114,10 @@ FocusScope {
+         spacing: 16
+ 
+         Item {
+-            height: 224
+-            width: 172
++            //! NOTE Keep the 172 : 224 thumbnail ratio when the grid narrows
++            //! the cell on a phone.
++            width: parent.width
++            height: Math.round(width * 224 / 172)
+ 
+             Item {
+                 id: thumbnail
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
 index 46cd3cd..bac16b3 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
@@ -1809,6 +1826,54 @@ index 46cd3cd..bac16b3 100644
          }
      }
  
+diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
+index 88944a7..4249668 100644
+--- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
++++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
+@@ -114,16 +114,36 @@ Item {
+         topMargin: topGradient.height
+         bottomMargin: bottomGradient.height
+ 
+-        readonly property int columns: Math.max(0, Math.floor(width / cellWidth))
+-        readonly property int rows: Math.max(0, Math.ceil(height / cellHeight))
+-
+-        readonly property real spacingBetweenColumns: 60
++        //! NOTE A phone in portrait leaves about 360dp of usable width. The
++        //! desktop cell (172dp thumbnail + 60dp gutter) then fits a single
++        //! column and leaves half the page empty, so a narrow page gets a
++        //! tighter gutter and at least two columns. The columns share the
++        //! width evenly and the cells shrink to match.
++        readonly property bool narrowPage: root.width > 0 && root.width < 700
++        readonly property real spacingBetweenColumns: narrowPage ? 16 : 60
+         readonly property real spacingBetweenRows: 40
+ 
+-        readonly property real actualCellWidth: 172
+-        readonly property real actualCellHeight: 294
++        readonly property real panelWidth: Math.max(0, root.width - 2 * root.sideMargin)
++        readonly property int cellColumns: {
++            if (panelWidth <= 0) {
++                return 1
++            }
++
++            const fit = Math.floor((panelWidth + spacingBetweenColumns) / (172 + spacingBetweenColumns))
++            return narrowPage ? Math.max(2, fit) : Math.max(1, fit)
++        }
++
++        //! NOTE The thumbnail keeps its 172 : 224 ratio, so a narrower cell is
++        //! a proportionally shorter one. 54dp holds the name and the time.
++        readonly property real actualCellWidth: cellColumns > 0
++                                                 ? (panelWidth - spacingBetweenColumns * (cellColumns - 1)) / cellColumns
++                                                 : 172
++        readonly property real actualCellHeight: Math.round(actualCellWidth * 224 / 172) + 16 + 54
++
++        readonly property int columns: Math.max(0, Math.floor(width / cellWidth))
++        readonly property int rows: Math.max(0, Math.ceil(height / cellHeight))
+ 
+-        cellWidth: actualCellWidth + spacingBetweenColumns
++        cellWidth: (panelWidth + spacingBetweenColumns) / Math.max(1, cellColumns)
+         cellHeight: actualCellHeight + spacingBetweenRows
+ 
+         flickableDirection: Flickable.VerticalFlick
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
 index 449e0c0..fc7ef55 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
