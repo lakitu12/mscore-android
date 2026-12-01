@@ -119,6 +119,473 @@ index 428061d..ec81bf8 100644
  ###########################################
  # CONFIGURE: VTest
  ###########################################
+diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
+new file mode 100644
+index 0000000..5630340
+--- /dev/null
++++ b/android/AndroidManifest.xml
+@@ -0,0 +1,53 @@
++<?xml version="1.0"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="org.qtproject.example"
++    android:installLocation="auto"
++    android:versionCode="-- %%INSERT_VERSION_CODE%% --"
++    android:versionName="-- %%INSERT_VERSION_NAME%% --">
++    <!-- %%INSERT_PERMISSIONS -->
++    <!-- %%INSERT_FEATURES -->
++    <supports-screens
++        android:anyDensity="true"
++        android:largeScreens="true"
++        android:normalScreens="true"
++        android:smallScreens="true" />
++    <application
++        android:name="org.qtproject.qt.android.bindings.QtApplication"
++        android:hardwareAccelerated="true"
++        android:label="-- %%INSERT_APP_NAME%% --"
++        android:icon="-- %%INSERT_APP_ICON%% --"
++        android:enableOnBackInvokedCallback="false"
++        android:allowBackup="true"
++        android:fullBackupOnly="false">
++        <activity
++            android:name="org.qtproject.qt.android.bindings.QtActivity"
++            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
++            android:label="-- %%INSERT_APP_NAME%% --"
++            android:launchMode="singleTop"
++            android:screenOrientation="sensor"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
++
++          <meta-data
++                android:name="android.app.lib_name"
++                android:value="-- %%INSERT_APP_LIB_NAME%% --" />
++
++          <meta-data
++                android:name="android.app.arguments"
++                android:value="-- %%INSERT_APP_ARGUMENTS%% --" />
++        </activity>
++
++        <provider
++            android:name="androidx.core.content.FileProvider"
++            android:authorities="${applicationId}.qtprovider"
++            android:exported="false"
++            android:grantUriPermissions="true">
++            <meta-data
++                android:name="android.support.FILE_PROVIDER_PATHS"
++                android:resource="@xml/qtprovider_paths"/>
++        </provider>
++    </application>
++</manifest>
+diff --git a/android/src/org/musescore/android/MidiBridge.java b/android/src/org/musescore/android/MidiBridge.java
+new file mode 100644
+index 0000000..85dbf5c
+--- /dev/null
++++ b/android/src/org/musescore/android/MidiBridge.java
+@@ -0,0 +1,132 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++package org.musescore.android;
++
++import android.content.Context;
++import android.media.midi.MidiDevice;
++import android.media.midi.MidiDeviceInfo;
++import android.media.midi.MidiManager;
++import android.os.Handler;
++import android.os.Looper;
++
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
++
++/**
++ * The AMidi native API cannot enumerate or open a device by itself: it needs an
++ * already open {@link MidiDevice}, which only exists after the asynchronous
++ * {@link MidiManager#openDevice} call has reported back. Passing a
++ * {@link MidiDeviceInfo} instead makes the native side read the object with the
++ * wrong layout and crash, so this class does the Java half of the work.
++ */
++public final class MidiBridge {
++    private MidiBridge() {
++    }
++
++    /** Separator for the packed device descriptions; device names do not contain tabs. */
++    public static final String FIELD_SEPARATOR = "\t";
++
++    /**
++     * Describes every device the MidiService knows about, one string per device
++     * as "id &lt;tab&gt; name &lt;tab&gt; output port count &lt;tab&gt; input port count".
++     * The port counts are what tells an input device from an output device.
++     */
++    public static String[] deviceDescriptions(Context context) {
++        MidiManager manager = manager(context);
++        if (manager == null) {
++            return new String[0];
++        }
++
++        MidiDeviceInfo[] infos = manager.getDevices();
++        String[] out = new String[infos.length];
++        for (int i = 0; i < infos.length; ++i) {
++            MidiDeviceInfo info = infos[i];
++            String name = info.getProperties().getString(MidiDeviceInfo.PROPERTY_NAME);
++            if (name == null) {
++                name = "";
++            }
++            out[i] = info.getId() + FIELD_SEPARATOR
++                     + name + FIELD_SEPARATOR
++                     + info.getOutputPortCount() + FIELD_SEPARATOR
++                     + info.getInputPortCount();
++        }
++        return out;
++    }
++
++    /**
++     * Opens the device with the given id and returns it, or null when it is
++     * gone or could not be opened within the timeout.
++     *
++     * The caller is responsible for keeping the returned object alive: the
++     * native connection lives inside it, and dropping the last reference closes
++     * the device. Closing also needs an explicit {@link MidiDevice#close()}.
++     */
++    public static MidiDevice openDevice(Context context, int deviceId, int timeoutMs) {
++        MidiManager manager = manager(context);
++        if (manager == null) {
++            return null;
++        }
++
++        MidiDeviceInfo info = findDevice(manager, deviceId);
++        if (info == null) {
++            return null;
++        }
++
++        final CountDownLatch latch = new CountDownLatch(1);
++        final MidiDevice[] opened = new MidiDevice[1];
++
++        // The callback has to land on a thread with a Looper; the native side
++        // calls this from a worker thread, which has none.
++        Handler handler = new Handler(Looper.getMainLooper());
++        manager.openDevice(info, device -> {
++            opened[0] = device;
++            latch.countDown();
++        }, handler);
++
++        try {
++            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
++                return null;
++            }
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            return null;
++        }
++
++        return opened[0];
++    }
++
++    private static MidiManager manager(Context context) {
++        if (context == null) {
++            return null;
++        }
++        return (MidiManager) context.getSystemService(Context.MIDI_SERVICE);
++    }
++
++    private static MidiDeviceInfo findDevice(MidiManager manager, int deviceId) {
++        for (MidiDeviceInfo info : manager.getDevices()) {
++            if (info.getId() == deviceId) {
++                return info;
++            }
++        }
++        return null;
++    }
++}
+\ No newline at end of file
+diff --git a/buildscripts/cmake/SetupAndroidDependencies.cmake b/buildscripts/cmake/SetupAndroidDependencies.cmake
+new file mode 100644
+index 0000000..6c0a81a
+--- /dev/null
++++ b/buildscripts/cmake/SetupAndroidDependencies.cmake
+@@ -0,0 +1,262 @@
++# SPDX-License-Identifier: GPL-3.0-only
++# MuseScore-Studio-CLA-applies
++#
++# MuseScore Studio
++# Music Composition & Notation
++#
++# Copyright (C) 2026 MuseScore Limited and others
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU General Public License version 3 as
++# published by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program.  If not, see <https://www.gnu.org/licenses/>.
++
++# Android dependency setup.
++#
++# muse_deps publishes prebuilt binaries for linux / windows / macos / wasm only,
++# and building every dependency from source for Android would mean cross
++# compiling autotools projects that this port does not need. Instead we bind
++# the dependencies to what the platform already provides:
++#
++#   * zlib      - shipped inside the NDK sysroot
++#   * freetype  - shipped with Qt (Qt6FreetypePrivate, static)
++#   * harfbuzz  - shipped with Qt (Qt6HarfbuzzPrivate, static)
++#   * libpng    - shipped with Qt (Qt6PngPrivate, static)
++#   * header-only / single-file deps (picojson, pugixml, utfcpp, lodepng)
++#               - fetched as sources, they compile with the same toolchain
++#
++# Everything else (ogg, flac, opus, lame, fdk-aac, msdfgen, kddockwidgets) is
++# excluded by the app-android build configuration turning those modules off.
++
++include(FetchContent)
++
++set(FETCHCONTENT_BASE_DIR ${PROJECT_BINARY_DIR}/_deps)
++set(FETCHCONTENT_QUIET OFF)
++
++message(STATUS "[android deps] binding platform dependencies")
++
++
++# The MuseScore side resolves some sources through the global property
++# <dep>_SOURCE_DIR and expects the upstream layout <root>/<dep>. FetchContent
++# strips that top level directory, so recreate it with a symlink.
++function(_android_alias_source_dir name)
++    FetchContent_GetProperties(${name})
++    if (NOT ${name}_SOURCE_DIR)
++        message(FATAL_ERROR "[android deps] ${name} was not populated")
++    endif()
++
++    set(_root "${PROJECT_BINARY_DIR}/_deps/${name}-root")
++    file(MAKE_DIRECTORY "${_root}")
++    if (NOT EXISTS "${_root}/${name}")
++        file(CREATE_LINK "${${name}_SOURCE_DIR}" "${_root}/${name}" SYMBOLIC)
++    endif()
++
++    set_property(GLOBAL PROPERTY ${name}_SOURCE_DIR "${_root}")
++endfunction()
++
++###########################################
++# zlib (NDK)
++###########################################
++find_package(ZLIB REQUIRED)
++
++if (NOT TARGET zlib::zlib)
++    add_library(zlib::zlib INTERFACE IMPORTED GLOBAL)
++    target_link_libraries(zlib::zlib INTERFACE ZLIB::ZLIB)
++    target_include_directories(zlib::zlib INTERFACE ${ZLIB_INCLUDE_DIRS})
++endif()
++
++# freetype calls find_package(ZLIB) on its own; make sure it resolves to the NDK one
++set(ZLIB_FOUND TRUE)
++
++###########################################
++# freetype / harfbuzz / libpng (Qt bundled)
++###########################################
++find_package(Qt6 REQUIRED COMPONENTS FreetypePrivate HarfbuzzPrivate PngPrivate)
++
++get_filename_component(_qt_android_prefix "${Qt6_DIR}/../../.." ABSOLUTE)
++message(STATUS "[android deps] Qt prefix: ${_qt_android_prefix}")
++
++# Qt exposes libpng only as a header module (Qt6::PngPrivate carries the
++# includes, not the library), so point at the bundled static archive directly.
++set(_qt_libpng "${_qt_android_prefix}/lib/libQt6BundledLibpng_${CMAKE_ANDROID_ARCH_ABI}.a")
++if (NOT EXISTS "${_qt_libpng}")
++    message(FATAL_ERROR "[android deps] Qt's bundled libpng not found at ${_qt_libpng}")
++endif()
++
++if (NOT TARGET freetype::freetype)
++    add_library(freetype::freetype INTERFACE IMPORTED GLOBAL)
++    # Qt's bundled FreeType has embedded-bitmap (PNG) support compiled in,
++    # so the PNG and zlib symbols have to come along in this order.
++    target_link_libraries(freetype::freetype INTERFACE
++        Qt6::FreetypePrivate
++        "${_qt_libpng}"
++        ZLIB::ZLIB
++    )
++endif()
++
++# Qt's bundled harfbuzz is built without the FreeType glue (no hb-ft.h), but the
++# notation renderer shapes glyphs through hb-ft, so build harfbuzz from source
++# against Qt's bundled FreeType.
++FetchContent_Declare(harfbuzz
++    URL https://github.com/harfbuzz/harfbuzz/releases/download/12.3.0/harfbuzz-12.3.0.tar.xz
++    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
++)
++
++# harfbuzz looks FreeType up with find_package(Freetype), which only understands
++# a conventional <prefix>/include + <prefix>/lib layout. Qt keeps its bundled
++# copy under include/QtFreetype and liblibQt6BundledFreetype, so expose a
++# prefix that looks normal.
++set(_ft_prefix "${PROJECT_BINARY_DIR}/_deps/freetype-prefix")
++file(MAKE_DIRECTORY "${_ft_prefix}/include" "${_ft_prefix}/lib")
++
++if (NOT EXISTS "${_ft_prefix}/include/ft2build.h")
++    file(CREATE_LINK "${_qt_android_prefix}/include/QtFreetype/ft2build.h"
++        "${_ft_prefix}/include/ft2build.h" SYMBOLIC)
++endif()
++if (NOT EXISTS "${_ft_prefix}/include/freetype")
++    file(CREATE_LINK "${_qt_android_prefix}/include/QtFreetype/freetype"
++        "${_ft_prefix}/include/freetype" SYMBOLIC)
++endif()
++if (NOT EXISTS "${_ft_prefix}/lib/libfreetype.a")
++    file(CREATE_LINK "${_qt_android_prefix}/lib/libQt6BundledFreetype_${CMAKE_ANDROID_ARCH_ABI}.a"
++        "${_ft_prefix}/lib/libfreetype.a" SYMBOLIC)
++endif()
++
++list(APPEND CMAKE_PREFIX_PATH "${_ft_prefix}")
++set(FREETYPE_INCLUDE_DIR_freetype2 "${_ft_prefix}/include" CACHE PATH "" FORCE)
++set(FREETYPE_INCLUDE_DIR_ft2build "${_ft_prefix}/include" CACHE PATH "" FORCE)
++set(FREETYPE_LIBRARY "${_ft_prefix}/lib/libfreetype.a" CACHE FILEPATH "" FORCE)
++set(FREETYPE_LIBRARY_RELEASE "${_ft_prefix}/lib/libfreetype.a" CACHE FILEPATH "" FORCE)
++set(HB_HAVE_FREETYPE ON CACHE BOOL "" FORCE)
++set(HB_BUILD_SUBSET OFF CACHE BOOL "" FORCE)
++set(HB_BUILD_UTILS OFF CACHE BOOL "" FORCE)
++set(HB_BUILD_TESTS OFF CACHE BOOL "" FORCE)
++set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
++set(CMAKE_POSITION_INDEPENDENT_CODE ON CACHE BOOL "" FORCE)
++
++FetchContent_MakeAvailable(harfbuzz)
++
++if (NOT TARGET harfbuzz::harfbuzz)
++    add_library(harfbuzz::harfbuzz INTERFACE IMPORTED GLOBAL)
++    if (TARGET harfbuzz)
++        target_link_libraries(harfbuzz::harfbuzz INTERFACE harfbuzz)
++    endif()
++    target_include_directories(harfbuzz::harfbuzz INTERFACE
++        "${harfbuzz_SOURCE_DIR}/src"
++        "${harfbuzz_BINARY_DIR}/src"
++    )
++endif()
++
++if (NOT TARGET libpng::libpng)
++    add_library(libpng::libpng INTERFACE IMPORTED GLOBAL)
++    target_link_libraries(libpng::libpng INTERFACE Qt6::PngPrivate "${_qt_libpng}" ZLIB::ZLIB)
++endif()
++
++###########################################
++# Header-only / single-file sources
++###########################################
++
++set(_android_source_deps "")
++
++if (MUE_BUILD_IMPEXP_MNX_MODULE OR TRUE)
++    # picojson, pugixml and utfcpp are used by engraving / importexport
++    list(APPEND _android_source_deps
++        "picojson|https://github.com/kazuho/picojson/archive/111c9be5188f7350c2eac9ddaedd8cca3d7bf394.tar.gz"
++        "pugixml|https://github.com/zeux/pugixml/releases/download/v1.15/pugixml-1.15.tar.gz"
++        "utfcpp|https://github.com/nemtrif/utfcpp/archive/refs/tags/v4.1.1.tar.gz"
++    )
++endif()
++
++foreach(_entry ${_android_source_deps})
++    string(REPLACE "|" ";" _fields "${_entry}")
++    list(GET _fields 0 _name)
++    list(GET _fields 1 _url)
++
++    FetchContent_Declare(${_name}
++        URL ${_url}
++        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
++    )
++    FetchContent_MakeAvailable(${_name})
++endforeach()
++
++# picojson is header only, expose it the way the rest of the build expects
++_android_alias_source_dir(picojson)
++
++if (NOT TARGET picojson::picojson)
++    FetchContent_GetProperties(picojson)
++    add_library(picojson::picojson INTERFACE IMPORTED GLOBAL)
++    target_include_directories(picojson::picojson INTERFACE ${picojson_SOURCE_DIR})
++endif()
++
++_android_alias_source_dir(utfcpp)
++
++if (NOT TARGET utfcpp)
++    FetchContent_GetProperties(utfcpp)
++    add_library(utfcpp INTERFACE IMPORTED GLOBAL)
++    target_include_directories(utfcpp INTERFACE ${utfcpp_SOURCE_DIR}/source)
++endif()
++
++if (NOT TARGET pugixml)
++    message(FATAL_ERROR "[android deps] pugixml target was not created by FetchContent")
++endif()
++
++_android_alias_source_dir(pugixml)
++
++###########################################
++# lodepng (only when the XT font backend is enabled)
++###########################################
++if (MUSE_MODULE_DRAW_USE_FONTFACE_XT AND NOT TARGET lodepng::lodepng)
++    FetchContent_Declare(lodepng
++        URL https://github.com/lvandeve/lodepng/archive/ed6fe5825c6a4fbb7f58ab35a4231c7543cd452a.tar.gz
++        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
++    )
++    FetchContent_MakeAvailable(lodepng)
++
++    _android_alias_source_dir(lodepng)
++    get_property(_lodepng_src GLOBAL PROPERTY lodepng_SOURCE_DIR)
++
++    add_library(lodepng STATIC ${_lodepng_src}/lodepng/lodepng.cpp)
++    add_library(lodepng::lodepng ALIAS lodepng)
++    target_include_directories(lodepng PUBLIC ${_lodepng_src}/lodepng)
++endif()
++
++
++###########################################
++# KDDockWidgets (source, required by the app shell)
++###########################################
++FetchContent_Declare(kddockwidgets
++    URL https://github.com/musescore/KDDockWidgets/archive/662d74a6d3c168dbc31883e56039539d865a316a.tar.gz
++    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
++)
++
++FetchContent_GetProperties(kddockwidgets)
++if (NOT kddockwidgets_POPULATED)
++    FetchContent_Populate(kddockwidgets)
++endif()
++
++_android_alias_source_dir(kddockwidgets)
++
++function(kddockwidgets_add_to_build)
++    if (TARGET kddockwidgets)
++        return()
++    endif()
++    get_property(_src GLOBAL PROPERTY kddockwidgets_SOURCE_DIR)
++    if (NOT BUILD_SHARED_LIBS)
++        set(KDDockWidgets_STATIC ON CACHE BOOL "" FORCE)
++    endif()
++    set(KDDockWidgets_QT6 ON CACHE BOOL "" FORCE)
++    set(KDDockWidgets_FRONTENDS "qtquick" CACHE STRING "" FORCE)
++    set(KDDockWidgets_EXAMPLES OFF CACHE BOOL "" FORCE)
++    set(KDDockWidgets_TESTS OFF CACHE BOOL "" FORCE)
++    set(CMAKE_DISABLE_FIND_PACKAGE_nlohmann_json TRUE)
++    add_subdirectory("${_src}/kddockwidgets" kddockwidgets EXCLUDE_FROM_ALL)
++endfunction()
++
++message(STATUS "[android deps] done")
+\ No newline at end of file
 diff --git a/share/locale/musescore_zh_CN.ts b/share/locale/musescore_zh_CN.ts
 index 88fd5a9..6ee9fe4 100644
 --- a/share/locale/musescore_zh_CN.ts
@@ -605,6 +1072,2046 @@ index fb476f6..63f8a03 100644
      void scheduleUpdatePercussionPanelVisibility();
      void doUpdatePercussionPanelVisibility();
  
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
+new file mode 100644
+index 0000000..e8f5394
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
+@@ -0,0 +1,141 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++import QtQuick
++import QtQuick.Controls
++
++import Muse.Ui
++import Muse.UiComponents
++
++// Touch replacement for the desktop menu bar: a flat row of the file commands
++// a tablet user needs, dispatched straight into the command dispatcher.
++//
++// The flow layout wraps the buttons on narrow phone screens instead of
++// clipping the right-hand ones.
++Rectangle {
++    id: root
++
++    property string title: qsTrc("appshell", "Score")
++
++    implicitHeight: flow.implicitHeight + 2 * flowMargin
++
++    property int flowMargin: 8
++
++    color: ui.theme.backgroundPrimaryColor
++
++    Flow {
++        id: flow
++
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++        anchors.margins: root.flowMargin
++
++        spacing: 8
++
++        FlatButton {
++            text: qsTrc("action", "Open")
++            onClicked: bar.dispatch("command://project/open")
++        }
++
++        FlatButton {
++            text: qsTrc("action", "New")
++            onClicked: bar.dispatch("command://project/new")
++        }
++
++        FlatButton {
++            text: qsTrc("action", "Save")
++            onClicked: bar.dispatch("command://project/save")
++        }
++
++        FlatButton {
++            text: qsTrc("action", "Export")
++            onClicked: bar.dispatch("command://project/export")
++        }
++
++        FlatButton {
++            text: qsTrc("action", "Play")
++            onClicked: bar.dispatch("command://playback/play-toggle")
++        }
++
++        FlatButton {
++            id: panelsButton
++
++            // "Panels" has no entry in the translation pool, so the menu is
++            // icon only; the tooltip still explains it on hover.
++            icon: IconCode.MENU_THREE_DOTS
++            toolTipTitle: qsTrc("appshell", "Panels")
++            implicitWidth: 44
++            onClicked: panelsPopup.open()
++        }
++
++        FlatButton {
++            text: qsTrc("action", "Preferences")
++            onClicked: bar.dispatch("command://app/preferences")
++        }
++
++        Popup {
++            id: panelsPopup
++
++            parent: panelsButton
++            y: panelsButton.height + 4
++            width: 200
++
++            padding: 8
++
++            contentItem: Column {
++                spacing: 4
++
++                FlatButton {
++                    width: 184
++                    text: qsTrc("appshell", "Palettes")
++                    onClicked: {
++                        bar.toggleDockPanel("palettesPanel")
++                        panelsPopup.close()
++                    }
++                }
++
++                FlatButton {
++                    width: 184
++                    text: qsTrc("appshell", "Layout")
++                    onClicked: {
++                        bar.toggleDockPanel("layoutPanel")
++                        panelsPopup.close()
++                    }
++                }
++
++                FlatButton {
++                    width: 184
++                    text: qsTrc("appshell", "Properties")
++                    onClicked: {
++                        bar.toggleDockPanel("propertiesPanel")
++                        panelsPopup.close()
++                    }
++                }
++            }
++        }
++    }
++
++    AndroidCommandBar {
++        id: bar
++    }
++}
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
+new file mode 100644
+index 0000000..7f6eb52
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
+@@ -0,0 +1,45 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++import QtQuick
++
++import Muse.Ui
++
++import MuseScore.AppShell
++
++AppWindow {
++    id: root
++
++    // The desktop shell (WindowContent) draws a menu-like command bar, a page
++    // tab bar and per-page dock toolbars and panels. On a phone that chrome
++    // takes more screen than the score, so the touch build uses its own shell:
++    // one page fills the window and every page draws its own compact chrome.
++    MobileWindowContent {
++        id: window
++
++        anchors.fill: parent
++    }
++
++    Component.onCompleted: {
++        window.init()
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
+new file mode 100644
+index 0000000..80a37bf
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
+@@ -0,0 +1,65 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "androidcommandbar.h"
++
++#include "types/uri.h"
++
++#include <android/log.h>
++
++#include "log.h"
++
++using namespace mu::appshell;
++using namespace muse;
++
++AndroidCommandBar::AndroidCommandBar(QObject* parent)
++    : QObject(parent), Contextable(muse::iocCtxForQmlObject(this))
++{
++}
++
++void AndroidCommandBar::dispatch(const QString& commandCode)
++{
++    if (commandCode.isEmpty()) {
++        return;
++    }
++
++    trace("dispatch " + commandCode);
++
++    //! NOTE Commands registered for the UI (the aliases the toolbars use) are
++    //! expected as a query; a bare Command only reaches API commands.
++    commandDispatcher()->dispatch(rcommand::CommandQuery(muse::UriQuery(commandCode.toStdString())));
++}
++
++void AndroidCommandBar::trace(const QString& text)
++{
++    __android_log_print(ANDROID_LOG_INFO, "MSMENU", "%s", text.toUtf8().constData());
++}
++
++void AndroidCommandBar::openUri(const QString& uri)
++{
++    if (uri.isEmpty()) {
++        return;
++    }
++
++    trace("open " + uri);
++
++    interactive()->open(muse::Uri(uri.toStdString()));
++}
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
+new file mode 100644
+index 0000000..84b1ccf
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
+@@ -0,0 +1,62 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <qqmlintegration.h>
++
++#include <QObject>
++#include <QString>
++
++#include "modularity/ioc.h"
++#include "interactive/iinteractive.h"
++#include "rcommand/icommanddispatcher.h"
++
++namespace mu::appshell {
++// Command entry point for the touch shell.
++//
++// The desktop menu bar builds its model from the whole command registry and
++// pulls in resources that the tablet build does not ship; it crashed on
++// startup. This object exposes the handful of commands the shell needs as
++// plain strings, so the QML side can stay a simple button row.
++class AndroidCommandBar : public QObject, public muse::Contextable
++{
++    Q_OBJECT
++
++    QML_ELEMENT
++
++    muse::ContextInject<muse::rcommand::ICommandDispatcher> commandDispatcher = { this };
++    muse::ContextInject<muse::IInteractive> interactive = { this };
++
++public:
++    explicit AndroidCommandBar(QObject* parent = nullptr);
++
++    Q_INVOKABLE void dispatch(const QString& commandCode);
++
++    //! NOTE Page navigation is normally done by the dock main toolbar (the page tabs).
++    //! The touch shell has no tab bar, so it asks the interactive service to open a page.
++    Q_INVOKABLE void openUri(const QString& uri);
++
++    //! NOTE QML console.log goes to stdout, which Android drops. The touch shell
++    //! logs through here so a click can be followed in logcat (tag MSMENU).
++    Q_INVOKABLE void trace(const QString& text);
++};
++}
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
+new file mode 100644
+index 0000000..8b210dc
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
+@@ -0,0 +1,112 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++import MuseScore.Project
++
++// Touch home page: the recent scores grid with a compact header.
++//
++// The desktop home page keeps a 260dp side menu (Scores, Plugins, MuseSounds,
++// Learn, Account) docked to the left. On a phone that menu eats most of the
++// width, so the touch build shows the scores directly and keeps the rest one
++// tap away in the header menu.
++Item {
++    id: root
++
++    Rectangle {
++        id: header
++
++        anchors.top: parent.top
++        anchors.left: parent.left
++        anchors.right: parent.right
++
++        height: 46
++
++        color: ui.theme.backgroundPrimaryColor
++
++        Rectangle {
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.bottom: parent.bottom
++
++            height: 1
++
++            color: ui.theme.strokeColor
++        }
++
++        RowLayout {
++            anchors.fill: parent
++            anchors.leftMargin: 16
++            anchors.rightMargin: 4
++
++            spacing: 0
++
++            Text {
++                Layout.fillWidth: true
++
++                text: qsTrc("appshell", "MuseScore Studio")
++
++                color: ui.theme.fontPrimaryColor
++                font: ui.theme.bodyBoldFont
++            }
++
++            FlatButton {
++                Layout.preferredWidth: 42
++                Layout.preferredHeight: 42
++
++                icon: IconCode.SETTINGS_COG
++                iconFont: ui.theme.toolbarIconsFont
++                transparent: true
++
++                toolTipTitle: qsTrc("action", "Preferences")
++
++                onClicked: shell.dispatch("command://app/preferences")
++            }
++        }
++    }
++
++    ScoresPage {
++        id: scoresPage
++
++        //! NOTE A landscape phone leaves about 330dp below the header, less
++        //! than the desktop spacing (title row, tab row, 24dp gaps, action row)
++        //! needs, so the scores themselves get squeezed out of the page.
++        compactHeader: height > 0 && height < 420
++
++        anchors.top: header.bottom
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++    }
++
++    AndroidCommandBar {
++        id: shell
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
+new file mode 100644
+index 0000000..1f6ef13
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
+@@ -0,0 +1,48 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++
++import Muse.Ui
++import Muse.Dock
++
++import MuseScore.AppShell
++
++// Touch home page. Same uri and the same scores page as the desktop home page,
++// without the docked side menu.
++DockPage {
++    id: root
++
++    objectName: "Home"
++    uri: "musescore://home"
++
++    //! NOTE Only the scores section exists in the touch build, so page params
++    //! (musescore://home?section=learn and friends) are ignored.
++
++    mainToolBars: []
++    toolBars: []
++    panels: []
++
++    central: MobileHomeContent {}
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
+new file mode 100644
+index 0000000..e633eb3
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
+@@ -0,0 +1,246 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Controls
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++
++// Overflow menu of the touch editor. Replaces the desktop menu bar and the
++// dock panel tabs with one flat, scrollable list.
++//
++// On a landscape phone the available height under the header is about 300dp,
++// which is less than the list of entries, so the list must scroll; a popup
++// sized to its content would push the panel entries off screen.
++Popup {
++    id: root
++
++    // Tab index inside the panel sheet (0 palettes, 1 properties, 2 layout)
++    signal sheetRequested(int tab)
++
++    //! NOTE The desktop Add menu has eight submenus. A phone menu scrolls, and
++    //! nested menus are slow to hit with a finger, so everything the desktop
++    //! hides in Add lands on one second page instead. Intervals are the one
++    //! group that does not fit there: nineteen entries would bury the rest, so
++    //! they keep a page of their own, one step further down.
++    property string page: "main"
++
++    readonly property int rowHeight: 44
++    readonly property int separatorHeight: 10
++
++    //! NOTE Upstream menu titles carry desktop mnemonics ("&Add" becomes
++    //! "添加 (&A)"). A touch list has nothing to underline, so the mnemonic
++    //! tail is dropped instead of shown.
++    function withoutMnemonic(text) {
++        return text.replace(/\s*\(&[A-Za-z0-9]\)\s*$/, "")
++    }
++
++    width: Math.min(300, parent ? parent.width - 16 : 300)
++
++    //! NOTE The Add page is a detour, not a place: closing the menu and
++    //! opening it again should start from the top level.
++    onOpened: root.page = "main"
++    height: Math.min(menuColumn.implicitHeight + 2 * padding,
++                    parent ? parent.height - y - 8 : 600)
++
++    padding: 6
++
++    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
++
++    background: Rectangle {
++        color: ui.theme.popupBackgroundColor
++        radius: 12
++        border.width: 1
++        border.color: ui.theme.strokeColor
++    }
++
++    contentItem: Flickable {
++        id: menuFlick
++
++        contentWidth: width
++        contentHeight: menuColumn.implicitHeight
++
++        clip: true
++        boundsBehavior: Flickable.StopAtBounds
++
++        ScrollBar.vertical: ScrollBar {}
++
++        Column {
++            id: menuColumn
++
++            width: menuFlick.width
++
++            Repeater {
++                model: root.page === "intervals" ? root.intervalEntries
++                       : root.page === "add" ? root.addEntries : root.mainEntries
++
++                delegate: Rectangle {
++                    id: entryItem
++
++                    required property var modelData
++
++                    readonly property bool separator: Boolean(modelData) && modelData.label === ""
++
++                    width: menuColumn.width
++                    height: entryItem.separator ? root.separatorHeight : root.rowHeight
++
++                    radius: 8
++
++                    color: entryMouse.containsMouse && !entryItem.separator ? ui.theme.buttonColor : "transparent"
++
++                    Text {
++                        anchors.left: parent.left
++                        anchors.leftMargin: 12
++                        anchors.verticalCenter: parent.verticalCenter
++
++                        visible: !entryItem.separator
++
++                        text: entryItem.separator ? "" : entryItem.modelData.label
++
++                        font: ui.theme.bodyFont
++                        color: ui.theme.fontPrimaryColor
++                    }
++
++                    MouseArea {
++                        id: entryMouse
++
++                        anchors.fill: parent
++                        hoverEnabled: true
++                        enabled: !entryItem.separator
++
++                        onClicked: {
++                            var entry = entryItem.modelData
++
++                            shell.trace("menu entry: " + entry.label
++                                        + " | command: " + (entry.command || "")
++                                        + " | page: " + (entry.gotoPage || ""))
++
++                            if (entry.gotoPage) {
++                                root.page = entry.gotoPage
++                                menuFlick.contentY = 0
++                                return
++                            }
++
++                            root.close()
++
++                            if (entry.command) {
++                                shell.dispatch(entry.command)
++                            } else if (entry.sheetTab !== undefined) {
++                                root.sheetRequested(entry.sheetTab)
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    property var mainEntries: [
++        { label: qsTrc("action", "Open"), command: "command://project/open" },
++        { label: qsTrc("action", "New"), command: "command://project/new" },
++        { label: qsTrc("action", "Save"), command: "command://project/save" },
++        { label: qsTrc("action", "Save as"), command: "command://project/save-as" },
++        { label: qsTrc("action", "Export"), command: "command://project/export" },
++        { label: qsTrc("appshell", "Publish"), command: "command://project/publish" },
++        { label: "", command: "" },
++        { label: qsTrc("appshell", "Palettes"), command: "", sheetTab: 0 },
++        { label: qsTrc("appshell", "Properties"), command: "", sheetTab: 1 },
++        { label: qsTrc("appshell", "Layout"), command: "", sheetTab: 2 },
++        { label: root.withoutMnemonic(qsTrc("appshell/menu/add", "&Add")) + "…", command: "", gotoPage: "add" },
++        { label: "", command: "" },
++        { label: qsTrc("notation", "Zoom in"), command: "command://notation/view/zoom-in" },
++        { label: qsTrc("notation", "Zoom out"), command: "command://notation/view/zoom-out" },
++        { label: qsTrc("notation", "Whole page"), command: "command://notation/view/zoom-to-whole-page" },
++        { label: "", command: "" },
++        { label: qsTrc("action", "Preferences"), command: "command://app/preferences" }
++    ]
++
++    // Everything the desktop keeps under Add, minus what the touch shell
++    // already has on screen: note names are the pad, durations are the pad's
++    // second row, tuplets and intervals start from the palette or selection.
++    property var addEntries: [
++        { label: "\u2190 " + qsTrc("global", "Back"), command: "", gotoPage: "main" },
++        { label: "", command: "" },
++        { label: qsTrc("inspector", "Text frame"), command: "command://notation/insert-textframe" },
++        { label: qsTrc("inspector", "Horizontal frame"), command: "command://notation/insert-hbox" },
++        { label: qsTrc("inspector", "Vertical frame"), command: "command://notation/insert-vbox" },
++        { label: "", command: "" },
++        { label: qsTrc("action", "Insert one measure before selection"), command: "command://notation/insert-measure" },
++        { label: qsTrc("action", "Insert one measure at end of score"), command: "command://notation/append-measure" },
++        { label: "", command: "" },
++        { label: qsTrc("notation", "Lyrics"), command: "command://notation/add-lyrics" },
++        { label: qsTrc("engraving", "Triplet"), command: "command://notation/add-tuplet/triplet" },
++        //! NOTE The Add menu titles live in the appshell context and carry
++        //! desktop mnemonics ("&Intervals"); the undoable action name is the
++        //! same words without one, and it is already translated everywhere.
++        { label: qsTrc("undoableAction", "Add interval"), command: "", gotoPage: "intervals" },
++        { label: "", command: "" },
++        // Lines. The desktop keeps ties and slurs apart (a tie sits on the note
++        // input bar, a slur under Add > Lines); on a phone the finger cannot
++        // tell them apart either, so both are named here.
++        { label: qsTrc("action", "Tie"), command: "command://notation/toggle-tie" },
++        { label: qsTrc("action", "Slur"), command: "command://notation/add-slur" },
++        { label: qsTrc("action", "Laissez vibrer"), command: "command://notation/toggle-laissez-vibrer" },
++        { label: root.withoutMnemonic(qsTrc("action", "&Note-anchored line")), command: "command://notation/add-noteline" },
++        { label: qsTrc("inspector", "Crescendo"), command: "command://notation/add-hairpin/crescendo" },
++        { label: qsTrc("inspector", "Diminuendo"), command: "command://notation/add-hairpin/diminuendo" },
++        { label: "8va", command: "command://notation/add-ottava/8va" },
++        { label: "8vb", command: "command://notation/add-ottava/8vb" }
++    ]
++
++    // Intervals, one page further down. The labels are the command
++    // descriptions rather than the titles: the titles carry desktop mnemonics
++    // ("Se&cond above") that read as noise on a touch list.
++    property var intervalEntries: [
++        { label: "\u2190 " + qsTrc("global", "Back"), command: "", gotoPage: "add" },
++        { label: "", command: "" },
++        { label: qsTrc("action", "Enter interval: unison"), command: "command://notation/add-interval/1" },
++        { label: qsTrc("action", "Enter interval: second above"), command: "command://notation/add-interval/2" },
++        { label: qsTrc("action", "Enter interval: third above"), command: "command://notation/add-interval/3" },
++        { label: qsTrc("action", "Enter interval: fourth above"), command: "command://notation/add-interval/4" },
++        { label: qsTrc("action", "Enter interval: fifth above"), command: "command://notation/add-interval/5" },
++        { label: qsTrc("action", "Enter interval: sixth above"), command: "command://notation/add-interval/6" },
++        { label: qsTrc("action", "Enter interval: seventh above"), command: "command://notation/add-interval/7" },
++        { label: qsTrc("action", "Enter interval: octave above"), command: "command://notation/add-interval/8" },
++        { label: qsTrc("action", "Enter interval: ninth above"), command: "command://notation/add-interval/9" },
++        { label: qsTrc("action", "Enter interval: tenth above"), command: "command://notation/add-interval/10" },
++        { label: "", command: "" },
++        { label: qsTrc("action", "Enter interval: second below"), command: "command://notation/add-interval/-2" },
++        { label: qsTrc("action", "Enter interval: third below"), command: "command://notation/add-interval/-3" },
++        { label: qsTrc("action", "Enter interval: fourth below"), command: "command://notation/add-interval/-4" },
++        { label: qsTrc("action", "Enter interval: fifth below"), command: "command://notation/add-interval/-5" },
++        { label: qsTrc("action", "Enter interval: sixth below"), command: "command://notation/add-interval/-6" },
++        { label: qsTrc("action", "Enter interval: seventh below"), command: "command://notation/add-interval/-7" },
++        { label: qsTrc("action", "Enter interval: octave below"), command: "command://notation/add-interval/-8" },
++        { label: qsTrc("action", "Enter interval: ninth below"), command: "command://notation/add-interval/-9" },
++        { label: qsTrc("action", "Enter interval: tenth below"), command: "command://notation/add-interval/-10" }
++    ]
++
++    AndroidCommandBar {
++        id: shell
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
+new file mode 100644
+index 0000000..9c329dd
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
+@@ -0,0 +1,304 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Window
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++import MuseScore.NotationScene
++
++// Touch layout of the notation editor.
++//
++//   header:  back / title / undo / redo / menu        (46dp)
++//   score:   the usual NotationView, full width
++//   bottom:  piano keyboard and note pad (only while note input is on), then
++//            the transport bar
++//   sheet:   palettes / properties / layout, on demand
++//
++// Nothing is permanently docked next to the score: on a 392dp tall landscape
++// phone a 260dp side panel and three toolbar rows leave no room for music.
++Item {
++    id: root
++
++    property NotationPageModel pageModel: null
++
++    readonly property alias notationView: notationView
++    readonly property alias paintView: notationView.paintView
++
++    readonly property string scoreTitle: Window.window ? Window.window.title : ""
++
++    // The note input bar model keeps the "note input" command item, whose check
++    // state follows the notation engine. Binding to it mirrors the toolbar the
++    // desktop shell shows without polling the engine.
++    readonly property bool noteInputActive: root.noteInputItem ? root.noteInputItem.checked : false
++
++    property var noteInputItem: null
++
++    // Note input from the piano keyboard. Off by default: the pad with the note
++    // names takes 88dp and the score keeps the rest of the screen.
++    property bool pianoKeyboardVisible: false
++
++    //! NOTE The zoom is fitted once the view has a matrix, and again whenever
++    //! the window changes shape. A portrait window shows an A4 page at about
++    //! half width, so it needs a page-width zoom; a landscape window is wider
++    //! than the page already, so 100% is the honest default there. A rotation
++    //! re-fits, which is what a reader expects from a page-shaped document.
++    property bool zoomFitted: false
++    property bool refitPending: false
++
++    function fitZoom() {
++        if (!root.paintView || root.width <= 0 || root.height <= 0) {
++            return
++        }
++
++        if (root.height > root.width) {
++            shell.dispatch("command://notation/view/zoom-to-page-width")
++        } else {
++            shell.dispatch("command://notation/view/zoom-to-100")
++        }
++    }
++
++    function scheduleRefit() {
++        if (!root.zoomFitted || root.refitPending) {
++            return
++        }
++
++        root.refitPending = true
++        Qt.callLater(function() {
++            root.refitPending = false
++            root.fitZoom()
++        })
++    }
++
++    onWidthChanged: root.scheduleRefit()
++    onHeightChanged: root.scheduleRefit()
++
++    function findNoteInputItem() {
++        for (var i = 0; i < noteInputModel.length; ++i) {
++            var row = noteInputModel.get(i)
++            if (row && row.item && row.item.id.indexOf("command://notation/toggle-note-input") === 0) {
++                return row.item
++            }
++        }
++
++        return null
++    }
++
++    Component.onCompleted: {
++        root.noteInputItem = root.findNoteInputItem()
++    }
++
++    // The desktop zoom is a percentage, which on a phone page shows a page
++    // wider than the screen: a portrait A4 page needs about twice the width of
++    // a portrait phone, and less than a landscape one. Fit the zoom once the
++    // view has its first matrix, then keep it fitted across rotations.
++    Connections {
++        target: root.paintView
++
++        function onMatrixChanged() {
++            if (root.zoomFitted || !root.paintView) {
++                return
++            }
++
++            root.zoomFitted = true
++            Qt.callLater(root.fitZoom)
++        }
++    }
++
++    // The upstream note input bar model: same commands, same check states as the
++    // desktop toolbar, reused by the touch note pad.
++    NoteInputBarModel {
++        id: noteInputModel
++    }
++
++    Connections {
++        target: noteInputModel
++
++        function onItemsChanged() {
++            root.noteInputItem = root.findNoteInputItem()
++        }
++    }
++
++    Rectangle {
++        anchors.fill: parent
++
++        color: ui.theme.backgroundPrimaryColor
++    }
++
++    MobileTopBar {
++        id: topBar
++
++        anchors.top: parent.top
++        anchors.left: parent.left
++        anchors.right: parent.right
++
++        title: root.scoreTitle
++
++        onBackRequested: shell.openUri("musescore://home")
++        onMenuRequested: {
++            mainMenu.x = Math.max(8, root.width - mainMenu.width - 8)
++            mainMenu.y = topBar.height + 4
++            mainMenu.open()
++        }
++    }
++
++    NotationView {
++        id: notationView
++
++        anchors.top: topBar.bottom
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: bottomArea.top
++
++        name: "MainNotationView"
++        isMainView: true
++
++        compactMode: true
++
++        isNavigatorVisible: root.pageModel ? root.pageModel.isNavigatorVisible : false
++        isBraillePanelVisible: root.pageModel ? root.pageModel.isBraillePanelVisible : false
++    }
++
++    // Android soft keyboards bind their IME to a real text item; the score is a
++    // custom painted item and Qt never delivers inputMethodEvent to it, so
++    // typing into score text (e.g. the number of a tempo mark) does nothing.
++    // While a score text is edited, this hidden native TextInput takes focus
++    // and forwards every committed chunk back into the score.
++    TextInput {
++        id: imeProxy
++
++        x: 0
++        y: topBar.height
++        width: 1
++        height: 1
++        opacity: 0.01
++        visible: true
++        enabled: root.paintView && root.paintView.textEditing
++        focus: false
++
++        // Each change is exactly one committed batch; clear immediately so the
++        // next keystroke starts from an empty buffer and is forwarded in full.
++        onTextChanged: {
++            if (text.length > 0 && root.paintView && root.paintView.textEditing) {
++                root.paintView.commitImeText(text)
++                text = ""
++            }
++        }
++
++        // The proxy owns focus during editing, so editing keys that are not
++        // IME commits (physical keyboard / adb keyevent) must go back to the
++        // score, which owns the real text cursor.
++        Keys.onPressed: function(event) {
++            if (!root.paintView || !root.paintView.textEditing) {
++                return
++            }
++
++            switch (event.key) {
++            case Qt.Key_Backspace:
++            case Qt.Key_Delete:
++            case Qt.Key_Left:
++            case Qt.Key_Right:
++            case Qt.Key_Up:
++            case Qt.Key_Down:
++            case Qt.Key_Return:
++            case Qt.Key_Enter:
++                root.paintView.forwardImeKey(event.key, event.modifiers)
++                event.accepted = true
++                break
++            }
++        }
++    }
++
++    Connections {
++        target: root.paintView
++
++        function onTextEditingChanged(editing) {
++            if (editing) {
++                imeProxy.text = ""
++                // Deferred so the view's own forceFocusIn() cannot take focus
++                // back after the proxy has grabbed it.
++                Qt.callLater(function() { imeProxy.forceActiveFocus() })
++            } else {
++                imeProxy.focus = false
++                root.paintView.forceFocusIn()
++            }
++        }
++    }
++
++    Column {
++        id: bottomArea
++
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++
++        MobilePianoKeyboard {
++            width: parent.width
++
++            visible: root.noteInputActive && root.pianoKeyboardVisible
++        }
++
++        MobileNotePad {
++            width: parent.width
++
++            model: noteInputModel
++            visible: root.noteInputActive
++
++            keyboardVisible: root.pianoKeyboardVisible
++
++            onKeyboardToggleRequested: {
++                root.pianoKeyboardVisible = !root.pianoKeyboardVisible
++            }
++        }
++
++        MobileTransportBar {
++            width: parent.width
++
++            noteInputActive: root.noteInputActive
++        }
++    }
++
++    MobilePanelSheet {
++        id: panelSheet
++
++        anchors.fill: parent
++
++        notationView: root.paintView
++    }
++
++    MobileMainMenu {
++        id: mainMenu
++
++        onSheetRequested: function(tab) {
++            panelSheet.open(tab)
++        }
++    }
++
++    AndroidCommandBar {
++        id: shell
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
+new file mode 100644
+index 0000000..8ea74b5
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
+@@ -0,0 +1,57 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++
++import Muse.Ui
++import Muse.Dock
++
++import MuseScore.AppShell
++
++// Touch layout of the notation page.
++//
++// Same page uri, same notation view and the same panel components as the
++// desktop page, but no dock toolbars, no dock panels and no dock status bar:
++// the editor puts everything except the score behind a header, a bottom bar
++// and a bottom sheet.
++DockPage {
++    id: root
++
++    objectName: "Notation"
++    uri: "musescore://notation"
++
++    property NotationPageModel pageModel: NotationPageModel {}
++
++    onInited: {
++        Qt.callLater(pageModel.init)
++    }
++
++    mainToolBars: []
++    toolBars: []
++    panels: []
++
++    central: MobileNotationEditor {
++        pageModel: root.pageModel
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
+new file mode 100644
+index 0000000..339b69d
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
+@@ -0,0 +1,202 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Controls
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++import MuseScore.NotationScene
++
++// Touch note pad.
++//
++// Desktop note input is keyboard driven: letters pick the pitch, digits pick the
++// duration. A phone has neither, so the pad puts the pitch row first and keeps
++// the duration and marking commands of the upstream toolbar in a scrolling
++// second row.
++//
++//   row 1: C D E F G A B, plus rest
++//   row 2: durations, dots, accidentals, ties, articulations, voices
++Rectangle {
++    id: root
++
++    // Upstream NoteInputBarModel, owned by the editor
++    property var model: null
++
++    // The piano keyboard sits above the pad; this button toggles it.
++    property bool keyboardVisible: false
++
++    signal keyboardToggleRequested()
++
++    implicitHeight: 88
++
++    color: ui.theme.backgroundSecondaryColor
++
++    readonly property int buttonSize: 42
++    readonly property int rowHeight: 40
++    readonly property int noteButtonWidth: 36
++
++    Rectangle {
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++
++        height: 1
++
++        color: ui.theme.strokeColor
++    }
++
++    Column {
++        anchors.fill: parent
++        anchors.leftMargin: 4
++        anchors.rightMargin: 4
++        anchors.topMargin: 3
++        anchors.bottomMargin: 3
++
++        spacing: 2
++
++        // Pitch row. The commands append a note of the given name at the current
++        // duration, which is exactly what the letters do on a desktop keyboard.
++        Row {
++            id: pitchRow
++
++            spacing: 2
++
++            Repeater {
++                model: ["c", "d", "e", "f", "g", "a", "b"]
++
++                delegate: FlatButton {
++                    required property string modelData
++
++                    width: root.noteButtonWidth
++                    height: root.rowHeight
++
++                    text: modelData.toUpperCase()
++
++                    transparent: true
++
++                    onClicked: shell.dispatch("command://notation/add-note/next-chord/" + modelData)
++                }
++            }
++
++            FlatButton {
++                width: root.noteButtonWidth
++                height: root.rowHeight
++
++                icon: IconCode.REST
++                iconFont: ui.theme.toolbarIconsFont
++                transparent: true
++
++                toolTipTitle: qsTrc("notation", "Rest")
++
++                // Enter, not toggle: on a phone the pad should insert a rest and
++                // advance, the same as pressing the duration button twice does
++                // not. Toggle-rest only arms the next note.
++                onClicked: shell.dispatch("command://notation/enter-rest")
++            }
++
++            // The pitch row names seven notes; a keyboard adds the octave and
++            // the black keys between them. The label is text because the icon
++            // font has no key cap glyph that reads as a keyboard on a phone.
++            FlatButton {
++                width: 60
++                height: root.rowHeight
++
++                text: qsTrc("notation", "Keys")
++                accentButton: root.keyboardVisible
++                transparent: !root.keyboardVisible
++
++                toolTipTitle: qsTrc("notation", "Piano keyboard")
++
++                onClicked: root.keyboardToggleRequested()
++            }
++        }
++
++        // Duration and marking commands, in the order the desktop toolbar uses.
++        ListView {
++            id: commandRow
++
++            width: parent.width
++            height: root.rowHeight
++
++            orientation: Qt.Horizontal
++            spacing: 2
++            clip: true
++            boundsBehavior: Flickable.StopAtBounds
++
++            interactive: contentWidth > width
++
++            model: root.model
++
++            delegate: FlatButton {
++                required property var item
++
++                readonly property string section: Boolean(item) ? item.section : ""
++                readonly property bool shown: Boolean(item) && section !== "0" && section !== ""
++
++                width: shown ? root.rowHeight : 0
++                height: root.rowHeight
++                visible: shown
++
++                enabled: Boolean(root.model) && root.model.isInputAllowed
++                opacity: enabled ? 1 : ui.theme.itemOpacityDisabled
++
++                icon: Boolean(item) ? item.icon : IconCode.NONE
++                iconFont: ui.theme.toolbarIconsFont
++
++                accentButton: Boolean(item) && item.checked
++                transparent: !accentButton
++
++                onClicked: {
++                    if (Boolean(root.model) && Boolean(item)) {
++                        root.model.handleMenuItem(item.id)
++                    }
++                }
++            }
++        }
++    }
++
++    // The duration row keeps more buttons than a phone can show; fade the last
++    // few pixels so the cut is not mistaken for a broken button.
++    Rectangle {
++        anchors.right: parent.right
++        anchors.top: commandRow.top
++        anchors.bottom: commandRow.bottom
++
++        width: 24
++
++        visible: commandRow.contentWidth > commandRow.width
++
++        gradient: Gradient {
++            GradientStop { position: 0.0; color: "transparent" }
++            GradientStop { position: 1.0; color: ui.theme.backgroundSecondaryColor }
++        }
++    }
++
++    AndroidCommandBar {
++        id: shell
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
+new file mode 100644
+index 0000000..d051ade
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
+@@ -0,0 +1,290 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.Palette
++import MuseScore.PropertiesPanel
++import MuseScore.InstrumentsScene
++
++// Bottom sheet that hosts the three panels the desktop page keeps docked at
++// the sides: palettes, properties and layout.
++//
++// The panels themselves are the upstream components; only the container is
++// different. They are kept alive once loaded so switching tabs does not
++// rebuild the palette tree.
++Item {
++    id: root
++
++    property bool opened: false
++    property int currentTab: 0
++    property var notationView: null
++
++    //! NOTE How much of the window the sheet covers. A portrait phone can
++    //! spare two thirds for palettes, a landscape one cannot: there the sheet
++    //! is dragged up while looking for a symbol and pushed back after.
++    property real heightRatio: 0.64
++
++    // Set once the sheet has been opened, so the panels load lazily and stay
++    // loaded afterwards.
++    property bool everOpened: false
++
++    signal closeRequested()
++
++    anchors.fill: parent
++    visible: root.opened
++    z: 200
++
++    onOpenedChanged: {
++        if (root.opened) {
++            root.everOpened = true
++        }
++    }
++
++    function open(tab) {
++        if (tab !== undefined) {
++            root.currentTab = tab
++        }
++        root.opened = true
++    }
++
++    function close() {
++        root.opened = false
++        root.closeRequested()
++    }
++
++    // Dim the score
++    Rectangle {
++        anchors.fill: parent
++        color: "#55000000"
++
++        MouseArea {
++            anchors.fill: parent
++            onClicked: root.close()
++        }
++    }
++
++    Rectangle {
++        id: sheet
++
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++
++        height: Math.round(parent.height * root.heightRatio)
++
++        color: ui.theme.backgroundPrimaryColor
++
++        Rectangle {
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: parent.top
++
++            height: Math.max(1, ui.theme.borderWidth)
++            color: ui.theme.strokeColor
++        }
++
++        // Grabber: drag it to resize the sheet, double tap to toggle between
++        // the reading height and full height.
++        Item {
++            id: grabber
++
++            anchors.horizontalCenter: parent.horizontalCenter
++            anchors.top: parent.top
++
++            width: 140
++            height: 24
++
++            Rectangle {
++                anchors.centerIn: parent
++
++                width: 36
++                height: 4
++                radius: 2
++
++                color: ui.theme.strokeColor
++            }
++
++            MouseArea {
++                anchors.fill: parent
++
++                property real pressY: 0
++                property real startRatio: 0
++
++                onPressed: function(mouse) {
++                    pressY = mouse.y
++                    startRatio = root.heightRatio
++                }
++
++                onPositionChanged: function(mouse) {
++                    if (!pressed) {
++                        return
++                    }
++
++                    var delta = (pressY - mouse.y) / root.height
++                    root.heightRatio = Math.max(0.35, Math.min(0.95, startRatio + delta))
++                }
++
++                onDoubleClicked: {
++                    root.heightRatio = root.heightRatio > 0.8 ? 0.64 : 0.95
++                }
++            }
++        }
++
++        RowLayout {
++            id: tabRow
++
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: grabber.bottom
++            anchors.leftMargin: 4
++            anchors.rightMargin: 4
++
++            height: 40
++
++            spacing: 2
++
++            FlatButton {
++                Layout.fillWidth: true
++                Layout.preferredHeight: 40
++
++                text: qsTrc("appshell", "Palettes")
++                accentButton: root.currentTab === 0
++                transparent: root.currentTab !== 0
++
++                onClicked: root.currentTab = 0
++            }
++
++            FlatButton {
++                Layout.fillWidth: true
++                Layout.preferredHeight: 40
++
++                text: qsTrc("appshell", "Properties")
++                accentButton: root.currentTab === 1
++                transparent: root.currentTab !== 1
++
++                onClicked: root.currentTab = 1
++            }
++
++            FlatButton {
++                Layout.fillWidth: true
++                Layout.preferredHeight: 40
++
++                text: qsTrc("appshell", "Layout")
++                accentButton: root.currentTab === 2
++                transparent: root.currentTab !== 2
++
++                onClicked: root.currentTab = 2
++            }
++
++            FlatButton {
++                Layout.preferredWidth: 40
++                Layout.preferredHeight: 40
++
++                icon: root.heightRatio > 0.8 ? IconCode.ARROW_DOWN : IconCode.ARROW_UP
++                iconFont: ui.theme.toolbarIconsFont
++                transparent: true
++
++                toolTipTitle: root.heightRatio > 0.8 ? qsTrc("appshell", "Shrink panel")
++                                                      : qsTrc("appshell", "Expand panel")
++
++                onClicked: {
++                    root.heightRatio = root.heightRatio > 0.8 ? 0.64 : 0.95
++                }
++            }
++
++            FlatButton {
++                Layout.preferredWidth: 40
++                Layout.preferredHeight: 40
++
++                icon: IconCode.CLOSE_X_ROUNDED
++                iconFont: ui.theme.toolbarIconsFont
++                transparent: true
++
++                onClicked: root.close()
++            }
++        }
++
++        Rectangle {
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: tabRow.bottom
++
++            height: 1
++
++            color: ui.theme.strokeColor
++        }
++
++        Item {
++            id: contentArea
++
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: tabRow.bottom
++            anchors.bottom: parent.bottom
++
++            Loader {
++                id: palettesLoader
++
++                anchors.fill: parent
++                anchors.margins: 4
++
++                active: root.everOpened
++                visible: root.currentTab === 0
++
++                sourceComponent: PalettesPanel {}
++            }
++
++            Loader {
++                id: propertiesLoader
++
++                anchors.fill: parent
++                anchors.margins: 4
++
++                active: root.everOpened
++                visible: root.currentTab === 1
++
++                sourceComponent: PropertiesPanel {
++                    notationView: root.notationView
++                }
++            }
++
++            Loader {
++                id: layoutLoader
++
++                anchors.fill: parent
++                anchors.margins: 4
++
++                active: root.everOpened
++                visible: root.currentTab === 2
++
++                sourceComponent: LayoutPanel {}
++            }
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
+new file mode 100644
+index 0000000..52727ed
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
+@@ -0,0 +1,78 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++
++import QtQuick
++import QtQuick.Window
++
++import Muse.Ui
++import MuseScore.NotationScene
++
++// Piano keyboard that sits between the score and the note pad while note input
++// is on.
++//
++// The panel itself is the upstream component the desktop docks at the bottom of
++// the window: pressed keys go through the same controller, so they enter notes
++// exactly like the letters do on a desktop keyboard. The desktop shows all 88
++// keys because its dock is as wide as a monitor; a phone gets two octaves from
++// middle C, and the panel's own scrollbar reaches the rest.
++Item {
++    id: root
++
++    //! NOTE A portrait phone is 392dp wide. Fifteen white keys at the desktop
++    //! 30dp need 480dp, which does not fit and the keyboard does not scroll by
++    //! dragging (a drag plays notes). Three quarters of the desktop key width
++    //! fits two octaves into a portrait screen. A landscape phone is wide
++    //! enough for the full width but only about 396dp tall, so the keys keep
++    //! their width and drop to one finger height.
++    readonly property bool wide: Window.width > Window.height
++
++    implicitHeight: root.wide ? 96 : 112
++
++    // C3..C5: two octaves from middle C, the range most melody writing uses.
++    readonly property int numberOfKeys: 25
++
++    readonly property real keyWidthScaling: root.wide ? 1.0 : 0.75
++
++    Rectangle {
++        anchors.fill: parent
++
++        color: ui.theme.backgroundSecondaryColor
++    }
++
++    Rectangle {
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++
++        height: 1
++
++        color: ui.theme.strokeColor
++    }
++
++    PianoKeyboardPanel {
++        anchors.fill: parent
++        anchors.margins: 4
++
++        forcedNumberOfKeys: root.numberOfKeys
++        forcedKeyWidthScaling: root.keyWidthScaling
++    }
++}
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
+new file mode 100644
+index 0000000..c96c50a
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
+@@ -0,0 +1,129 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++
++// Compact header of the touch editor: back, title, undo / redo, menu.
++//
++// The desktop header is the dock main toolbar (page tabs plus the notation,
++// playback and undo toolbars) and takes several rows on a phone. Everything
++// here is a single row of 44dp touch targets.
++Rectangle {
++    id: root
++
++    property string title: ""
++
++    signal backRequested()
++
++    signal menuRequested()
++
++    implicitHeight: 46
++
++    color: ui.theme.backgroundPrimaryColor
++
++    AndroidCommandBar {
++        id: shell
++    }
++
++    Rectangle {
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.bottom: parent.bottom
++
++        height: 1
++
++        color: ui.theme.strokeColor
++    }
++
++    RowLayout {
++        anchors.fill: parent
++        anchors.leftMargin: 4
++        anchors.rightMargin: 4
++
++        spacing: 0
++
++        FlatButton {
++            Layout.preferredWidth: 42
++            Layout.preferredHeight: 42
++
++            icon: IconCode.ARROW_LEFT
++            iconFont: ui.theme.toolbarIconsFont
++            transparent: true
++
++            onClicked: root.backRequested()
++        }
++
++        Text {
++            Layout.fillWidth: true
++            Layout.leftMargin: 6
++            Layout.rightMargin: 6
++
++            text: root.title
++
++            color: ui.theme.fontPrimaryColor
++            font: ui.theme.bodyBoldFont
++            elide: Text.ElideRight
++            verticalAlignment: Text.AlignVCenter
++        }
++
++        FlatButton {
++            Layout.preferredWidth: 42
++            Layout.preferredHeight: 42
++
++            icon: IconCode.UNDO
++            iconFont: ui.theme.toolbarIconsFont
++            transparent: true
++
++            onClicked: shell.dispatch("command://notation/undo")
++        }
++
++        FlatButton {
++            Layout.preferredWidth: 42
++            Layout.preferredHeight: 42
++
++            icon: IconCode.REDO
++            iconFont: ui.theme.toolbarIconsFont
++            transparent: true
++
++            onClicked: shell.dispatch("command://notation/redo")
++        }
++
++        FlatButton {
++            Layout.preferredWidth: 42
++            Layout.preferredHeight: 42
++
++            icon: IconCode.MENU_THREE_DOTS
++            iconFont: ui.theme.toolbarIconsFont
++            transparent: true
++
++            onClicked: root.menuRequested()
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
+new file mode 100644
+index 0000000..b72a3f4
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
+@@ -0,0 +1,99 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++
++import Muse.Ui
++import Muse.UiComponents
++
++import MuseScore.AppShell
++import MuseScore.Playback
++
++// Always-visible bottom bar of the editor: playback controls on the left, the
++// note input switch on the right.
++//
++// The desktop page keeps the playback controls in a dock toolbar above the
++// score; on a phone the transport belongs at the bottom, inside thumb reach.
++Rectangle {
++    id: root
++
++    property bool noteInputActive: false
++
++    implicitHeight: 44
++
++    color: ui.theme.backgroundPrimaryColor
++
++    Rectangle {
++        anchors.left: parent.left
++        anchors.right: parent.right
++        anchors.top: parent.top
++
++        height: 1
++
++        color: ui.theme.strokeColor
++    }
++
++    RowLayout {
++        anchors.fill: parent
++        anchors.leftMargin: 2
++        anchors.rightMargin: 4
++
++        spacing: 0
++
++        PlaybackToolBar {
++            Layout.fillHeight: true
++
++            //! NOTE The phone bar is about 350dp wide: dropping the measure and
++            //! beat fields keeps the tempo next to the note input button instead
++            //! of under it.
++            compact: root.width < 520
++
++            clip: true
++        }
++
++        Item {
++            Layout.fillWidth: true
++        }
++
++        FlatButton {
++            Layout.preferredWidth: 44
++            Layout.preferredHeight: 40
++
++            icon: IconCode.EDIT
++            iconFont: ui.theme.toolbarIconsFont
++
++            accentButton: root.noteInputActive
++            transparent: !root.noteInputActive
++
++            toolTipTitle: qsTrc("appshell", "Note input")
++
++            onClicked: shell.dispatch("command://notation/toggle-note-input/default")
++        }
++    }
++
++    AndroidCommandBar {
++        id: shell
++    }
++}
+\ No newline at end of file
+diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
+new file mode 100644
+index 0000000..417600d
+--- /dev/null
++++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
+@@ -0,0 +1,61 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++pragma ComponentBehavior: Bound
++
++import QtQuick
++
++import Muse.Dock
++import Muse.Interactive
++
++// Mobile window shell.
++//
++// The desktop shell puts the page tabs (Home / Score / Publish) in a dock
++// toolbar and gives every page its own dock toolbars and dock panels. On a
++// phone that chrome takes more room than the score itself, so the touch build
++// keeps the same page mechanism but only the pages: each page draws its own
++// compact header and puts the extra tools into overlays.
++DockWindow {
++    id: root
++
++    objectName: "MobileWindowContent"
++
++    onPageLoaded: {
++        interactiveProvider.onPageOpened()
++    }
++
++    InteractiveProvider {
++        id: interactiveProvider
++
++        topParent: root
++
++        onRequestedDockPage: function(uri, params) {
++            root.loadPage(uri, params)
++        }
++    }
++
++    pages: [
++        MobileHomePage {},
++
++        MobileNotationPage {}
++    ]
++}
+\ No newline at end of file
 diff --git a/src/engraving/dom/masterscore.cpp b/src/engraving/dom/masterscore.cpp
 index 1b1a3f8..f649a1a 100644
 --- a/src/engraving/dom/masterscore.cpp
@@ -1183,21 +3690,23 @@ index 54eeb3b..276d3b7 100644
              //! NOTE: bidirectional binding; C++ code should guard against loops
              scrollBarPosition: scrollBar.position
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-index b3c66fa..6ecdd7d 100644
+index b3c66fa..55de014 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-@@ -22,12 +22,18 @@
+@@ -22,12 +22,20 @@
  
  #include "abstractnotationpaintview.h"
  
 +#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
 +#  include <QGuiApplication>
 +#  include <QInputMethod>
++#  include <android/log.h>
 +#endif
 +
  #include <QCursor>
  #include <QPainter>
  #include <QMimeData>
++#include <QInputMethodEvent>
  
  #include "async/async.h"
  
@@ -1205,7 +3714,7 @@ index b3c66fa..6ecdd7d 100644
  #include "engraving/dom/score.h"
  #include "engraving/dom/shadownote.h"
  
-@@ -74,6 +80,18 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
+@@ -74,6 +82,18 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
          m_autoScrollEnabled = true;
      });
  
@@ -1224,7 +3733,12 @@ index b3c66fa..6ecdd7d 100644
      connect(&m_updatePlaybackCursorInterpolatedTimer, &QTimer::timeout, this, [this]() {
          updatePlaybackCursorInterpolated();
      });
-@@ -317,12 +335,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
+@@ -314,15 +334,40 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
+     });
+ 
+     interaction->textEditingStarted().onNotify(this, [this]() {
++        m_textEditing = true;
++
          setFlag(ItemAcceptsInputMethod, true);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -1237,9 +3751,15 @@ index b3c66fa..6ecdd7d 100644
 +            im->show();
 +        }
 +#endif
++
++        // Emitted last: the touch shell moves IME focus to its proxy only after
++        // this view has finished grabbing focus for the score itself.
++        emit textEditingChanged(true);
      });
  
      interaction->textEditingEnded().onReceive(this, [this](const engraving::TextBase*) {
++        m_textEditing = false;
++
          setFlag(ItemAcceptsInputMethod, false);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -1249,10 +3769,12 @@ index b3c66fa..6ecdd7d 100644
 +            im->hide();
 +        }
 +#endif
++
++        emit textEditingChanged(false);
      });
  
      interaction->dropChanged().onNotify(this, [this]() {
-@@ -617,6 +650,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
+@@ -617,6 +662,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
      updateLoopMarkers();
      updateShadowNoteVisibility();
      scheduleRedraw();
@@ -1319,7 +3841,46 @@ index b3c66fa..6ecdd7d 100644
  }
  
  void AbstractNotationPaintView::onShowItemRequested(const INotationInteraction::ShowItemRequest& request)
-@@ -1325,6 +1418,14 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+@@ -1310,6 +1415,38 @@ void AbstractNotationPaintView::forceFocusIn()
+     forceActiveFocus();
+ }
+ 
++bool AbstractNotationPaintView::textEditing() const
++{
++    return m_textEditing;
++}
++
++void AbstractNotationPaintView::commitImeText(const QString& text)
++{
++    if (!isInited() || text.isEmpty() || !m_textEditing) {
++        return;
++    }
++
++#if defined(__ANDROID__) || defined(Q_OS_ANDROID)
++    __android_log_print(ANDROID_LOG_INFO, "MSIME", "commit %s", text.toUtf8().constData());
++#endif
++
++    //! NOTE Route through the same QInputMethodEvent a real input context would
++    //! deliver, so preedit removal, undo grouping and text layout stay identical.
++    QInputMethodEvent event;
++    event.setCommitString(text);
++    m_inputController->inputMethodEvent(&event);
++}
++
++void AbstractNotationPaintView::forwardImeKey(int key, int modifiers)
++{
++    if (!isInited() || !m_textEditing) {
++        return;
++    }
++
++    QKeyEvent event(QEvent::KeyPress, key, Qt::KeyboardModifiers(modifiers));
++    m_inputController->keyPressEvent(&event);
++}
++
+ void AbstractNotationPaintView::onContextMenuIsOpenChanged(bool open)
+ {
+     m_isContextMenuOpen = open;
+@@ -1325,6 +1462,14 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
      TRACEFUNC;
      forceFocusIn();
  
@@ -1334,7 +3895,7 @@ index b3c66fa..6ecdd7d 100644
      if (isInited()) {
          m_inputController->mousePressEvent(event);
      }
-@@ -1333,6 +1434,11 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+@@ -1333,6 +1478,11 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
  void AbstractNotationPaintView::mouseMoveEvent(QMouseEvent* event)
  {
      TRACEFUNC;
@@ -1346,7 +3907,7 @@ index b3c66fa..6ecdd7d 100644
      if (isInited()) {
          m_inputController->mouseMoveEvent(event);
      }
-@@ -1350,11 +1456,33 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
+@@ -1350,11 +1500,33 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
  
  void AbstractNotationPaintView::mouseReleaseEvent(QMouseEvent* event)
  {
@@ -1380,11 +3941,73 @@ index b3c66fa..6ecdd7d 100644
  void AbstractNotationPaintView::hoverMoveEvent(QHoverEvent* event)
  {
      if (isInited()) {
+@@ -1444,11 +1616,13 @@ void AbstractNotationPaintView::inputMethodEvent(QInputMethodEvent* event)
+ 
+ QVariant AbstractNotationPaintView::inputMethodQuery(Qt::InputMethodQuery query) const
+ {
++    QVariant result;
+     if (isInited() && m_inputController->canHandleInputMethodQuery(query)) {
+-        return m_inputController->inputMethodQuery(query);
++        result = m_inputController->inputMethodQuery(query);
++    } else {
++        result = QQuickPaintedItem::inputMethodQuery(query);
+     }
+-
+-    return QQuickPaintedItem::inputMethodQuery(query);
++    return result;
+ }
+ 
+ void AbstractNotationPaintView::dragEnterEvent(QDragEnterEvent* event)
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-index f18493d..12004d7 100644
+index f18493d..46254ba 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-@@ -241,6 +241,9 @@ private:
+@@ -71,6 +71,12 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
+ 
+     Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
+ 
++    //! NOTE On Android the IME cannot attach to a custom QQuickPaintedItem: Qt
++    //! never delivers inputMethodEvent to it, so typing into score text fails.
++    //! The touch shell puts a native TextInput in front as an IME proxy; expose
++    //! the editing state and a way to push committed text back into the score.
++    Q_PROPERTY(bool textEditing READ textEditing NOTIFY textEditingChanged)
++
+     muse::GlobalInject<INotationConfiguration> notationConfiguration;
+     muse::GlobalInject<INotationSceneConfiguration> configuration;
+     muse::GlobalInject<engraving::IEngravingConfiguration> engravingConfiguration;
+@@ -96,6 +102,14 @@ public:
+ 
+     Q_INVOKABLE void forceFocusIn();
+ 
++    //! NOTE Feed a committed string from the QML IME proxy into the same path
++    //! a real QInputMethodEvent would take (NotationInteraction::editText).
++    Q_INVOKABLE void commitImeText(const QString& text);
++
++    //! NOTE Editing keys (backspace, arrows, enter) that land on the IME proxy
++    //! instead of the painted item are handed back to the score input controller.
++    Q_INVOKABLE void forwardImeKey(int key, int modifiers);
++
+     Q_INVOKABLE void onContextMenuIsOpenChanged(bool open);
+     Q_INVOKABLE void onElementPopupIsOpenChanged(const PopupModelType& popupType = PopupModelType::TYPE_UNDEFINED);
+ 
+@@ -164,6 +178,8 @@ public:
+     bool readonly() const;
+     void setReadonly(bool readonly);
+ 
++    bool textEditing() const;
++
+ signals:
+     void showContextMenuRequested(int elementType, const QPointF& viewPos);
+     void hideContextMenuRequested();
+@@ -188,6 +204,7 @@ signals:
+     void isMainViewChanged(bool isMainView);
+ 
+     void readonlyChanged();
++    void textEditingChanged(bool editing);
+ 
+ protected:
+     INotationPtr notation() const;
+@@ -241,6 +258,9 @@ private:
      void mouseMoveEvent(QMouseEvent* event) override;
      void mouseDoubleClickEvent(QMouseEvent* event) override;
      void mouseReleaseEvent(QMouseEvent* event) override;
@@ -1394,7 +4017,7 @@ index f18493d..12004d7 100644
      void hoverMoveEvent(QHoverEvent* event) override;
      void hoverLeaveEvent(QHoverEvent* event) override;
      bool event(QEvent* event) override;
-@@ -266,6 +269,11 @@ private:
+@@ -266,6 +286,11 @@ private:
  
      void onNoteInputStateChanged();
  
@@ -1406,7 +4029,14 @@ index f18493d..12004d7 100644
      void onShowItemRequested(const INotationInteraction::ShowItemRequest& request);
  
      void onPlayingChanged();
-@@ -314,6 +322,15 @@ private:
+@@ -308,12 +333,22 @@ private:
+     bool m_publishMode = false;
+     int m_lastAcceptedKey = -1;
+     bool m_isMainView = false;
++    bool m_textEditing = false;
+ 
+     bool m_autoScrollEnabled = true;
+     bool m_isAutomaticallyPanEnabled = false;
      bool m_isSmoothPanningEnabled = false;
      QTimer m_enableAutoScrollTimer;
  

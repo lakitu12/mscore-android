@@ -183,6 +183,72 @@ Item {
         isBraillePanelVisible: root.pageModel ? root.pageModel.isBraillePanelVisible : false
     }
 
+    // Android soft keyboards bind their IME to a real text item; the score is a
+    // custom painted item and Qt never delivers inputMethodEvent to it, so
+    // typing into score text (e.g. the number of a tempo mark) does nothing.
+    // While a score text is edited, this hidden native TextInput takes focus
+    // and forwards every committed chunk back into the score.
+    TextInput {
+        id: imeProxy
+
+        x: 0
+        y: topBar.height
+        width: 1
+        height: 1
+        opacity: 0.01
+        visible: true
+        enabled: root.paintView && root.paintView.textEditing
+        focus: false
+
+        // Each change is exactly one committed batch; clear immediately so the
+        // next keystroke starts from an empty buffer and is forwarded in full.
+        onTextChanged: {
+            if (text.length > 0 && root.paintView && root.paintView.textEditing) {
+                root.paintView.commitImeText(text)
+                text = ""
+            }
+        }
+
+        // The proxy owns focus during editing, so editing keys that are not
+        // IME commits (physical keyboard / adb keyevent) must go back to the
+        // score, which owns the real text cursor.
+        Keys.onPressed: function(event) {
+            if (!root.paintView || !root.paintView.textEditing) {
+                return
+            }
+
+            switch (event.key) {
+            case Qt.Key_Backspace:
+            case Qt.Key_Delete:
+            case Qt.Key_Left:
+            case Qt.Key_Right:
+            case Qt.Key_Up:
+            case Qt.Key_Down:
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+                root.paintView.forwardImeKey(event.key, event.modifiers)
+                event.accepted = true
+                break
+            }
+        }
+    }
+
+    Connections {
+        target: root.paintView
+
+        function onTextEditingChanged(editing) {
+            if (editing) {
+                imeProxy.text = ""
+                // Deferred so the view's own forceFocusIn() cannot take focus
+                // back after the proxy has grabbed it.
+                Qt.callLater(function() { imeProxy.forceActiveFocus() })
+            } else {
+                imeProxy.focus = false
+                root.paintView.forceFocusIn()
+            }
+        }
+    }
+
     Column {
         id: bottomArea
 
