@@ -821,7 +821,7 @@ index 7bc049d..7d28a22 100644
          // or link, which means it won't work on Linux because the global styles folder is inside
          // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
 diff --git a/src/notationscene/internal/midiinputoutputcontroller.cpp b/src/notationscene/internal/midiinputoutputcontroller.cpp
-index cb34713..4785695 100644
+index cb34713..20836b6 100644
 --- a/src/notationscene/internal/midiinputoutputcontroller.cpp
 +++ b/src/notationscene/internal/midiinputoutputcontroller.cpp
 @@ -22,6 +22,10 @@
@@ -835,17 +835,18 @@ index cb34713..4785695 100644
  #include "midi/miditypes.h"
  
  #include "notation/inotation.h"
-@@ -151,6 +155,17 @@ void MidiInputOutputController::onMidiEventReceived(const muse::midi::tick_t tic
+@@ -151,6 +155,18 @@ void MidiInputOutputController::onMidiEventReceived(const muse::midi::tick_t tic
      }
  
      notation::INotationPtr notation = projectSession()->currentNotation();
 +#if defined(Q_OS_ANDROID)
 +    // The app started from the launcher has no console, so the framework log is
 +    // invisible; this says whether keyboard events find a score to go into.
-+    // Only the first few are printed, notes arrive several times a second.
-+    static int loggedEvents = 0;
-+    if (loggedEvents < 4) {
-+        ++loggedEvents;
++    // Logging only on change keeps it readable at several notes per second.
++    static int loggedState = -1;
++    const int state = notation ? 1 : 0;
++    if (state != loggedState) {
++        loggedState = state;
 +        __android_log_print(ANDROID_LOG_INFO, "MSMIDI", "midi event reached the notation controller, notation=%s",
 +                            notation ? "yes" : "no");
 +    }

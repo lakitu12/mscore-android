@@ -1617,10 +1617,10 @@ index 0000000..525c7ce
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.cpp b/framework/midi/internal/platform/android/amidimidiinport.cpp
 new file mode 100644
-index 0000000..7d5f4fd
+index 0000000..c8ed505
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.cpp
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,367 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -1650,6 +1650,8 @@ index 0000000..7d5f4fd
 +#include <chrono>
 +#include <functional>
 +#include <string>
++
++#include <QCoreApplication>
 +
 +#include <QJniEnvironment>
 +
@@ -1698,6 +1700,8 @@ index 0000000..7d5f4fd
 +
 +void AndroidMidiInPort::deinit()
 +{
++    joinOpenThread();
++
 +    if (isConnected()) {
 +        disconnect();
 +    }
@@ -1761,44 +1765,71 @@ index 0000000..7d5f4fd
 +        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
 +    }
 +
-+    m_device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
-+    if (!m_device) {
-+        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
-+    }
-+
-+    if (AMidiOutputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
-+        AMidiDevice_release(m_device);
-+        m_device = nullptr;
-+        closeJavaDevice();
-+        return make_ret(Err::MidiFailedConnect, "failed to open output port, id: " + deviceID);
-+    }
-+
++    // Getting from the device id to an open native port means waiting for a
++    // Java callback (a MidiDeviceService that went idle has to be started
++    // first, which takes seconds). The caller runs on the GUI thread, so the
++    // wait happens on its own thread and the port becomes usable a moment later.
 +    m_deviceID = deviceID;
 +    m_loggedFirstEvent.store(false);
 +
-+    Ret ret = run();
-+    if (!ret) {
-+        disconnect();
-+        return ret;
++    joinOpenThread();
++    m_openThread = std::make_shared<std::thread>(&AndroidMidiInPort::doOpen, this, deviceId);
++
++    return muse::make_ok();
++}
++
++void AndroidMidiInPort::doOpen(int32_t deviceId)
++{
++    AMidiDevice* device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
++    if (!device) {
++        MU_MIDI_LOGI("failed to open MIDI input device %d", deviceId);
++        m_deviceID.clear();
++        return;
 +    }
 +
-+    MU_MIDI_LOGI("connected MIDI input to %s", m_deviceID.c_str());
++    AMidiOutputPort* port = nullptr;
++    if (AMidiOutputPort_open(device, 0, &port) != AMEDIA_OK || !port) {
++        MU_MIDI_LOGI("failed to open output port of device %d", deviceId);
++        AMidiDevice_release(device);
++        closeJavaDevice();
++        m_deviceID.clear();
++        return;
++    }
 +
-+    return ret;
++    m_device = device;
++    m_port = port;
++
++    MU_MIDI_LOGI("connected MIDI input to %d", deviceId);
++
++    if (!run()) {
++        disconnect();
++    }
++}
++
++void AndroidMidiInPort::joinOpenThread()
++{
++    if (m_openThread) {
++        m_openThread->join();
++        m_openThread = nullptr;
++    }
 +}
 +
 +void AndroidMidiInPort::disconnect()
 +{
++    // The open may still be in flight and owns the device handle until it
++    // finishes, so it has to complete before anything is released here.
++    joinOpenThread();
++
 +    if (!isConnected()) {
++        m_deviceID.clear();
 +        return;
 +    }
 +
 +    // Stop the reader before the port goes away
 +    stop();
 +
-+    if (m_port) {
-+        AMidiOutputPort_close(m_port);
-+        m_port = nullptr;
++    if (AMidiOutputPort* port = m_port.exchange(nullptr)) {
++        AMidiOutputPort_close(port);
 +    }
 +
 +    if (m_device) {
@@ -1817,7 +1848,7 @@ index 0000000..7d5f4fd
 +
 +bool AndroidMidiInPort::isConnected() const
 +{
-+    return m_port && !m_deviceID.empty();
++    return m_port.load() && !m_deviceID.empty();
 +}
 +
 +MidiDeviceID AndroidMidiInPort::deviceID() const
@@ -1863,6 +1894,19 @@ index 0000000..7d5f4fd
 +    m_thread = nullptr;
 +}
 +
++void AndroidMidiInPort::postToMainThread(tick_t tick, const Event& event)
++{
++    // Recording reads and writes the score and the note input starts timers;
++    // both belong to the GUI thread, so the events cannot be delivered from the
++    // reader thread. The queued call is dropped if the application object is
++    // gone, and the checks keep events of a closed port out of the queue tail.
++    QMetaObject::invokeMethod(QCoreApplication::instance(), [this, tick, event]() {
++        if (m_running.load() && isConnected()) {
++            m_eventReceived.send(tick, event);
++        }
++    }, Qt::QueuedConnection);
++}
++
 +void AndroidMidiInPort::process(AndroidMidiInPort* self)
 +{
 +    self->doProcess();
@@ -1877,7 +1921,12 @@ index 0000000..7d5f4fd
 +        int32_t opcode = 0;
 +        size_t numBytes = 0;
 +        int64_t timestamp = 0;
-+        const ssize_t received = AMidiOutputPort_receive(m_port, &opcode, buffer, sizeof(buffer), &numBytes, &timestamp);
++        AMidiOutputPort* port = m_port.load();
++        if (!port) {
++            break;
++        }
++
++        const ssize_t received = AMidiOutputPort_receive(port, &opcode, buffer, sizeof(buffer), &numBytes, &timestamp);
 +
 +        if (received == 0) {
 +            std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -1901,7 +1950,7 @@ index 0000000..7d5f4fd
 +                if (!m_loggedFirstEvent.exchange(true)) {
 +                    MU_MIDI_LOGI("first MIDI event from device %s: %s", m_deviceID.c_str(), event.to_string().c_str());
 +                }
-+                m_eventReceived.send(tick, event);
++                postToMainThread(tick, event);
 +            }
 +        });
 +    }
@@ -1942,10 +1991,10 @@ index 0000000..7d5f4fd
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.h b/framework/midi/internal/platform/android/amidimidiinport.h
 new file mode 100644
-index 0000000..790e63e
+index 0000000..fa9e24f
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.h
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,106 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -2015,12 +2064,21 @@ index 0000000..790e63e
 +    static void process(AndroidMidiInPort* self);
 +    void doProcess();
 +
++    //! Opens the device on its own thread; see connect().
++    void doOpen(int32_t deviceId);
++    void joinOpenThread();
++
++    //! Delivers an event on the thread that owns the application object.
++    void postToMainThread(tick_t tick, const Event& event);
++
 +    bool deviceExists(const MidiDeviceID& deviceId) const;
 +    void closeJavaDevice();
 +
 +    MidiDeviceID m_deviceID;
 +    AMidiDevice* m_device = nullptr;
-+    AMidiOutputPort* m_port = nullptr;
++    //! Written on the opening thread, read from the GUI and reader threads.
++    std::atomic<AMidiOutputPort*> m_port{ nullptr };
++    std::shared_ptr<std::thread> m_openThread;
 +    //! Keeps the Java MidiDevice alive: the native connection lives inside it.
 +    QJniObject m_javaDevice;
 +    std::shared_ptr<std::thread> m_thread;
@@ -2046,10 +2104,10 @@ index 0000000..790e63e
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.cpp b/framework/midi/internal/platform/android/amidimidioutport.cpp
 new file mode 100644
-index 0000000..8ed74c3
+index 0000000..77e7ca6
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.cpp
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,291 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -2077,6 +2135,7 @@ index 0000000..8ed74c3
 +#include <android/log.h>
 +
 +#include <string>
++#include <thread>
 +
 +#include <QJniEnvironment>
 +
@@ -2121,6 +2180,8 @@ index 0000000..8ed74c3
 +
 +void AndroidMidiOutPort::deinit()
 +{
++    joinOpenThread();
++
 +    if (isConnected()) {
 +        disconnect();
 +    }
@@ -2176,34 +2237,61 @@ index 0000000..8ed74c3
 +        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
 +    }
 +
-+    m_device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
-+    if (!m_device) {
-+        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
-+    }
-+
-+    if (AMidiInputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
-+        AMidiDevice_release(m_device);
-+        m_device = nullptr;
-+        closeJavaDevice();
-+        return make_ret(Err::MidiFailedConnect, "failed to open input port, id: " + deviceID);
-+    }
-+
++    // Waiting for the Java callback here would block the GUI thread, see
++    // AndroidMidiInPort::connect().
 +    m_deviceID = deviceID;
 +
-+    MU_MIDI_LOGI("connected MIDI output to %s", m_deviceID.c_str());
++    joinOpenThread();
++    m_openThread = std::make_shared<std::thread>(&AndroidMidiOutPort::doOpen, this, deviceId);
 +
 +    return muse::make_ok();
 +}
 +
-+void AndroidMidiOutPort::disconnect()
++void AndroidMidiOutPort::doOpen(int32_t deviceId)
 +{
-+    if (!isConnected()) {
++    AMidiDevice* device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
++    if (!device) {
++        MU_MIDI_LOGI("failed to open MIDI output device %d", deviceId);
++        m_deviceID.clear();
 +        return;
 +    }
 +
-+    if (m_port) {
-+        AMidiInputPort_close(m_port);
-+        m_port = nullptr;
++    AMidiInputPort* port = nullptr;
++    if (AMidiInputPort_open(device, 0, &port) != AMEDIA_OK || !port) {
++        MU_MIDI_LOGI("failed to open input port of device %d", deviceId);
++        AMidiDevice_release(device);
++        closeJavaDevice();
++        m_deviceID.clear();
++        return;
++    }
++
++    m_device = device;
++    m_port = port;
++
++    MU_MIDI_LOGI("connected MIDI output to %d", deviceId);
++}
++
++void AndroidMidiOutPort::joinOpenThread()
++{
++    if (m_openThread) {
++        m_openThread->join();
++        m_openThread = nullptr;
++    }
++}
++
++void AndroidMidiOutPort::disconnect()
++{
++    // See AndroidMidiInPort::disconnect(): the opening thread owns the device
++    // handle until it finishes.
++    joinOpenThread();
++
++    if (!isConnected()) {
++        m_deviceID.clear();
++        return;
++    }
++
++    if (AMidiInputPort* port = m_port.exchange(nullptr)) {
++        AMidiInputPort_close(port);
 +    }
 +
 +    if (m_device) {
@@ -2222,7 +2310,7 @@ index 0000000..8ed74c3
 +
 +bool AndroidMidiOutPort::isConnected() const
 +{
-+    return m_port && !m_deviceID.empty();
++    return m_port.load() && !m_deviceID.empty();
 +}
 +
 +MidiDeviceID AndroidMidiOutPort::deviceID() const
@@ -2243,7 +2331,8 @@ index 0000000..8ed74c3
 +
 +Ret AndroidMidiOutPort::sendEvent(const Event& e)
 +{
-+    if (!isConnected()) {
++    AMidiInputPort* port = m_port.load();
++    if (!port) {
 +        return make_ret(Err::MidiNotConnected);
 +    }
 +
@@ -2257,7 +2346,7 @@ index 0000000..8ed74c3
 +                continue;
 +            }
 +
-+            if (AMidiInputPort_send(m_port, bytes, count) < 0) {
++            if (AMidiInputPort_send(port, bytes, count) < 0) {
 +                return make_ret(Err::MidiSendError, "failed to send MIDI data");
 +            }
 +        }
@@ -2271,7 +2360,7 @@ index 0000000..8ed74c3
 +        return make_ret(Err::MidiNotSupported, "invalid MIDI event");
 +    }
 +
-+    if (AMidiInputPort_send(m_port, bytes, count) < 0) {
++    if (AMidiInputPort_send(port, bytes, count) < 0) {
 +        return make_ret(Err::MidiSendError, "failed to send MIDI data");
 +    }
 +
@@ -2313,10 +2402,10 @@ index 0000000..8ed74c3
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.h b/framework/midi/internal/platform/android/amidimidioutport.h
 new file mode 100644
-index 0000000..3df1ce1
+index 0000000..d5b5232
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.h
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,86 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -2341,7 +2430,9 @@ index 0000000..3df1ce1
 +#ifndef MUSE_MIDI_AMIDIMIDIOUTPORT_H
 +#define MUSE_MIDI_AMIDIMIDIOUTPORT_H
 +
++#include <atomic>
 +#include <memory>
++#include <thread>
 +
 +#include <QJniObject>
 +
@@ -2380,11 +2471,17 @@ index 0000000..3df1ce1
 +
 +private:
 +    bool deviceExists(const MidiDeviceID& deviceId) const;
++
++    //! Opens the device on its own thread; see connect().
++    void doOpen(int32_t deviceId);
++    void joinOpenThread();
 +    void closeJavaDevice();
 +
 +    MidiDeviceID m_deviceID;
 +    AMidiDevice* m_device = nullptr;
-+    AMidiInputPort* m_port = nullptr;
++    //! Written on the opening thread, read from the GUI thread.
++    std::atomic<AMidiInputPort*> m_port{ nullptr };
++    std::shared_ptr<std::thread> m_openThread;
 +    //! Keeps the Java MidiDevice alive: the native connection lives inside it.
 +    QJniObject m_javaDevice;
 +    async::Notification m_deviceChanged;
