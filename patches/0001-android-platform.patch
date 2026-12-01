@@ -25,31 +25,10 @@ index 8c6970c..d588472 100644
  
  
 diff --git a/SetupConfigure.cmake b/SetupConfigure.cmake
-index 428061d..84fca22 100644
+index 428061d..ec81bf8 100644
 --- a/SetupConfigure.cmake
 +++ b/SetupConfigure.cmake
-@@ -150,7 +150,8 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
- 
-     #set(MUSE_MODULE_DIAGNOSTICS OFF)
-     set(MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT OFF)
--    set(MUSE_MODULE_AUDIO_EXPORT ON)
-+    # audio export needs ogg/flac/opus/lame/fdk-aac, which have no Android prebuilt
-+    set(MUSE_MODULE_AUDIO_EXPORT OFF)
-     set(MUSE_MODULE_AUDIOPLUGINS OFF)
-     set(MUSE_MODULE_AUTOMATION OFF)
-     set(MUSE_MODULE_ACCESSIBILITY OFF)
-@@ -168,6 +169,10 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
-     set(MUSE_MODULE_WORKSPACE OFF)
-     set(MUSE_MODULE_TESTFLOW OFF)
-     set(MUSE_MODULE_TOURS OFF)
-+    # audio export pulls in ogg/flac/opus/lame/fdk-aac, no prebuilt for Android
-+    set(MUSE_MODULE_AUDIO_EXPORT OFF)
-+    # draw the notation text through Qt instead of the msdfgen dependency
-+    set(MUSE_MODULE_DRAW_USE_QTTEXTDRAW ON)
- 
-     set(MUE_ENABLE_SPLASHSCREEN OFF)
-     set(MUE_ENABLE_CONSOLEAPP OFF)
-@@ -198,6 +203,90 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
+@@ -198,6 +198,90 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
  
  endif()
  
@@ -91,7 +70,7 @@ index 428061d..84fca22 100644
 +    set(MUSE_MODULE_AUDIOPLUGINS OFF)
 +    set(MUSE_MODULE_AUTOMATION OFF)
 +    set(MUSE_MODULE_ACCESSIBILITY OFF)
-+    set(MUSE_MODULE_MIDI OFF)
++    set(MUSE_MODULE_MIDI ON)
 +    set(MUSE_MODULE_MIDIREMOTE OFF)
 +    set(MUSE_MODULE_MUSESAMPLER OFF)
 +    set(MUSE_MODULE_NETWORK ON)
@@ -141,7 +120,7 @@ index 428061d..84fca22 100644
  # CONFIGURE: VTest
  ###########################################
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
-index 8ec4563..b47144c 100644
+index 8ec4563..e400e5a 100644
 --- a/src/app/CMakeLists.txt
 +++ b/src/app/CMakeLists.txt
 @@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
@@ -163,7 +142,7 @@ index 8ec4563..b47144c 100644
  )
  
  ###########################################
-@@ -447,6 +452,34 @@ elseif(OS_IS_WASM)
+@@ -447,6 +452,39 @@ elseif(OS_IS_WASM)
          COMMENT "Install js api..."
      )
  
@@ -178,6 +157,11 @@ index 8ec4563..b47144c 100644
 +    # wide windows and a portrait phone is too narrow for the toolbars and panels.
 +    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
 +        "${PROJECT_SOURCE_DIR}/android")
++
++    # MIDI input and output go through libamidi, which only exists from
++    # Android 10 (API 29). The NDK toolchain is configured for android-29 too,
++    # otherwise the availability annotations reject the AMidi calls.
++    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_MIN_SDK_VERSION 29)
 +
 +    # Translations: there is no writable "share/locale" directory inside an APK,
 +    # so the .qm files are linked into the binary as Qt resources instead (the

@@ -1358,8 +1358,1141 @@ index 45de7fe..7838952 100644
      // libavformat.so.60
      size_t so = name.rfind(".so.");
      if (so != std::string::npos && so + 4 < name.size()) {
+diff --git a/framework/midi/CMakeLists.txt b/framework/midi/CMakeLists.txt
+index cb1b214..56a81e0 100644
+--- a/framework/midi/CMakeLists.txt
++++ b/framework/midi/CMakeLists.txt
+@@ -80,6 +80,17 @@ elseif (OS_IS_LIN OR OS_IS_FBSD)
+     find_package(ALSA REQUIRED)
+     target_include_directories(muse_midi PRIVATE ${ALSA_INCLUDE_DIRS})
+     target_link_libraries(muse_midi PRIVATE ${ALSA_LIBRARIES} pthread)
++elseif (OS_IS_ANDROID)
++    target_sources(muse_midi PRIVATE
++        internal/platform/android/amididevices.cpp
++        internal/platform/android/amididevices.h
++        internal/platform/android/amidimidioutport.cpp
++        internal/platform/android/amidimidioutport.h
++        internal/platform/android/amidimidiinport.cpp
++        internal/platform/android/amidimidiinport.h
++    )
++
++    target_link_libraries(muse_midi PRIVATE amidi)
+ endif()
+ 
+ if (MUSE_MODULE_MIDI_TESTS)
+diff --git a/framework/midi/internal/platform/android/amididevices.cpp b/framework/midi/internal/platform/android/amididevices.cpp
+new file mode 100644
+index 0000000..7d5de9c
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amididevices.cpp
+@@ -0,0 +1,179 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "amididevices.h"
++
++#include <QJniEnvironment>
++#include <QJniObject>
++#include <qcoreapplication_platform.h>
++
++#include <amidi/AMidi.h>
++
++using namespace muse;
++using namespace muse::midi;
++
++namespace {
++constexpr const char* MIDI_SERVICE = "midi";
++
++QJniObject midiManager()
++{
++    QJniObject context = QNativeInterface::QAndroidApplication::context();
++    if (!context.isValid()) {
++        return {};
++    }
++
++    return context.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;",
++                                    QJniObject::fromString(MIDI_SERVICE).object<jstring>());
++}
++
++QJniObject deviceArray(const QJniObject& manager)
++{
++    return manager.callObjectMethod("getDevices", "()[Landroid/media/midi/MidiDeviceInfo;");
++}
++
++std::string deviceName(const QJniObject& info)
++{
++    QJniObject properties = info.callObjectMethod("getProperties", "()Landroid/os/Bundle;");
++    if (!properties.isValid()) {
++        return {};
++    }
++
++    QJniObject name = properties.callObjectMethod("getString", "(Ljava/lang/String;)Ljava/lang/String;",
++                                                  QJniObject::fromString("name").object<jstring>());
++    if (!name.isValid()) {
++        return {};
++    }
++
++    return name.toString().toStdString();
++}
++
++QJniObject findDeviceInfo(const QJniObject& manager, int32_t id)
++{
++    QJniEnvironment env;
++    if (!env.isValid()) {
++        return {};
++    }
++
++    QJniObject arrayObj = deviceArray(manager);
++    jobjectArray array = static_cast<jobjectArray>(arrayObj.object());
++    if (!array) {
++        return {};
++    }
++
++    const jsize count = env->GetArrayLength(array);
++    for (jsize i = 0; i < count; ++i) {
++        jobject element = env->GetObjectArrayElement(array, i);
++        if (!element) {
++            continue;
++        }
++
++        QJniObject info = QJniObject::fromLocalRef(element);
++        if (info.callMethod<jint>("getId", "()I") == id) {
++            return info;
++        }
++    }
++
++    return {};
++}
++}
++
++std::vector<AndroidMidiDeviceInfo> muse::midi::androidMidiDevices()
++{
++    std::vector<AndroidMidiDeviceInfo> devices;
++
++    QJniEnvironment env;
++    if (!env.isValid()) {
++        return devices;
++    }
++
++    QJniObject manager = midiManager();
++    if (!manager.isValid()) {
++        return devices;
++    }
++
++    QJniObject arrayObj = deviceArray(manager);
++    jobjectArray array = static_cast<jobjectArray>(arrayObj.object());
++    if (!array) {
++        return devices;
++    }
++
++    const jsize count = env->GetArrayLength(array);
++    devices.reserve(count);
++
++    for (jsize i = 0; i < count; ++i) {
++        jobject element = env->GetObjectArrayElement(array, i);
++        if (!element) {
++            continue;
++        }
++
++        QJniObject info = QJniObject::fromLocalRef(element);
++
++        AndroidMidiDeviceInfo device;
++        device.id = info.callMethod<jint>("getId", "()I");
++        device.name = deviceName(info);
++
++        AMidiDevice* native = nullptr;
++        if (AMidiDevice_fromJava(env.jniEnv(), info.object<jobject>(), &native) == AMEDIA_OK && native) {
++            const ssize_t outputPorts = AMidiDevice_getNumOutputPorts(native);
++            const ssize_t inputPorts = AMidiDevice_getNumInputPorts(native);
++            if (outputPorts > 0) {
++                device.numOutputPorts = static_cast<int32_t>(outputPorts);
++            }
++            if (inputPorts > 0) {
++                device.numInputPorts = static_cast<int32_t>(inputPorts);
++            }
++            AMidiDevice_release(native);
++        }
++
++        if (device.name.empty()) {
++            device.name = "MIDI device " + std::to_string(device.id);
++        }
++
++        devices.push_back(std::move(device));
++    }
++
++    return devices;
++}
++
++AMidiDevice* muse::midi::androidMidiDeviceById(int32_t id)
++{
++    QJniEnvironment env;
++    if (!env.isValid()) {
++        return nullptr;
++    }
++
++    QJniObject manager = midiManager();
++    if (!manager.isValid()) {
++        return nullptr;
++    }
++
++    QJniObject info = findDeviceInfo(manager, id);
++    if (!info.isValid()) {
++        return nullptr;
++    }
++
++    AMidiDevice* device = nullptr;
++    if (AMidiDevice_fromJava(env.jniEnv(), info.object<jobject>(), &device) != AMEDIA_OK) {
++        return nullptr;
++    }
++
++    return device;
++}
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/amididevices.h b/framework/midi/internal/platform/android/amididevices.h
+new file mode 100644
+index 0000000..73d08bf
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amididevices.h
+@@ -0,0 +1,56 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#ifndef MUSE_MIDI_AMIDIDEVICES_H
++#define MUSE_MIDI_AMIDIDEVICES_H
++
++#include <cstdint>
++#include <string>
++#include <vector>
++
++struct AMidiDevice;
++
++namespace muse::midi {
++//! A device as Android's MidiService sees it. The AMidi port API has no device
++//! enumeration of its own, so the Java side has to be asked first and the
++//! result is then wrapped by AMidiDevice_fromJava().
++struct AndroidMidiDeviceInfo {
++    int32_t id = -1;
++    std::string name;
++
++    //! Ports the device sends MIDI on. A keyboard has at least one of these.
++    int32_t numOutputPorts = 0;
++    //! Ports the device receives MIDI on. A synth or sequencer has these.
++    int32_t numInputPorts = 0;
++};
++
++//! Lists the MIDI devices known to the MidiService. Empty on systems without
++//! one (some emulator images, for instance) or when the Java environment is
++//! not reachable.
++std::vector<AndroidMidiDeviceInfo> androidMidiDevices();
++
++//! Wraps the Java MidiDeviceInfo with the given id into the native handle the
++//! AMidi port API expects. The caller owns the handle and has to release it
++//! with AMidiDevice_release().
++AMidiDevice* androidMidiDeviceById(int32_t id);
++}
++
++#endif // MUSE_MIDI_AMIDIDEVICES_H
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/amidimidiinport.cpp b/framework/midi/internal/platform/android/amidimidiinport.cpp
+new file mode 100644
+index 0000000..253be13
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amidimidiinport.cpp
+@@ -0,0 +1,291 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "amidimidiinport.h"
++
++#include <amidi/AMidi.h>
++#include <android/log.h>
++
++#include <chrono>
++#include <functional>
++#include <string>
++
++#include "amididevices.h"
++#include "midistreamparser.h"
++
++#include "global/defer.h"
++#include "global/translation.h"
++#include "log.h"
++#include "midierrors.h"
++
++// The framework logger writes to stdout, which Android discards for an app
++// that was not started from a shell. Logcat is the only place these messages
++// can be seen on a phone, so the port reports to it directly.
++#define MU_MIDI_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "MSMIDI", __VA_ARGS__)
++
++using namespace muse;
++using namespace muse::midi;
++
++AndroidMidiInPort::~AndroidMidiInPort()
++{
++    deinit();
++}
++
++void AndroidMidiInPort::init()
++{
++    m_devicesListener.startWithCallback([this]() {
++        return availableDevices();
++    });
++
++    m_devicesListener.devicesChanged().onNotify(this, [this]() {
++        bool connectedDeviceRemoved = true;
++        for (const MidiDevice& device : availableDevices()) {
++            if (m_deviceID == device.id) {
++                connectedDeviceRemoved = false;
++            }
++        }
++
++        if (connectedDeviceRemoved) {
++            disconnect();
++        }
++
++        m_availableDevicesChanged.notify();
++    });
++}
++
++void AndroidMidiInPort::deinit()
++{
++    if (isConnected()) {
++        disconnect();
++    }
++}
++
++MidiDeviceList AndroidMidiInPort::availableDevices() const
++{
++    MidiDeviceList ret;
++    ret.push_back({ NONE_DEVICE_ID, muse::trc("midi", "No device") });
++
++    for (const AndroidMidiDeviceInfo& info : androidMidiDevices()) {
++        if (info.numOutputPorts <= 0) {
++            continue;
++        }
++
++        MidiDevice device;
++        device.id = std::to_string(info.id);
++        device.name = info.name;
++        ret.push_back(std::move(device));
++    }
++
++    const int deviceCount = static_cast<int>(ret.size()) - 1; // without "No device"
++    if (m_loggedDeviceCount.exchange(deviceCount) != deviceCount) {
++        MU_MIDI_LOGI("available MIDI input devices: %d", deviceCount);
++        for (const MidiDevice& device : ret) {
++            MU_MIDI_LOGI("  %s %s", device.id.c_str(), device.name.c_str());
++        }
++    }
++
++    return ret;
++}
++
++async::Notification AndroidMidiInPort::availableDevicesChanged() const
++{
++    return m_availableDevicesChanged;
++}
++
++Ret AndroidMidiInPort::connect(const MidiDeviceID& deviceID)
++{
++    DEFER {
++        m_deviceChanged.notify();
++    };
++
++    if (!deviceExists(deviceID)) {
++        return make_ret(Err::MidiFailedConnect, "not found device, id: " + deviceID);
++    }
++
++    if (isConnected()) {
++        disconnect();
++    }
++
++    if (deviceID.empty() || deviceID == NONE_DEVICE_ID) {
++        m_deviceID = deviceID;
++        return muse::make_ok();
++    }
++
++    int32_t deviceId = -1;
++    try {
++        deviceId = std::stoi(deviceID);
++    } catch (const std::exception&) {
++        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
++    }
++
++    m_device = androidMidiDeviceById(deviceId);
++    if (!m_device) {
++        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
++    }
++
++    if (AMidiOutputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
++        AMidiDevice_release(m_device);
++        m_device = nullptr;
++        return make_ret(Err::MidiFailedConnect, "failed to open output port, id: " + deviceID);
++    }
++
++    m_deviceID = deviceID;
++    m_loggedFirstEvent.store(false);
++
++    Ret ret = run();
++    if (!ret) {
++        disconnect();
++        return ret;
++    }
++
++    MU_MIDI_LOGI("connected MIDI input to %s", m_deviceID.c_str());
++
++    return ret;
++}
++
++void AndroidMidiInPort::disconnect()
++{
++    if (!isConnected()) {
++        return;
++    }
++
++    // Stop the reader before the port goes away
++    stop();
++
++    if (m_port) {
++        AMidiOutputPort_close(m_port);
++        m_port = nullptr;
++    }
++
++    if (m_device) {
++        AMidiDevice_release(m_device);
++        m_device = nullptr;
++    }
++
++    m_deviceID.clear();
++
++    MU_MIDI_LOGI("disconnected MIDI input");
++
++    m_deviceChanged.notify();
++}
++
++bool AndroidMidiInPort::isConnected() const
++{
++    return m_port && !m_deviceID.empty();
++}
++
++MidiDeviceID AndroidMidiInPort::deviceID() const
++{
++    return m_deviceID;
++}
++
++async::Notification AndroidMidiInPort::deviceChanged() const
++{
++    return m_deviceChanged;
++}
++
++async::Channel<tick_t, Event> AndroidMidiInPort::eventReceived() const
++{
++    return m_eventReceived;
++}
++
++Ret AndroidMidiInPort::run()
++{
++    if (!isConnected()) {
++        return make_ret(Err::MidiNotConnected);
++    }
++
++    if (m_thread) {
++        LOGW() << "already started";
++        return Ret(true);
++    }
++
++    m_running.store(true);
++    m_thread = std::make_shared<std::thread>(process, this);
++    return Ret(true);
++}
++
++void AndroidMidiInPort::stop()
++{
++    if (!m_thread) {
++        LOGW() << "already stopped";
++        return;
++    }
++
++    m_running.store(false);
++    m_thread->join();
++    m_thread = nullptr;
++}
++
++void AndroidMidiInPort::process(AndroidMidiInPort* self)
++{
++    self->doProcess();
++}
++
++void AndroidMidiInPort::doProcess()
++{
++    MidiStreamParser parser;
++    uint8_t buffer[256];
++
++    while (m_running.load() && isConnected()) {
++        int32_t opcode = 0;
++        size_t numBytes = 0;
++        int64_t timestamp = 0;
++        const ssize_t received = AMidiOutputPort_receive(m_port, &opcode, buffer, sizeof(buffer), &numBytes, &timestamp);
++
++        if (received == 0) {
++            std::this_thread::sleep_for(std::chrono::milliseconds(1));
++            continue;
++        }
++
++        if (received < 0) {
++            LOGE() << "failed receive MIDI data, err: " << received;
++            break;
++        }
++
++        if (opcode != AMIDI_OPCODE_DATA || numBytes == 0) {
++            continue;
++        }
++
++        const tick_t tick = static_cast<tick_t>(timestamp / 1000000);
++        parser.feed(buffer, numBytes, [this, tick](uint32_t package) {
++            Event event = Event::fromMidi10Package(package);
++            event = event.toMIDI20();
++            if (event) {
++                if (!m_loggedFirstEvent.exchange(true)) {
++                    MU_MIDI_LOGI("first MIDI event from device %s: %s", m_deviceID.c_str(), event.to_string().c_str());
++                }
++                m_eventReceived.send(tick, event);
++            }
++        });
++    }
++}
++
++bool AndroidMidiInPort::deviceExists(const MidiDeviceID& deviceId) const
++{
++    for (const MidiDevice& device : availableDevices()) {
++        if (device.id == deviceId) {
++            return true;
++        }
++    }
++
++    return false;
++}
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/amidimidiinport.h b/framework/midi/internal/platform/android/amidimidiinport.h
+new file mode 100644
+index 0000000..dc53de2
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amidimidiinport.h
+@@ -0,0 +1,92 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#ifndef MUSE_MIDI_AMIDIMIDIINPORT_H
++#define MUSE_MIDI_AMIDIMIDIINPORT_H
++
++#include <atomic>
++#include <memory>
++#include <thread>
++
++#include "async/asyncable.h"
++
++#include "imidiinport.h"
++#include "internal/midideviceslistener.h"
++
++struct AMidiDevice;
++struct AMidiOutputPort;
++
++namespace muse::midi {
++//! Receives MIDI through Android's MidiService. Note the naming of the native
++//! API: an output port of the device is where data comes from, so that is the
++//! one this input port opens.
++class AndroidMidiInPort : public IMidiInPort, public async::Asyncable
++{
++public:
++    AndroidMidiInPort() = default;
++    ~AndroidMidiInPort();
++
++    void init();
++    void deinit();
++
++    MidiDeviceList availableDevices() const override;
++    async::Notification availableDevicesChanged() const override;
++
++    Ret connect(const MidiDeviceID& deviceID) override;
++    void disconnect() override;
++    bool isConnected() const override;
++    MidiDeviceID deviceID() const override;
++    async::Notification deviceChanged() const override;
++
++    async::Channel<tick_t, Event> eventReceived() const override;
++
++private:
++    Ret run();
++    void stop();
++
++    static void process(AndroidMidiInPort* self);
++    void doProcess();
++
++    bool deviceExists(const MidiDeviceID& deviceId) const;
++
++    MidiDeviceID m_deviceID;
++    AMidiDevice* m_device = nullptr;
++    AMidiOutputPort* m_port = nullptr;
++    std::shared_ptr<std::thread> m_thread;
++    std::atomic<bool> m_running{ false };
++    async::Notification m_deviceChanged;
++
++    async::Notification m_availableDevicesChanged;
++    MidiDevicesListener m_devicesListener;
++
++    //! Device enumeration runs every few seconds. Logging the count only when
++    //! it changes keeps the log readable while still showing whether a keyboard
++    //! was seen at all.
++    mutable std::atomic<int> m_loggedDeviceCount{ -1 };
++    //! Logged once per connection, so a silent keyboard can be told apart from
++    //! a missing device without flooding the log while playing.
++    std::atomic<bool> m_loggedFirstEvent{ false };
++
++    async::Channel<tick_t, Event > m_eventReceived;
++};
++}
++
++#endif // MUSE_MIDI_AMIDIMIDIINPORT_H
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/amidimidioutport.cpp b/framework/midi/internal/platform/android/amidimidioutport.cpp
+new file mode 100644
+index 0000000..7254562
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amidimidioutport.cpp
+@@ -0,0 +1,233 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "amidimidioutport.h"
++
++#include <amidi/AMidi.h>
++#include <android/log.h>
++
++#include <string>
++
++#include "amididevices.h"
++
++#include "global/defer.h"
++#include "global/translation.h"
++#include "log.h"
++#include "midierrors.h"
++
++#define MU_MIDI_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "MSMIDI", __VA_ARGS__)
++
++using namespace muse;
++using namespace muse::midi;
++
++AndroidMidiOutPort::~AndroidMidiOutPort()
++{
++    deinit();
++}
++
++void AndroidMidiOutPort::init()
++{
++    m_devicesListener.startWithCallback([this]() {
++        return availableDevices();
++    });
++
++    m_devicesListener.devicesChanged().onNotify(this, [this]() {
++        bool connectedDeviceRemoved = true;
++        for (const MidiDevice& device : availableDevices()) {
++            if (m_deviceID == device.id) {
++                connectedDeviceRemoved = false;
++            }
++        }
++
++        if (connectedDeviceRemoved) {
++            disconnect();
++        }
++
++        m_availableDevicesChanged.notify();
++    });
++}
++
++void AndroidMidiOutPort::deinit()
++{
++    if (isConnected()) {
++        disconnect();
++    }
++}
++
++MidiDeviceList AndroidMidiOutPort::availableDevices() const
++{
++    MidiDeviceList ret;
++    ret.push_back({ NONE_DEVICE_ID, muse::trc("midi", "No device") });
++
++    for (const AndroidMidiDeviceInfo& info : androidMidiDevices()) {
++        if (info.numInputPorts <= 0) {
++            continue;
++        }
++
++        MidiDevice device;
++        device.id = std::to_string(info.id);
++        device.name = info.name;
++        ret.push_back(std::move(device));
++    }
++
++    return ret;
++}
++
++async::Notification AndroidMidiOutPort::availableDevicesChanged() const
++{
++    return m_availableDevicesChanged;
++}
++
++Ret AndroidMidiOutPort::connect(const MidiDeviceID& deviceID)
++{
++    DEFER {
++        m_deviceChanged.notify();
++    };
++
++    if (!deviceExists(deviceID)) {
++        return make_ret(Err::MidiFailedConnect, "not found device, id: " + deviceID);
++    }
++
++    if (isConnected()) {
++        disconnect();
++    }
++
++    if (deviceID.empty() || deviceID == NONE_DEVICE_ID) {
++        m_deviceID = deviceID;
++        return muse::make_ok();
++    }
++
++    int32_t deviceId = -1;
++    try {
++        deviceId = std::stoi(deviceID);
++    } catch (const std::exception&) {
++        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
++    }
++
++    m_device = androidMidiDeviceById(deviceId);
++    if (!m_device) {
++        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
++    }
++
++    if (AMidiInputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
++        AMidiDevice_release(m_device);
++        m_device = nullptr;
++        return make_ret(Err::MidiFailedConnect, "failed to open input port, id: " + deviceID);
++    }
++
++    m_deviceID = deviceID;
++
++    MU_MIDI_LOGI("connected MIDI output to %s", m_deviceID.c_str());
++
++    return muse::make_ok();
++}
++
++void AndroidMidiOutPort::disconnect()
++{
++    if (!isConnected()) {
++        return;
++    }
++
++    if (m_port) {
++        AMidiInputPort_close(m_port);
++        m_port = nullptr;
++    }
++
++    if (m_device) {
++        AMidiDevice_release(m_device);
++        m_device = nullptr;
++    }
++
++    m_deviceID.clear();
++
++    MU_MIDI_LOGI("disconnected MIDI output");
++
++    m_deviceChanged.notify();
++}
++
++bool AndroidMidiOutPort::isConnected() const
++{
++    return m_port && !m_deviceID.empty();
++}
++
++MidiDeviceID AndroidMidiOutPort::deviceID() const
++{
++    return m_deviceID;
++}
++
++async::Notification AndroidMidiOutPort::deviceChanged() const
++{
++    return m_deviceChanged;
++}
++
++bool AndroidMidiOutPort::supportsMIDI20Output() const
++{
++    // The MidiService passes MIDI 1.0 bytes unless a protocol was negotiated
++    return false;
++}
++
++Ret AndroidMidiOutPort::sendEvent(const Event& e)
++{
++    if (!isConnected()) {
++        return make_ret(Err::MidiNotConnected);
++    }
++
++    Event midi10 = e;
++    if (e.isChannelVoice20()) {
++        const std::vector<Event> converted = e.toMIDI10();
++        for (const Event& event : converted) {
++            unsigned char bytes[3] = { 0, 0, 0 };
++            const size_t count = event.toMidi10Bytes(bytes);
++            if (count == 0) {
++                continue;
++            }
++
++            if (AMidiInputPort_send(m_port, bytes, count) < 0) {
++                return make_ret(Err::MidiSendError, "failed to send MIDI data");
++            }
++        }
++
++        return muse::make_ok();
++    }
++
++    unsigned char bytes[3] = { 0, 0, 0 };
++    const size_t count = midi10.toMidi10Bytes(bytes);
++    if (count == 0) {
++        return make_ret(Err::MidiNotSupported, "invalid MIDI event");
++    }
++
++    if (AMidiInputPort_send(m_port, bytes, count) < 0) {
++        return make_ret(Err::MidiSendError, "failed to send MIDI data");
++    }
++
++    return muse::make_ok();
++}
++
++bool AndroidMidiOutPort::deviceExists(const MidiDeviceID& deviceId) const
++{
++    for (const MidiDevice& device : availableDevices()) {
++        if (device.id == deviceId) {
++            return true;
++        }
++    }
++
++    return false;
++}
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/amidimidioutport.h b/framework/midi/internal/platform/android/amidimidioutport.h
+new file mode 100644
+index 0000000..5074acb
+--- /dev/null
++++ b/framework/midi/internal/platform/android/amidimidioutport.h
+@@ -0,0 +1,73 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#ifndef MUSE_MIDI_AMIDIMIDIOUTPORT_H
++#define MUSE_MIDI_AMIDIMIDIOUTPORT_H
++
++#include <memory>
++
++#include "async/asyncable.h"
++
++#include "imidioutport.h"
++#include "internal/midideviceslistener.h"
++
++struct AMidiDevice;
++struct AMidiInputPort;
++
++namespace muse::midi {
++//! Sends MIDI through Android's MidiService. An input port of the device is
++//! where data goes to, so that is the one this output port opens.
++class AndroidMidiOutPort : public IMidiOutPort, public async::Asyncable
++{
++public:
++    AndroidMidiOutPort() = default;
++    ~AndroidMidiOutPort();
++
++    void init();
++    void deinit();
++
++    MidiDeviceList availableDevices() const override;
++    async::Notification availableDevicesChanged() const override;
++
++    Ret connect(const MidiDeviceID& deviceID) override;
++    void disconnect() override;
++    bool isConnected() const override;
++    MidiDeviceID deviceID() const override;
++    async::Notification deviceChanged() const override;
++
++    bool supportsMIDI20Output() const override;
++
++    Ret sendEvent(const Event& e) override;
++
++private:
++    bool deviceExists(const MidiDeviceID& deviceId) const;
++
++    MidiDeviceID m_deviceID;
++    AMidiDevice* m_device = nullptr;
++    AMidiInputPort* m_port = nullptr;
++    async::Notification m_deviceChanged;
++
++    async::Notification m_availableDevicesChanged;
++    MidiDevicesListener m_devicesListener;
++};
++}
++
++#endif // MUSE_MIDI_AMIDIMIDIOUTPORT_H
+\ No newline at end of file
+diff --git a/framework/midi/internal/platform/android/midistreamparser.h b/framework/midi/internal/platform/android/midistreamparser.h
+new file mode 100644
+index 0000000..aeefe5b
+--- /dev/null
++++ b/framework/midi/internal/platform/android/midistreamparser.h
+@@ -0,0 +1,138 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program. If not, see <https://www.gnu.org/licenses/>.
++ */
++#ifndef MUSE_MIDI_MIDISTREAMPARSER_H
++#define MUSE_MIDI_MIDISTREAMPARSER_H
++
++#include <cstddef>
++#include <cstdint>
++#include <functional>
++
++namespace muse::midi {
++//! Turns the raw MIDI 1.0 byte stream of a platform port into whole messages.
++//!
++//! A port hands out bytes, not messages: one read can carry several messages,
++//! half a message, or a message split over two reads. Devices may also leave
++//! out the status byte between consecutive messages of the same kind (running
++//! status). Both are handled here so the ports only deal with complete
++//! messages.
++class MidiStreamParser
++{
++public:
++    //! Receives one message packed as status | data1 << 8 | data2 << 16, the
++    //! layout Event::fromMidi10Package() expects.
++    using MessageCallback = std::function<void(uint32_t)>;
++
++    void feed(const uint8_t* bytes, size_t size, const MessageCallback& callback)
++    {
++        for (size_t i = 0; i < size; ++i) {
++            feedByte(bytes[i], callback);
++        }
++    }
++
++    void reset()
++    {
++        m_status = 0;
++        m_dataCount = 0;
++        m_dataBytes = 0;
++        m_inSysEx = false;
++    }
++
++private:
++    void feedByte(uint8_t byte, const MessageCallback& callback)
++    {
++        // Real time messages may appear between any other bytes. They are not
++        // part of the note input stream, so they are skipped.
++        if (byte >= 0xF8) {
++            return;
++        }
++
++        if (byte == 0xF0) {
++            m_inSysEx = true;
++            m_status = 0;
++            return;
++        }
++
++        if (byte == 0xF7) {
++            m_inSysEx = false;
++            m_status = 0;
++            return;
++        }
++
++        if (m_inSysEx) {
++            return;
++        }
++
++        if (byte & 0x80) {
++            m_status = byte;
++            m_dataCount = 0;
++            m_dataBytes = dataBytesForStatus(byte);
++            if (m_dataBytes == 0) {
++                // System common messages carry no note data
++                m_status = 0;
++            }
++            return;
++        }
++
++        if (m_status == 0 || m_dataBytes == 0) {
++            return;
++        }
++
++        m_data[m_dataCount++] = byte;
++        if (m_dataCount < m_dataBytes) {
++            return;
++        }
++
++        const uint32_t package = static_cast<uint32_t>(m_status)
++                                 | (static_cast<uint32_t>(m_data[0]) << 8)
++                                 | (static_cast<uint32_t>(m_data[1]) << 16);
++        callback(package);
++
++        // Running status: the status byte stays for the next message
++        m_dataCount = 0;
++    }
++
++    static int dataBytesForStatus(uint8_t status)
++    {
++        switch (status & 0xF0) {
++        case 0x80: // note off
++        case 0x90: // note on
++        case 0xA0: // poly pressure
++        case 0xB0: // control change
++        case 0xE0: // pitch bend
++            return 2;
++        case 0xC0: // program change
++        case 0xD0: // channel pressure
++            return 1;
++        default:
++            return 0;
++        }
++    }
++
++    uint8_t m_status = 0;
++    uint8_t m_data[2] = { 0, 0 };
++    int m_dataCount = 0;
++    int m_dataBytes = 0;
++    bool m_inSysEx = false;
++};
++}
++
++#endif // MUSE_MIDI_MIDISTREAMPARSER_H
+\ No newline at end of file
 diff --git a/framework/midi/midimodule.cpp b/framework/midi/midimodule.cpp
-index 545de20..fa16260 100644
+index 545de20..f25b278 100644
 --- a/framework/midi/midimodule.cpp
 +++ b/framework/midi/midimodule.cpp
 @@ -24,7 +24,7 @@
@@ -1371,7 +2504,17 @@ index 545de20..fa16260 100644
  #include "internal/platform/lin/alsamidioutport.h"
  #include "internal/platform/lin/alsamidiinport.h"
  #elif defined(Q_OS_WIN)
-@@ -49,7 +49,7 @@ void MidiModule::registerExports()
+@@ -33,6 +33,9 @@
+ #elif defined(Q_OS_MACOS)
+ #include "internal/platform/osx/coremidioutport.h"
+ #include "internal/platform/osx/coremidiinport.h"
++#elif defined(Q_OS_ANDROID)
++#include "internal/platform/android/amidimidioutport.h"
++#include "internal/platform/android/amidimidiinport.h"
+ #else
+ #include "internal/dummymidioutport.h"
+ #include "internal/dummymidiinport.h"
+@@ -49,7 +52,7 @@ void MidiModule::registerExports()
  {
      m_configuration = std::make_shared<MidiConfiguration>();
  
@@ -1380,8 +2523,18 @@ index 545de20..fa16260 100644
      m_midiOutPort = std::make_shared<AlsaMidiOutPort>();
      m_midiInPort = std::make_shared<AlsaMidiInPort>();
      #elif defined(Q_OS_WIN)
+@@ -58,6 +61,9 @@ void MidiModule::registerExports()
+     #elif defined(Q_OS_MACOS)
+     m_midiOutPort = std::make_shared<CoreMidiOutPort>();
+     m_midiInPort = std::make_shared<CoreMidiInPort>();
++    #elif defined(Q_OS_ANDROID)
++    m_midiOutPort = std::make_shared<AndroidMidiOutPort>();
++    m_midiInPort = std::make_shared<AndroidMidiInPort>();
+     #else
+     m_midiOutPort = std::make_shared<DummyMidiOutPort>();
+     m_midiInPort = std::make_shared<DummyMidiInPort>();
 diff --git a/framework/midi/midimodule.h b/framework/midi/midimodule.h
-index fd85719..1ffee1f 100644
+index fd85719..1d47924 100644
 --- a/framework/midi/midimodule.h
 +++ b/framework/midi/midimodule.h
 @@ -28,7 +28,7 @@
@@ -1393,7 +2546,17 @@ index fd85719..1ffee1f 100644
  class AlsaMidiOutPort;
  class AlsaMidiInPort;
  #elif defined(Q_OS_FREEBSD)
-@@ -56,7 +56,7 @@ public:
+@@ -40,6 +40,9 @@ class WinMidiInPort;
+ #elif defined(Q_OS_MACOS)
+ class CoreMidiOutPort;
+ class CoreMidiInPort;
++#elif defined(Q_OS_ANDROID)
++class AndroidMidiOutPort;
++class AndroidMidiInPort;
+ #else
+ class DummyMidiOutPort;
+ class DummyMidiInPort;
+@@ -56,7 +59,7 @@ public:
  private:
      std::shared_ptr<MidiConfiguration> m_configuration;
  
@@ -1402,6 +2565,17 @@ index fd85719..1ffee1f 100644
      std::shared_ptr<AlsaMidiOutPort> m_midiOutPort;
      std::shared_ptr<AlsaMidiInPort> m_midiInPort;
  
+@@ -68,6 +71,10 @@ private:
+     std::shared_ptr<CoreMidiOutPort> m_midiOutPort;
+     std::shared_ptr<CoreMidiInPort> m_midiInPort;
+ 
++    #elif defined(Q_OS_ANDROID)
++    std::shared_ptr<AndroidMidiOutPort> m_midiOutPort;
++    std::shared_ptr<AndroidMidiInPort> m_midiInPort;
++
+     #else
+     std::shared_ptr<DummyMidiOutPort> m_midiOutPort;
+     std::shared_ptr<DummyMidiInPort> m_midiInPort;
 diff --git a/framework/musesampler/internal/musesamplerconfiguration.cpp b/framework/musesampler/internal/musesamplerconfiguration.cpp
 index bbd6e60..48a9058 100644
 --- a/framework/musesampler/internal/musesamplerconfiguration.cpp
@@ -1415,6 +2589,21 @@ index bbd6e60..48a9058 100644
  muse::io::path_t MuseSamplerConfiguration::defaultLibraryPath() const
  {
      return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
+diff --git a/framework/stubs/midiremote/midiremotestub.cpp b/framework/stubs/midiremote/midiremotestub.cpp
+index 71ef0df..fea7ae5 100644
+--- a/framework/stubs/midiremote/midiremotestub.cpp
++++ b/framework/stubs/midiremote/midiremotestub.cpp
+@@ -59,5 +59,9 @@ void MidiRemoteStub::setCurrentActionEvent(const muse::midi::Event&)
+ 
+ Ret MidiRemoteStub::process(const muse::midi::Event&)
+ {
+-    return muse::make_ret(Ret::Code::NotImplemented);
++    // Without the midiremote module no event can be a remote command, so it is
++    // reported as "not a command" rather than as an error. The caller uses that
++    // to pass the event on to note input; an error would be logged for every
++    // event a keyboard sends.
++    return muse::make_ret(Ret::Code::Undefined);
+ }
 diff --git a/framework/ui/internal/guiapplication.cpp b/framework/ui/internal/guiapplication.cpp
 index dfc5053..965fbde 100644
 --- a/framework/ui/internal/guiapplication.cpp

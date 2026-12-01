@@ -123,9 +123,10 @@ step_configure() {
         -DCMAKE_TOOLCHAIN_FILE="$QT_ANDROID/lib/cmake/Qt6/qt.toolchain.cmake" \
         -DQT_CHAINLOAD_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=$ABI \
-        -DANDROID_PLATFORM=android-28 \
+        -DANDROID_PLATFORM=android-29 \
         -DQT_HOST_PATH="$QT_HOST" \
         -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+        -DQT_ANDROID_MIN_SDK_VERSION=29 \
         -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" \
