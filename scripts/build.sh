@@ -71,6 +71,9 @@ step_patch() {
         "$MUSESCORE_SRC/src/appshell/qml/MuseScore/AppShell/platform/android/"
     install -Dm644 "$ROOT/patches/android/AndroidManifest.xml" \
         "$MUSESCORE_SRC/android/AndroidManifest.xml"
+    # Official MuseScore launcher icons, one per Android density
+    install -d "$MUSESCORE_SRC/android/res"
+    cp -a "$ROOT/patches/android/res/." "$MUSESCORE_SRC/android/res/"
     # Java sources the native MIDI and file bridges call into
     install -d "$MUSESCORE_SRC/android/src"
     cp -a "$ROOT/patches/android/src/." "$MUSESCORE_SRC/android/src/"
