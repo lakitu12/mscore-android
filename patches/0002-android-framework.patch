@@ -3010,6 +3010,60 @@ index ec2851f..caee03b 100644
  
          implicitWidth: contentBody.implicitWidth + root.margins * 2
          implicitHeight: contentBody.implicitHeight + root.margins * 2
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
+index 86f0410..e901fb6 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
+@@ -20,6 +20,7 @@
+  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ import QtQml 2.15
++import QtQuick
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -80,7 +81,7 @@ QtObject {
+                 root.hasItemsWithSubmenu = true
+             }
+ 
+-            if (Boolean(item.shortcuts)) {
++            if (Qt.platform.os !== "android" && Boolean(item.shortcuts)) {
+                 root.hasItemsWithShortcut = true
+             }
+         }
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
+index 47c89c0..2038de2 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
+@@ -126,7 +126,12 @@ MenuView {
+         return Math.min(listView.actualHeight + searchHeight, anchorItemHeight)
+     }
+ 
+-    desiredWidth: root.menuMetrics?.itemWidth ?? 0
++    //! NOTE Even without shortcuts a long translated label can be wider than a
++    //! phone screen; keep the popup inside the window instead of letting the
++    //! left half get clipped.
++    desiredWidth: Qt.platform.os === "android"
++                  ? Math.min(root.menuMetrics?.itemWidth ?? 0, Screen.width - 24)
++                  : (root.menuMetrics?.itemWidth ?? 0)
+ 
+     onAboutToClose: function(closeEvent) {
+         closeSubMenu()
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
+index e6d4dd9..39af6ce 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
+@@ -120,7 +120,9 @@ ListItemBlank {
+         property string title: root.modelData?.title ?? ""
+         property string titleWithMnemonicUnderline: root.modelData?.titleWithMnemonicUnderline ?? title
+ 
+-        property bool hasShortcuts: Boolean(root.modelData?.shortcuts)
++        //! NOTE Phones have no hardware keyboard: showing Ctrl+... shortcuts only
++        //! widens the popup until its left edge falls off the screen.
++        property bool hasShortcuts: Qt.platform.os !== "android" && Boolean(root.modelData?.shortcuts)
+         property string shortcuts: hasShortcuts ? root.modelData.shortcuts : ""
+ 
+         property bool isCheckable: Boolean(root.modelData?.checkable)
 diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
 index 336f520..527acbc 100644
 --- a/framework/update/updatemodule.cpp
