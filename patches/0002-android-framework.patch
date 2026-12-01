@@ -2937,6 +2937,35 @@ index 748d322..8a8f2a3 100644
      std::shared_ptr<LinuxPlatformTheme> m_platformTheme;
      #else
      std::shared_ptr<StubPlatformTheme> m_platformTheme;
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml b/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
+index 4f15f98..8e977fc 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
+@@ -80,11 +80,24 @@ Container {
+         return null
+     }
+ 
++    //! NOTE A FlatButton keeps a 132dp minimum for its label, which a phone
++    //! cannot give three buttons in one row: the row overflows and the last
++    //! button ends up outside the window. Once the box is narrower than the
++    //! buttons it holds, let them narrow down and share the row instead.
++    readonly property real wideButtonWidth: 132
++
+     function addButton(text, buttonId, buttonRole, isAccent, isLeftSide) {
+         const button = Qt.createQmlObject("import Muse.UiComponents; FlatButton {}", root) as FlatButton
+         button.text = text
+         button.accentButton = isAccent
+ 
++        button.isNarrow = Qt.binding(function() {
++            return root.width > 0 && root.width < root.count * root.wideButtonWidth
++        })
++        button.Layout.fillWidth = Qt.binding(function() {
++            return button.isNarrow
++        })
++
+         button.buttonId = buttonId
+         button.buttonRole = buttonRole
+         button.isLeftSide = isLeftSide
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml b/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
 index 6e5e1d5..d22a201 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
@@ -2959,6 +2988,28 @@ index 6e5e1d5..d22a201 100644
      mouseArea.hoverEnabled: true
      mouseArea.onHoveredChanged: root.hovered(mouseArea.containsMouse, mouseArea.mouseX, mouseArea.mouseY)
  
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml b/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
+index ec2851f..caee03b 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
+@@ -64,8 +64,15 @@ DialogView {
+ 
+     contentItem: FocusScope {
+         id: rootContainer
+-        width: contentBody.width + root.margins * 2
+-        height: contentBody.height + root.margins * 2
++        //! NOTE Bind to the implicit size, not to contentBody: contentBody fills
++        //! this container, so its width is the container's own width and the
++        //! binding resolves to the desktop contentWidth. DialogView::updateGeometry
++        //! clips an oversized window to the screen and rewrites contentWidth to the
++        //! clipped value, and a phone screen then still laid the dialog out at the
++        //! desktop width, which pushed the right-hand column and the buttons off
++        //! the visible edge.
++        width: implicitWidth
++        height: implicitHeight
+ 
+         implicitWidth: contentBody.implicitWidth + root.margins * 2
+         implicitHeight: contentBody.implicitHeight + root.margins * 2
 diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
 index 336f520..527acbc 100644
 --- a/framework/update/updatemodule.cpp

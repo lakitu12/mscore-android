@@ -1449,6 +1449,34 @@ index 279eb90..d478142 100644
          anchors.leftMargin: 6
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
+diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
+index 2df7704..8464326 100644
+--- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
++++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
+@@ -37,6 +37,14 @@ StyledDialogView {
+     contentHeight: 640
+     resizable: true
+ 
++    //! NOTE A phone gives the dialog about 393dp. The 220dp page menu then
++    //! leaves too little for the page itself, and every control in the page is
++    //! laid out for a desktop width. Narrow the menu down to what the page
++    //! names need and let the page take the rest.
++    readonly property bool narrow: root.width > 0 && root.width < 700
++
++    property real menuWidth: narrow ? 150 : 220
++
+     property string currentPageId: ""
+     property var params: null
+ 
+@@ -96,7 +104,7 @@ StyledDialogView {
+                 id: menu
+ 
+                 Layout.fillHeight: true
+-                Layout.preferredWidth: 220
++                Layout.preferredWidth: root.menuWidth
+ 
+                 navigation.section: root.navigationSection
+                 navigation.order: 1
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 index 30d25a0..60138c8 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
@@ -1505,6 +1533,250 @@ index 9b0477c..04ffb6f 100644
      }
  
      auto promise = interactive()->open(NEW_SCORE_URI);
+diff --git a/src/project/qml/MuseScore/Project/ExportDialog.qml b/src/project/qml/MuseScore/Project/ExportDialog.qml
+index 56ac379..fea7030 100644
+--- a/src/project/qml/MuseScore/Project/ExportDialog.qml
++++ b/src/project/qml/MuseScore/Project/ExportDialog.qml
+@@ -37,6 +37,12 @@ StyledDialogView {
+     contentHeight: 420
+     margins: 24
+ 
++    //! NOTE A phone gives the dialog about 393dp, where two half-width columns
++    //! of settings do not fit: the right column and its buttons were clipped by
++    //! the window edge. Stack the two groups instead and keep the action row
++    //! pinned to the bottom, so it stays reachable whatever the height.
++    readonly property bool narrow: root.width > 0 && root.width < 700
++
+     ExportDialogModel {
+         id: exportModel
+ 
+@@ -53,124 +59,143 @@ StyledDialogView {
+         exportModel.updateExportInfo()
+     }
+ 
+-    RowLayout {
++    ColumnLayout {
+         anchors.fill: parent
+         spacing: 2 * root.margins
+ 
+-        ColumnLayout {
++        Flickable {
++            id: settingsFlickable
+             Layout.fillWidth: true
+-            Layout.preferredWidth: (parent.width - parent.spacing) / 2
+-            spacing: 18
+-
+-            StyledTextLabel {
+-                text: qsTrc("project/export", "Select parts to export")
+-                font: ui.theme.bodyBoldFont
+-            }
+-
+-            ExportScoresListView {
+-                id: exportScoresListView
++            Layout.fillHeight: true
++            clip: true
++            contentWidth: width
++            contentHeight: root.narrow ? 660 : settingsGrid.implicitHeight
++
++            GridLayout {
++                id: settingsGrid
++                width: parent.width
++                height: root.narrow ? 660 : parent.height
++            columns: root.narrow ? 1 : 2
++            columnSpacing: 2 * root.margins
++            rowSpacing: 18
++
++            ColumnLayout {
+                 Layout.fillWidth: true
+                 Layout.fillHeight: true
++                Layout.preferredWidth: root.narrow ? -1 : (parent.width - columnSpacing) / 2
++                spacing: 18
+ 
+-                scoresModel: exportModel
+-                navigation.section: root.navigationSection
+-                navigation.order: 1
+-            }
++                StyledTextLabel {
++                    text: qsTrc("project/export", "Select parts to export")
++                    font: ui.theme.bodyBoldFont
++                }
+ 
+-            RowLayout {
+-                spacing: 12
++                ExportScoresListView {
++                    id: exportScoresListView
++                    Layout.fillWidth: true
++                    Layout.fillHeight: !root.narrow
++                    Layout.preferredHeight: root.narrow ? 170 : -1
+ 
+-                NavigationPanel {
+-                    id: leftButtonsNavPanel
+-                    name: "Export dialog left buttons"
+-                    section: root.navigationSection
+-                    order: 2
+-                    direction: NavigationPanel.Horizontal
++                    scoresModel: exportModel
++                    navigation.section: root.navigationSection
++                    navigation.order: 1
+                 }
+ 
+-                FlatButton {
+-                    Layout.fillWidth: true
++                RowLayout {
++                    spacing: 12
++
++                    NavigationPanel {
++                        id: leftButtonsNavPanel
++                        name: "Export dialog left buttons"
++                        section: root.navigationSection
++                        order: 2
++                        direction: NavigationPanel.Horizontal
++                    }
++
++                    FlatButton {
++                        Layout.fillWidth: true
+ 
+-                    text: qsTrc("project/export", "Select all")
++                        text: qsTrc("project/export", "Select all")
+ 
+-                    navigation.name: "Select all"
+-                    navigation.panel: leftButtonsNavPanel
+-                    navigation.column: 1
++                        navigation.name: "Select all"
++                        navigation.panel: leftButtonsNavPanel
++                        navigation.column: 1
+ 
+-                    onClicked: {
+-                        exportModel.setAllSelected(true)
++                        onClicked: {
++                            exportModel.setAllSelected(true)
++                        }
+                     }
+-                }
+ 
+-                FlatButton {
+-                    Layout.fillWidth: true
++                    FlatButton {
++                        Layout.fillWidth: true
+ 
+-                    text: qsTrc("project/export", "Clear selection")
++                        text: qsTrc("project/export", "Clear selection")
+ 
+-                    navigation.name: "Clear selection"
+-                    navigation.panel: leftButtonsNavPanel
+-                    navigation.order: 2
++                        navigation.name: "Clear selection"
++                        navigation.panel: leftButtonsNavPanel
++                        navigation.order: 2
+ 
+-                    onClicked: {
+-                        exportModel.setAllSelected(false)
++                        onClicked: {
++                            exportModel.setAllSelected(false)
++                        }
+                     }
+                 }
+             }
+-        }
+ 
+-        ColumnLayout {
+-            Layout.fillWidth: true
+-            Layout.preferredWidth: parent.width / 2 - parent.spacing / 2
+-            spacing: 18
++            ColumnLayout {
++                Layout.fillWidth: true
++                Layout.fillHeight: true
++                Layout.preferredWidth: root.narrow ? -1 : (parent.width - columnSpacing) / 2
++                spacing: 18
+ 
+-            StyledTextLabel {
+-                text: qsTrc("project/export", "Export settings")
+-                font: ui.theme.bodyBoldFont
+-            }
++                StyledTextLabel {
++                    text: qsTrc("project/export", "Export settings")
++                    font: ui.theme.bodyBoldFont
++                }
+ 
+-            ExportOptionsView {
+-                id: exportOptionsView
++                ExportOptionsView {
++                    id: exportOptionsView
+ 
+-                Layout.fillHeight: true
+-                Layout.fillWidth: true
++                    Layout.fillHeight: !root.narrow
++                    Layout.fillWidth: true
++                    Layout.preferredHeight: root.narrow ? 320 : -1
+ 
+-                exportModel: exportModel
+-                navigation.section: root.navigationSection
+-                navigation.order: 3
++                    exportModel: exportModel
++                    navigation.section: root.navigationSection
++                    navigation.order: 3
++                }
+             }
++        }
++        }
+ 
+-            RowLayout {
+-                Layout.alignment: Qt.AlignRight
+-                spacing: 12
++        ButtonBox {
++        Layout.fillWidth: true
++        Layout.preferredHeight: 48
++        Layout.minimumHeight: 48
+ 
+-                ButtonBox {
+-                    Layout.fillWidth: true
++        buttons: [ ButtonBoxModel.Cancel ]
+ 
+-                    buttons: [ ButtonBoxModel.Cancel ]
++        navigationPanel.section: root.navigationSection
++        navigationPanel.order: 4
+ 
+-                    navigationPanel.section: root.navigationSection
+-                    navigationPanel.order: 4
++        FlatButton {
++            text: qsTrc("project/export", "Export…")
++            navigation.name: "Export"
++            buttonRole: ButtonBoxModel.AcceptRole
++            buttonId: ButtonBoxModel.Done
++            enabled: exportModel.selectionLength > 0 && exportOptionsView.isExportAvailable
++            accentButton: true
+ 
+-                    FlatButton {
+-                        text: qsTrc("project/export", "Export…")
+-                        navigation.name: "Export"
+-                        buttonRole: ButtonBoxModel.AcceptRole
+-                        buttonId: ButtonBoxModel.Done
+-                        enabled: exportModel.selectionLength > 0 && exportOptionsView.isExportAvailable
+-                        accentButton: true
+-
+-                        onClicked: {
+-                            exportModel.exportScores()
+-                        }
+-                    }
++            onClicked: {
++                exportModel.exportScores()
++            }
++        }
+ 
+-                    onStandardButtonClicked: function(buttonId) {
+-                        if (buttonId === ButtonBoxModel.Cancel) {
+-                            root.hide()
+-                        }
+-                    }
+-                }
++        onStandardButtonClicked: function(buttonId) {
++            if (buttonId === ButtonBoxModel.Cancel) {
++                root.hide()
+             }
+         }
++        }
+     }
+ }
 diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 index b2d176f..6de4315 100644
 --- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
@@ -1737,6 +2009,110 @@ index 7dbeaac..6418754 100644
  
              FlatButton {
                  navigation.name: "NewScore"
+diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
+index dac7299..02c52d2 100644
+--- a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
++++ b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
+@@ -25,7 +25,7 @@ import Muse.Ui
+ import Muse.UiComponents
+ import MuseScore.Project
+ 
+-Row {
++Grid {
+     id: root
+ 
+     property alias keySignature: infoModel.keySignature
+@@ -44,6 +44,12 @@ Row {
+ 
+     spacing: 20
+ 
++    //! NOTE The four settings share the width on a desktop. A phone gives the
++    //! page about 376dp, where a quarter is 79dp: the tempo and the measure
++    //! count ran into the neighbouring block. Two columns of two rows keep
++    //! every value inside its own block.
++    columns: Qt.platform.os === "android" ? 2 : 4
++
+     function focusOnFirst() {
+         keySignatureSettings.navigation.requestActive()
+     }
+@@ -51,10 +57,16 @@ Row {
+     QtObject {
+         id: privatesProperties
+ 
+-        property real contentWidth: (root.width / 4) - 15
++        property real contentWidth: columns === 2 ? 160 : (root.width / 4) - 15
+         readonly property real buttonHeight: 120
++        readonly property real blockHeight: buttonHeight + 30
+     }
+ 
++    //! NOTE Grid positions its children by their size, so a block cannot stretch
++    //! between grid rows with anchors; each one carries its own height instead.
++    readonly property int rows: Math.ceil(4 / columns)
++    readonly property real totalHeight: rows * privatesProperties.blockHeight + (rows - 1) * spacing
++
+     Component.onCompleted: {
+         infoModel.init()
+     }
+@@ -74,9 +86,8 @@ Row {
+     Column {
+         id: keySignatureColumn
+ 
+-        anchors.top: parent.top
+-        anchors.bottom: parent.bottom
+         width: privatesProperties.contentWidth
++        height: privatesProperties.blockHeight
+ 
+         spacing: 10
+ 
+@@ -112,9 +123,8 @@ Row {
+ 
+     Column {
+         id: timeSignatureColumn
+-        anchors.top: parent.top
+-        anchors.bottom: parent.bottom
+         width: privatesProperties.contentWidth
++        height: privatesProperties.blockHeight
+ 
+         spacing: 10
+ 
+@@ -148,9 +158,8 @@ Row {
+ 
+     Column {
+         id: tempoColumn
+-        anchors.top: parent.top
+-        anchors.bottom: parent.bottom
+         width: privatesProperties.contentWidth
++        height: privatesProperties.blockHeight
+ 
+         spacing: 10
+ 
+@@ -183,9 +192,8 @@ Row {
+ 
+     Column {
+         id: measuresColumn
+-        anchors.top: parent.top
+-        anchors.bottom: parent.bottom
+         width: privatesProperties.contentWidth
++        height: privatesProperties.blockHeight
+ 
+         spacing: 10
+ 
+diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
+index 0f1ffeb..0ce4105 100644
+--- a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
++++ b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
+@@ -74,7 +74,10 @@ Item {
+         AdditionalInfoView {
+             id: additionalInfo
+ 
+-            Layout.preferredHeight: 150
++            //! NOTE Two rows on a phone: see AdditionalInfoView.columns.
++            Layout.preferredHeight: additionalInfo.columns === 2
++                                     ? additionalInfo.totalHeight
++                                     : 150
+             Layout.fillWidth: true
+ 
+             popupsAnchorItem: root.popupsAnchorItem
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
 index 806423f..a7d48dc 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
