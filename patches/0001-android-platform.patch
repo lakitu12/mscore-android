@@ -1749,6 +1749,61 @@ index 2df7704..8464326 100644
  
                  navigation.section: root.navigationSection
                  navigation.order: 1
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
+index dcfc6dc..20e799f 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
+@@ -23,9 +23,18 @@ import QtQuick
+ 
+ import Muse.UiComponents
+ 
+-Row {
++Grid {
+     id: root
+ 
++    //! NOTE A phone gives a settings section roughly 195dp. The desktop layout
++    //! puts a 208dp title and a 208dp control side by side, which pushed the
++    //! dropdown completely off the screen. Stack them on Android instead.
++    readonly property bool compact: Qt.platform.os === "android"
++    flow: compact ? Grid.TopToBottom : Grid.LeftToRight
++    rows: compact ? 2 : 1
++    columns: compact ? 1 : 2
++    width: parent.width
++
+     readonly property bool isOpened: comboBoxLoader.item.isOpened
+ 
+     property alias title: titleLabel.text
+@@ -57,8 +66,8 @@ Row {
+     StyledTextLabel {
+         id: titleLabel
+ 
+-        width: root.columnWidth
+-        anchors.verticalCenter: parent.verticalCenter
++        width: root.compact ? root.width : root.columnWidth
++        anchors.verticalCenter: root.compact ? undefined : parent.verticalCenter
+ 
+         horizontalAlignment: Qt.AlignLeft
+         wrapMode: Text.WordWrap
+@@ -68,6 +77,9 @@ Row {
+     Loader {
+         id: comboBoxLoader
+ 
++        width: root.compact ? root.width
++                            : (root.controlWidth > 0 ? root.controlWidth : root.columnWidth)
++
+         sourceComponent: root.dropdownComp ?? defaultDropdownComp
+ 
+         onLoaded: {
+@@ -77,7 +89,8 @@ Row {
+             }
+ 
+             dropdown.width = Qt.binding(function() {
+-                return root.controlWidth > 0 ? root.controlWidth : root.columnWidth
++                return root.compact ? root.width
++                                    : (root.controlWidth > 0 ? root.controlWidth : root.columnWidth)
+             })
+ 
+             dropdown.navigation.name = Qt.binding(function () { return root.navigationName })
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 index 30d25a0..60138c8 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
