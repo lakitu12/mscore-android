@@ -820,6 +820,39 @@ index 7bc049d..7d28a22 100644
          // Create shortcut or symlink to global styles folder. Doesn't overwrite an existing file
          // or link, which means it won't work on Linux because the global styles folder is inside
          // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
+diff --git a/src/notationscene/internal/midiinputoutputcontroller.cpp b/src/notationscene/internal/midiinputoutputcontroller.cpp
+index cb34713..4785695 100644
+--- a/src/notationscene/internal/midiinputoutputcontroller.cpp
++++ b/src/notationscene/internal/midiinputoutputcontroller.cpp
+@@ -22,6 +22,10 @@
+ 
+ #include "midiinputoutputcontroller.h"
+ 
++#if defined(Q_OS_ANDROID)
++#include <android/log.h>
++#endif
++
+ #include "midi/miditypes.h"
+ 
+ #include "notation/inotation.h"
+@@ -151,6 +155,17 @@ void MidiInputOutputController::onMidiEventReceived(const muse::midi::tick_t tic
+     }
+ 
+     notation::INotationPtr notation = projectSession()->currentNotation();
++#if defined(Q_OS_ANDROID)
++    // The app started from the launcher has no console, so the framework log is
++    // invisible; this says whether keyboard events find a score to go into.
++    // Only the first few are printed, notes arrive several times a second.
++    static int loggedEvents = 0;
++    if (loggedEvents < 4) {
++        ++loggedEvents;
++        __android_log_print(ANDROID_LOG_INFO, "MSMIDI", "midi event reached the notation controller, notation=%s",
++                            notation ? "yes" : "no");
++    }
++#endif
+     if (notation) {
+         notation->midiInput()->onMidiEventReceived(event);
+     }
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
 index 1e4cfe2..efdf238 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml

@@ -1382,10 +1382,10 @@ index cb1b214..56a81e0 100644
  if (MUSE_MODULE_MIDI_TESTS)
 diff --git a/framework/midi/internal/platform/android/amididevices.cpp b/framework/midi/internal/platform/android/amididevices.cpp
 new file mode 100644
-index 0000000..7d5de9c
+index 0000000..3299eed
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amididevices.cpp
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,160 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -1413,73 +1413,37 @@ index 0000000..7d5de9c
 +#include <QJniObject>
 +#include <qcoreapplication_platform.h>
 +
++#include <android/log.h>
++
 +#include <amidi/AMidi.h>
++
++#define MU_MIDI_LOG(...) __android_log_print(ANDROID_LOG_INFO, "MSMIDI", __VA_ARGS__)
 +
 +using namespace muse;
 +using namespace muse::midi;
 +
 +namespace {
-+constexpr const char* MIDI_SERVICE = "midi";
++constexpr const char* BRIDGE_CLASS = "org/musescore/android/MidiBridge";
 +
-+QJniObject midiManager()
++QJniObject appContext()
 +{
-+    QJniObject context = QNativeInterface::QAndroidApplication::context();
-+    if (!context.isValid()) {
-+        return {};
-+    }
-+
-+    return context.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;",
-+                                    QJniObject::fromString(MIDI_SERVICE).object<jstring>());
++    return QNativeInterface::QAndroidApplication::context();
 +}
 +
-+QJniObject deviceArray(const QJniObject& manager)
++std::vector<std::string> splitFields(const std::string& line)
 +{
-+    return manager.callObjectMethod("getDevices", "()[Landroid/media/midi/MidiDeviceInfo;");
-+}
-+
-+std::string deviceName(const QJniObject& info)
-+{
-+    QJniObject properties = info.callObjectMethod("getProperties", "()Landroid/os/Bundle;");
-+    if (!properties.isValid()) {
-+        return {};
-+    }
-+
-+    QJniObject name = properties.callObjectMethod("getString", "(Ljava/lang/String;)Ljava/lang/String;",
-+                                                  QJniObject::fromString("name").object<jstring>());
-+    if (!name.isValid()) {
-+        return {};
-+    }
-+
-+    return name.toString().toStdString();
-+}
-+
-+QJniObject findDeviceInfo(const QJniObject& manager, int32_t id)
-+{
-+    QJniEnvironment env;
-+    if (!env.isValid()) {
-+        return {};
-+    }
-+
-+    QJniObject arrayObj = deviceArray(manager);
-+    jobjectArray array = static_cast<jobjectArray>(arrayObj.object());
-+    if (!array) {
-+        return {};
-+    }
-+
-+    const jsize count = env->GetArrayLength(array);
-+    for (jsize i = 0; i < count; ++i) {
-+        jobject element = env->GetObjectArrayElement(array, i);
-+        if (!element) {
-+            continue;
++    std::vector<std::string> fields;
++    size_t start = 0;
++    while (true) {
++        const size_t tab = line.find('\t', start);
++        if (tab == std::string::npos) {
++            fields.push_back(line.substr(start));
++            break;
 +        }
-+
-+        QJniObject info = QJniObject::fromLocalRef(element);
-+        if (info.callMethod<jint>("getId", "()I") == id) {
-+            return info;
-+        }
++        fields.push_back(line.substr(start, tab - start));
++        start = tab + 1;
 +    }
-+
-+    return {};
++    return fields;
 +}
 +}
 +
@@ -1492,44 +1456,49 @@ index 0000000..7d5de9c
 +        return devices;
 +    }
 +
-+    QJniObject manager = midiManager();
-+    if (!manager.isValid()) {
++    const QJniObject context = appContext();
++    if (!context.isValid()) {
 +        return devices;
 +    }
 +
-+    QJniObject arrayObj = deviceArray(manager);
-+    jobjectArray array = static_cast<jobjectArray>(arrayObj.object());
-+    if (!array) {
++    const QJniObject result = QJniObject::callStaticObjectMethod(
++        BRIDGE_CLASS, "deviceDescriptions",
++        "(Landroid/content/Context;)[Ljava/lang/String;",
++        context.object<jobject>());
++
++    jobjectArray lines = static_cast<jobjectArray>(result.object());
++    if (!lines) {
 +        return devices;
 +    }
 +
-+    const jsize count = env->GetArrayLength(array);
++    const jsize count = env->GetArrayLength(lines);
 +    devices.reserve(count);
 +
 +    for (jsize i = 0; i < count; ++i) {
-+        jobject element = env->GetObjectArrayElement(array, i);
-+        if (!element) {
++        jstring line = static_cast<jstring>(env->GetObjectArrayElement(lines, i));
++        if (!line) {
 +            continue;
 +        }
 +
-+        QJniObject info = QJniObject::fromLocalRef(element);
++        const char* utf = env->GetStringUTFChars(line, nullptr);
++        if (!utf) {
++            env->DeleteLocalRef(line);
++            continue;
++        }
++
++        const std::vector<std::string> fields = splitFields(utf);
++        env->ReleaseStringUTFChars(line, utf);
++        env->DeleteLocalRef(line);
++
++        if (fields.size() < 4) {
++            continue;
++        }
 +
 +        AndroidMidiDeviceInfo device;
-+        device.id = info.callMethod<jint>("getId", "()I");
-+        device.name = deviceName(info);
-+
-+        AMidiDevice* native = nullptr;
-+        if (AMidiDevice_fromJava(env.jniEnv(), info.object<jobject>(), &native) == AMEDIA_OK && native) {
-+            const ssize_t outputPorts = AMidiDevice_getNumOutputPorts(native);
-+            const ssize_t inputPorts = AMidiDevice_getNumInputPorts(native);
-+            if (outputPorts > 0) {
-+                device.numOutputPorts = static_cast<int32_t>(outputPorts);
-+            }
-+            if (inputPorts > 0) {
-+                device.numInputPorts = static_cast<int32_t>(inputPorts);
-+            }
-+            AMidiDevice_release(native);
-+        }
++        device.id = std::atoi(fields[0].c_str());
++        device.name = fields[1];
++        device.numOutputPorts = std::atoi(fields[2].c_str());
++        device.numInputPorts = std::atoi(fields[3].c_str());
 +
 +        if (device.name.empty()) {
 +            device.name = "MIDI device " + std::to_string(device.id);
@@ -1541,37 +1510,49 @@ index 0000000..7d5de9c
 +    return devices;
 +}
 +
-+AMidiDevice* muse::midi::androidMidiDeviceById(int32_t id)
++AMidiDevice* muse::midi::openAndroidMidiDevice(int32_t id, int timeoutMs, QJniObject& javaDeviceOut)
 +{
 +    QJniEnvironment env;
 +    if (!env.isValid()) {
 +        return nullptr;
 +    }
 +
-+    QJniObject manager = midiManager();
-+    if (!manager.isValid()) {
++    const QJniObject context = appContext();
++    if (!context.isValid()) {
 +        return nullptr;
 +    }
 +
-+    QJniObject info = findDeviceInfo(manager, id);
-+    if (!info.isValid()) {
++    // MidiManager.openDevice() is asynchronous on the Java side; the bridge
++    // waits for the callback so the rest of this port can stay synchronous.
++    QJniObject javaDevice = QJniObject::callStaticObjectMethod(
++        BRIDGE_CLASS, "openDevice",
++        "(Landroid/content/Context;II)Landroid/media/midi/MidiDevice;",
++        context.object<jobject>(), jint(id), jint(timeoutMs));
++
++    if (!javaDevice.isValid()) {
++        MU_MIDI_LOG("openAndroidMidiDevice: openDevice returned null for id %d", id);
 +        return nullptr;
 +    }
 +
 +    AMidiDevice* device = nullptr;
-+    if (AMidiDevice_fromJava(env.jniEnv(), info.object<jobject>(), &device) != AMEDIA_OK) {
++    if (AMidiDevice_fromJava(env.jniEnv(), javaDevice.object<jobject>(), &device) != AMEDIA_OK || !device) {
++        MU_MIDI_LOG("openAndroidMidiDevice: AMidiDevice_fromJava failed for id %d", id);
 +        return nullptr;
 +    }
++
++    // The native connection lives inside the Java MidiDevice, so it has to stay
++    // alive for as long as the port is open.
++    javaDeviceOut = javaDevice;
 +
 +    return device;
 +}
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amididevices.h b/framework/midi/internal/platform/android/amididevices.h
 new file mode 100644
-index 0000000..73d08bf
+index 0000000..525c7ce
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amididevices.h
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,61 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -1600,12 +1581,13 @@ index 0000000..73d08bf
 +#include <string>
 +#include <vector>
 +
++class QJniObject;
++
 +struct AMidiDevice;
 +
 +namespace muse::midi {
 +//! A device as Android's MidiService sees it. The AMidi port API has no device
-+//! enumeration of its own, so the Java side has to be asked first and the
-+//! result is then wrapped by AMidiDevice_fromJava().
++//! enumeration of its own, so the Java side has to be asked first.
 +struct AndroidMidiDeviceInfo {
 +    int32_t id = -1;
 +    std::string name;
@@ -1621,20 +1603,24 @@ index 0000000..73d08bf
 +//! not reachable.
 +std::vector<AndroidMidiDeviceInfo> androidMidiDevices();
 +
-+//! Wraps the Java MidiDeviceInfo with the given id into the native handle the
-+//! AMidi port API expects. The caller owns the handle and has to release it
-+//! with AMidiDevice_release().
-+AMidiDevice* androidMidiDeviceById(int32_t id);
++//! Opens the device with the given id and wraps it into the native handle the
++//! AMidi port API expects. Returns null when the device is gone or could not be
++//! opened.
++//!
++//! javaDeviceOut keeps the Java MidiDevice alive: the native connection lives
++//! inside it, so the caller has to hold on to it until it closes the port.
++//! AMidiDevice_release() does not close the device, MidiDevice.close() does.
++AMidiDevice* openAndroidMidiDevice(int32_t id, int timeoutMs, QJniObject& javaDeviceOut);
 +}
 +
 +#endif // MUSE_MIDI_AMIDIDEVICES_H
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.cpp b/framework/midi/internal/platform/android/amidimidiinport.cpp
 new file mode 100644
-index 0000000..253be13
+index 0000000..7d5f4fd
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.cpp
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,318 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -1664,6 +1650,8 @@ index 0000000..253be13
 +#include <chrono>
 +#include <functional>
 +#include <string>
++
++#include <QJniEnvironment>
 +
 +#include "amididevices.h"
 +#include "midistreamparser.h"
@@ -1773,7 +1761,7 @@ index 0000000..253be13
 +        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
 +    }
 +
-+    m_device = androidMidiDeviceById(deviceId);
++    m_device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
 +    if (!m_device) {
 +        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
 +    }
@@ -1781,6 +1769,7 @@ index 0000000..253be13
 +    if (AMidiOutputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
 +        AMidiDevice_release(m_device);
 +        m_device = nullptr;
++        closeJavaDevice();
 +        return make_ret(Err::MidiFailedConnect, "failed to open output port, id: " + deviceID);
 +    }
 +
@@ -1816,6 +1805,8 @@ index 0000000..253be13
 +        AMidiDevice_release(m_device);
 +        m_device = nullptr;
 +    }
++
++    closeJavaDevice();
 +
 +    m_deviceID.clear();
 +
@@ -1916,6 +1907,28 @@ index 0000000..253be13
 +    }
 +}
 +
++void AndroidMidiInPort::closeJavaDevice()
++{
++    if (!m_javaDevice.isValid()) {
++        return;
++    }
++
++    // Releasing the native handle does not close the device: the Java object
++    // owns the connection, so it has to be closed explicitly.
++    QJniEnvironment env;
++    if (env.isValid()) {
++        const jclass clazz = env.findClass("android/media/midi/MidiDevice");
++        if (clazz) {
++            const jmethodID close = env.findMethod(clazz, "close", "()V");
++            if (close) {
++                env->CallVoidMethod(m_javaDevice.object<jobject>(), close);
++            }
++        }
++    }
++
++    m_javaDevice = QJniObject();
++}
++
 +bool AndroidMidiInPort::deviceExists(const MidiDeviceID& deviceId) const
 +{
 +    for (const MidiDevice& device : availableDevices()) {
@@ -1929,10 +1942,10 @@ index 0000000..253be13
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.h b/framework/midi/internal/platform/android/amidimidiinport.h
 new file mode 100644
-index 0000000..dc53de2
+index 0000000..790e63e
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.h
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,97 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -1960,6 +1973,8 @@ index 0000000..dc53de2
 +#include <atomic>
 +#include <memory>
 +#include <thread>
++
++#include <QJniObject>
 +
 +#include "async/asyncable.h"
 +
@@ -2001,10 +2016,13 @@ index 0000000..dc53de2
 +    void doProcess();
 +
 +    bool deviceExists(const MidiDeviceID& deviceId) const;
++    void closeJavaDevice();
 +
 +    MidiDeviceID m_deviceID;
 +    AMidiDevice* m_device = nullptr;
 +    AMidiOutputPort* m_port = nullptr;
++    //! Keeps the Java MidiDevice alive: the native connection lives inside it.
++    QJniObject m_javaDevice;
 +    std::shared_ptr<std::thread> m_thread;
 +    std::atomic<bool> m_running{ false };
 +    async::Notification m_deviceChanged;
@@ -2028,10 +2046,10 @@ index 0000000..dc53de2
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.cpp b/framework/midi/internal/platform/android/amidimidioutport.cpp
 new file mode 100644
-index 0000000..7254562
+index 0000000..8ed74c3
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.cpp
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,260 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -2059,6 +2077,8 @@ index 0000000..7254562
 +#include <android/log.h>
 +
 +#include <string>
++
++#include <QJniEnvironment>
 +
 +#include "amididevices.h"
 +
@@ -2156,7 +2176,7 @@ index 0000000..7254562
 +        return make_ret(Err::MidiInvalidDeviceID, "invalid device id: " + deviceID);
 +    }
 +
-+    m_device = androidMidiDeviceById(deviceId);
++    m_device = openAndroidMidiDevice(deviceId, 6000, m_javaDevice);
 +    if (!m_device) {
 +        return make_ret(Err::MidiFailedConnect, "failed to wrap device, id: " + deviceID);
 +    }
@@ -2164,6 +2184,7 @@ index 0000000..7254562
 +    if (AMidiInputPort_open(m_device, 0, &m_port) != AMEDIA_OK || !m_port) {
 +        AMidiDevice_release(m_device);
 +        m_device = nullptr;
++        closeJavaDevice();
 +        return make_ret(Err::MidiFailedConnect, "failed to open input port, id: " + deviceID);
 +    }
 +
@@ -2189,6 +2210,8 @@ index 0000000..7254562
 +        AMidiDevice_release(m_device);
 +        m_device = nullptr;
 +    }
++
++    closeJavaDevice();
 +
 +    m_deviceID.clear();
 +
@@ -2255,6 +2278,28 @@ index 0000000..7254562
 +    return muse::make_ok();
 +}
 +
++void AndroidMidiOutPort::closeJavaDevice()
++{
++    if (!m_javaDevice.isValid()) {
++        return;
++    }
++
++    // Releasing the native handle does not close the device: the Java object
++    // owns the connection, so it has to be closed explicitly.
++    QJniEnvironment env;
++    if (env.isValid()) {
++        const jclass clazz = env.findClass("android/media/midi/MidiDevice");
++        if (clazz) {
++            const jmethodID close = env.findMethod(clazz, "close", "()V");
++            if (close) {
++                env->CallVoidMethod(m_javaDevice.object<jobject>(), close);
++            }
++        }
++    }
++
++    m_javaDevice = QJniObject();
++}
++
 +bool AndroidMidiOutPort::deviceExists(const MidiDeviceID& deviceId) const
 +{
 +    for (const MidiDevice& device : availableDevices()) {
@@ -2268,10 +2313,10 @@ index 0000000..7254562
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.h b/framework/midi/internal/platform/android/amidimidioutport.h
 new file mode 100644
-index 0000000..5074acb
+index 0000000..3df1ce1
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.h
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,78 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -2297,6 +2342,8 @@ index 0000000..5074acb
 +#define MUSE_MIDI_AMIDIMIDIOUTPORT_H
 +
 +#include <memory>
++
++#include <QJniObject>
 +
 +#include "async/asyncable.h"
 +
@@ -2333,10 +2380,13 @@ index 0000000..5074acb
 +
 +private:
 +    bool deviceExists(const MidiDeviceID& deviceId) const;
++    void closeJavaDevice();
 +
 +    MidiDeviceID m_deviceID;
 +    AMidiDevice* m_device = nullptr;
 +    AMidiInputPort* m_port = nullptr;
++    //! Keeps the Java MidiDevice alive: the native connection lives inside it.
++    QJniObject m_javaDevice;
 +    async::Notification m_deviceChanged;
 +
 +    async::Notification m_availableDevicesChanged;
