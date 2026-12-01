@@ -119,6 +119,21 @@ index 428061d..ec81bf8 100644
  ###########################################
  # CONFIGURE: VTest
  ###########################################
+diff --git a/share/locale/musescore_zh_CN.ts b/share/locale/musescore_zh_CN.ts
+index 88fd5a9..6ee9fe4 100644
+--- a/share/locale/musescore_zh_CN.ts
++++ b/share/locale/musescore_zh_CN.ts
+@@ -5375,6 +5375,10 @@ followed by dashes</source>
+ </context>
+ <context>
+     <name>action</name>
++    <message>
++        <source>Copy &amp;measure</source>
++        <translation>复制小节</translation>
++    </message>
+     <message>
+         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
+         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
 index 8ec4563..e400e5a 100644
 --- a/src/app/CMakeLists.txt
@@ -839,6 +854,98 @@ index 5c17775..c01ba67 100644
  #endif
  
      // The first location is the user-wide location, so we should iterate in reverse order so that
+diff --git a/src/notation/internal/notationactioncontroller.cpp b/src/notation/internal/notationactioncontroller.cpp
+index f3e0f9f..c4e0ba2 100644
+--- a/src/notation/internal/notationactioncontroller.cpp
++++ b/src/notation/internal/notationactioncontroller.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include "engraving/dom/harmony.h"
+ #include "engraving/dom/masterscore.h"
++#include "engraving/dom/measure.h"
+ #include "engraving/dom/note.h"
+ #include "engraving/dom/chord.h"
+ #include "engraving/dom/text.h"
+@@ -97,6 +98,7 @@ void NotationActionController::init()
+ 
+     // editing commands
+     registerCommand<CopyCommand>(&Controller::copySelection);
++    registerCommand<CopyMeasureCommand>(&Controller::copyMeasure);
+     registerCommand<CopyPasteSwapCommand>(&Controller::copyPasteSwap);
+     registerCommand<CopyLyricsCommand>(&Controller::copyLyrics);
+     registerCommand<CutCommand>(&Controller::cutSelection);
+@@ -642,6 +644,35 @@ muse::Ret NotationActionController::copySelection()
+     return muse::make_ok();
+ }
+ 
++muse::Ret NotationActionController::copyMeasure()
++{
++    TRACEFUNC;
++
++    auto interaction = currentNotationInteraction();
++    if (!interaction) {
++        return muse::make_ret(Ret::Code::InternalError);
++    }
++
++    INotationSelectionPtr selection = interaction->selection();
++    EngravingItem* element = selection ? selection->element() : nullptr;
++    if (!element) {
++        element = interaction->contextItem();
++    }
++
++    Measure* measure = element ? toMeasure(element->findAncestor(ElementType::MEASURE)) : nullptr;
++    if (!measure) {
++        return muse::make_ret(Ret::Code::Undefined);
++    }
++
++    //! NOTE Selecting the Measure with SelectType::RANGE makes Score::selectRange
++    //! build a range over the whole measure, so the ordinary copy command then
++    //! copies the measure instead of the note the long press hit.
++    interaction->select({ measure }, SelectType::RANGE, element->staffIdx());
++    interaction->copySelection();
++
++    return muse::make_ok();
++}
++
+ muse::Ret NotationActionController::select(const SelectCommand& command)
+ {
+     return select(command.target, command.playMode);
+diff --git a/src/notation/internal/notationactioncontroller.h b/src/notation/internal/notationactioncontroller.h
+index b0a9fb6..1376ef5 100644
+--- a/src/notation/internal/notationactioncontroller.h
++++ b/src/notation/internal/notationactioncontroller.h
+@@ -148,6 +148,7 @@ private:
+     muse::Ret undo();
+     muse::Ret redo();
+     muse::Ret copySelection();
++    muse::Ret copyMeasure();
+     muse::Ret cutSelection();
+     muse::Ret copyPasteSwap();
+     muse::Ret copyLyrics();
+diff --git a/src/notation/internal/notationcommandsregister.cpp b/src/notation/internal/notationcommandsregister.cpp
+index 902086e..150ef53 100644
+--- a/src/notation/internal/notationcommandsregister.cpp
++++ b/src/notation/internal/notationcommandsregister.cpp
+@@ -46,6 +46,7 @@ static const std::vector<CommandInfo> s_commandInfos = {
+     makeCommandInfo<UndoCommand>(),
+     makeCommandInfo<RedoCommand>(),
+     makeCommandInfo<CopyCommand>(),
++    makeCommandInfo<CopyMeasureCommand>(),
+     makeCommandInfo<CopyPasteSwapCommand>(),
+     makeCommandInfo<CopyLyricsCommand>(),
+     makeCommandInfo<CutCommand>(),
+diff --git a/src/notation/internal/notationcommandsstate.cpp b/src/notation/internal/notationcommandsstate.cpp
+index 023cf91..c61e6ac 100644
+--- a/src/notation/internal/notationcommandsstate.cpp
++++ b/src/notation/internal/notationcommandsstate.cpp
+@@ -47,6 +47,7 @@ static inline auto commands(const Map& m) -> std::vector<typename Map::key_type>
+ static const std::vector<Command> HAS_SELECTION_REQUIRED_COMMANDS = {
+     CutCommand::id,
+     CopyCommand::id,
++    CopyMeasureCommand::id,
+     CopyPasteSwapCommand::id,
+     DeleteCommand::id,
+     FlipCommand::id,
 diff --git a/src/notation/internal/notationconfiguration.cpp b/src/notation/internal/notationconfiguration.cpp
 index 7bc049d..7d28a22 100644
 --- a/src/notation/internal/notationconfiguration.cpp
@@ -852,6 +959,28 @@ index 7bc049d..7d28a22 100644
          // Create shortcut or symlink to global styles folder. Doesn't overwrite an existing file
          // or link, which means it won't work on Linux because the global styles folder is inside
          // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
+diff --git a/src/notation/notationcommands.h b/src/notation/notationcommands.h
+index e8a4d64..5722002 100644
+--- a/src/notation/notationcommands.h
++++ b/src/notation/notationcommands.h
+@@ -70,6 +70,17 @@ struct CopyCommand {
+     cprop_decl annotations = Annotation::Idempotent;
+ };
+ 
++//! NOTE Used by the touch UI: a long press normally hits a note, but the user
++//! wants to copy the whole measure. This copies the measure containing the
++//! current selection, without requiring a range selection gesture.
++struct CopyMeasureCommand {
++    cprop_decl id = Command("command://notation/copy-measure");
++    cprop_decl title = MnemonicString("action", "Copy &measure");
++    cprop_decl description = TranslatableString("action", "Copy the measure containing the selection");
++    cprop_decl decoration = Decoration(muse::ui::IconCode::Code::COPY);
++    cprop_decl availabilities = Availability::All;
++};
++
+ struct CopyPasteSwapCommand {
+     cprop_decl id = Command("command://notation/copy-paste-swap");
+     cprop_decl title = MnemonicString("action", "&Swap with clipboard");
 diff --git a/src/notationscene/internal/midiinputoutputcontroller.cpp b/src/notationscene/internal/midiinputoutputcontroller.cpp
 index cb34713..20836b6 100644
 --- a/src/notationscene/internal/midiinputoutputcontroller.cpp
@@ -1311,6 +1440,18 @@ index 5367ca8..72af5ba 100644
      property NavigationPanel navigationPanel: NavigationPanel {
          name: "NotationViewTabs"
          enabled: root.enabled && root.visible
+diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
+index 8505edb..f149033 100644
+--- a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
++++ b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
+@@ -118,6 +118,7 @@ MenuItemList NotationContextMenuModel::makeDefaultCopyPasteItems()
+     MenuItemList items {
+         makeMenuItem(CutCommand::id),
+         makeMenuItem(CopyCommand::id),
++        makeMenuItem(CopyMeasureCommand::id),
+         makeMenuItem(PasteDefaultCommand::id),
+         makeMenuItem(CopyPasteSwapCommand::id),
+         makeMenuItem(DeleteCommand::id),
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 index 9b51db6..c4f9bbc 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
