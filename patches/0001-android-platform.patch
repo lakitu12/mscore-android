@@ -1054,7 +1054,7 @@ index 54eeb3b..276d3b7 100644
              //! NOTE: bidirectional binding; C++ code should guard against loops
              scrollBarPosition: scrollBar.position
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-index b3c66fa..3136530 100644
+index b3c66fa..6ecdd7d 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 @@ -22,12 +22,18 @@
@@ -1076,7 +1076,26 @@ index b3c66fa..3136530 100644
  #include "engraving/dom/score.h"
  #include "engraving/dom/shadownote.h"
  
-@@ -317,12 +323,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
+@@ -74,6 +80,18 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
+         m_autoScrollEnabled = true;
+     });
+ 
++#if defined(Q_OS_ANDROID)
++    //! NOTE On a phone there is no right button and no keyboard Menu key, so
++    //! the only way to reach the element context menu (measure copy, delete,
++    //! properties, ...) is a long press. The menu contents stay identical to
++    //! the desktop right-click menu because the same view command is used.
++    m_longPressTimer.setSingleShot(true);
++    connect(&m_longPressTimer, &QTimer::timeout, this, [this]() {
++        m_longPressTriggered = true;
++        showContextMenu(m_inputController->selectionType(), m_longPressPos);
++    });
++#endif
++
+     connect(&m_updatePlaybackCursorInterpolatedTimer, &QTimer::timeout, this, [this]() {
+         updatePlaybackCursorInterpolated();
+     });
+@@ -317,12 +335,27 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
          setFlag(ItemAcceptsInputMethod, true);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -1104,7 +1123,7 @@ index b3c66fa..3136530 100644
      });
  
      interaction->dropChanged().onNotify(this, [this]() {
-@@ -617,6 +638,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
+@@ -617,6 +650,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
      updateLoopMarkers();
      updateShadowNoteVisibility();
      scheduleRedraw();
@@ -1171,11 +1190,82 @@ index b3c66fa..3136530 100644
  }
  
  void AbstractNotationPaintView::onShowItemRequested(const INotationInteraction::ShowItemRequest& request)
+@@ -1325,6 +1418,14 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+     TRACEFUNC;
+     forceFocusIn();
+ 
++#if defined(Q_OS_ANDROID)
++    if (event->button() == Qt::LeftButton) {
++        cancelLongPress();
++        m_longPressPos = event->pos();
++        m_longPressTimer.start(500);
++    }
++#endif
++
+     if (isInited()) {
+         m_inputController->mousePressEvent(event);
+     }
+@@ -1333,6 +1434,11 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+ void AbstractNotationPaintView::mouseMoveEvent(QMouseEvent* event)
+ {
+     TRACEFUNC;
++#if defined(Q_OS_ANDROID)
++    if (m_longPressTimer.isActive() && (event->pos() - m_longPressPos).manhattanLength() > 12) {
++        cancelLongPress();
++    }
++#endif
+     if (isInited()) {
+         m_inputController->mouseMoveEvent(event);
+     }
+@@ -1350,11 +1456,33 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
+ 
+ void AbstractNotationPaintView::mouseReleaseEvent(QMouseEvent* event)
+ {
++#if defined(Q_OS_ANDROID)
++    const bool wasLongPress = m_longPressTriggered;
++    cancelLongPress();
++    if (wasLongPress) {
++        //! NOTE The press already selected the element and the menu is open.
++        //! Forwarding the release would place a note or clear the selection.
++        if (isInited()) {
++            m_inputController->cancelMousePress();
++        }
++        event->accept();
++        return;
++    }
++#endif
++
+     if (isInited()) {
+         m_inputController->mouseReleaseEvent(event);
+     }
+ }
+ 
++#if defined(Q_OS_ANDROID)
++void AbstractNotationPaintView::cancelLongPress()
++{
++    m_longPressTimer.stop();
++    m_longPressTriggered = false;
++}
++#endif
++
+ void AbstractNotationPaintView::hoverMoveEvent(QHoverEvent* event)
+ {
+     if (isInited()) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-index f18493d..ddec68d 100644
+index f18493d..12004d7 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-@@ -266,6 +266,11 @@ private:
+@@ -241,6 +241,9 @@ private:
+     void mouseMoveEvent(QMouseEvent* event) override;
+     void mouseDoubleClickEvent(QMouseEvent* event) override;
+     void mouseReleaseEvent(QMouseEvent* event) override;
++#if defined(Q_OS_ANDROID)
++    void cancelLongPress();
++#endif
+     void hoverMoveEvent(QHoverEvent* event) override;
+     void hoverLeaveEvent(QHoverEvent* event) override;
+     bool event(QEvent* event) override;
+@@ -266,6 +269,11 @@ private:
  
      void onNoteInputStateChanged();
  
@@ -1187,6 +1277,22 @@ index f18493d..ddec68d 100644
      void onShowItemRequested(const INotationInteraction::ShowItemRequest& request);
  
      void onPlayingChanged();
+@@ -314,6 +322,15 @@ private:
+     bool m_isSmoothPanningEnabled = false;
+     QTimer m_enableAutoScrollTimer;
+ 
++#if defined(Q_OS_ANDROID)
++    //! NOTE A phone has no right button, so a long press on the score stands in
++    //! for it. The timer must be cancelled on drag, otherwise panning would pop
++    //! the context menu under the finger.
++    QTimer m_longPressTimer;
++    QPointF m_longPressPos;
++    bool m_longPressTriggered = false;
++#endif
++
+     PopupModelType m_currentElementPopupType = PopupModelType::TYPE_UNDEFINED;
+     bool m_isContextMenuOpen = false;
+ 
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 index 5367ca8..72af5ba 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
@@ -1206,7 +1312,7 @@ index 5367ca8..72af5ba 100644
          name: "NotationViewTabs"
          enabled: root.enabled && root.visible
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-index 9b51db6..107620e 100644
+index 9b51db6..c4f9bbc 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 @@ -55,6 +55,15 @@
@@ -1326,11 +1432,36 @@ index 9b51db6..107620e 100644
      if (m_mouseDownInfo.dragAction == MouseDownInfo::PasteRangeOnRelease) {
          INotationSelectionPtr selection = interaction->selection();
          if (!selection->isRange() || !selection->canCopy()) {
+@@ -1301,6 +1342,14 @@ void NotationViewInputController::handleLeftClickRelease(const QPointF& releaseP
+     }
+ }
+ 
++void NotationViewInputController::cancelMousePress()
++{
++    m_mouseDownInfo.dragAction = MouseDownInfo::Nothing;
++    m_isCanvasDragged = false;
++    m_shouldSelectOnLeftClickRelease = false;
++    m_view->asItem()->setCursor(QCursor());
++}
++
+ void NotationViewInputController::mouseDoubleClickEvent(QMouseEvent* event)
+ {
+     if (m_view->isNoteEnterMode()) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
-index 677be6c..67e79af 100644
+index 677be6c..c4600ed 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
-@@ -220,6 +220,7 @@ private:
+@@ -161,6 +161,9 @@ public:
+     void mousePressEvent(QMouseEvent* event);
+     void mouseMoveEvent(QMouseEvent* event);
+     void mouseReleaseEvent(QMouseEvent* event);
++    //! NOTE Used when a touch long press consumed the release: clear the press
++    //! state so the next tap starts from a clean slate.
++    void cancelMousePress();
+     void mouseDoubleClickEvent(QMouseEvent* event);
+     void hoverMoveEvent(QHoverEvent* event);
+     void hoverLeaveEvent(QHoverEvent* event);
+@@ -220,6 +223,7 @@ private:
      };
  
      void handleClickInNoteInputMode(QMouseEvent* event);
@@ -1338,7 +1469,7 @@ index 677be6c..67e79af 100644
      bool mousePress_considerGrip(const ClickContext& ctx); // returns true if event is consumed
      bool mousePress_considerDragOutgoingElement(const ClickContext& ctx);
      void mousePress_considerSelect(const ClickContext& ctx);
-@@ -251,6 +252,7 @@ private:
+@@ -251,6 +255,7 @@ private:
              DragOutgoingElement,
              DragOutgoingRange,
              PasteRangeOnRelease,
