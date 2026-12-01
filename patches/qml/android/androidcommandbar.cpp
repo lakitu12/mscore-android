@@ -23,6 +23,8 @@
 
 #include "types/uri.h"
 
+#include <android/log.h>
+
 #include "log.h"
 
 using namespace mu::appshell;
@@ -39,9 +41,16 @@ void AndroidCommandBar::dispatch(const QString& commandCode)
         return;
     }
 
+    trace("dispatch " + commandCode);
+
     //! NOTE Commands registered for the UI (the aliases the toolbars use) are
     //! expected as a query; a bare Command only reaches API commands.
     commandDispatcher()->dispatch(rcommand::CommandQuery(muse::UriQuery(commandCode.toStdString())));
+}
+
+void AndroidCommandBar::trace(const QString& text)
+{
+    __android_log_print(ANDROID_LOG_INFO, "MSMENU", "%s", text.toUtf8().constData());
 }
 
 void AndroidCommandBar::openUri(const QString& uri)
@@ -49,6 +58,8 @@ void AndroidCommandBar::openUri(const QString& uri)
     if (uri.isEmpty()) {
         return;
     }
+
+    trace("open " + uri);
 
     interactive()->open(muse::Uri(uri.toStdString()));
 }

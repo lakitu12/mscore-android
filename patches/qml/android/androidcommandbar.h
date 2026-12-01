@@ -54,5 +54,9 @@ public:
     //! NOTE Page navigation is normally done by the dock main toolbar (the page tabs).
     //! The touch shell has no tab bar, so it asks the interactive service to open a page.
     Q_INVOKABLE void openUri(const QString& uri);
+
+    //! NOTE QML console.log goes to stdout, which Android drops. The touch shell
+    //! logs through here so a click can be followed in logcat (tag MSMENU).
+    Q_INVOKABLE void trace(const QString& text);
 };
 }
