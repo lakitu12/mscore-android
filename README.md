@@ -1,10 +1,11 @@
 # MuseScore Studio for Android
 
-把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7 的排谱与播放引擎交叉编译到 Android，
+把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.7 的排谱与播放引擎交叉编译到 Android，
 并为触屏重写应用壳。
 
-当前状态：arm64 APK 可以启动，能新建乐谱、渲染谱面、输入音符，能导入/导出
-MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
+可以直接安装的 APK 在 [Releases](../../releases)：`arm64` 版给手机，`x86_64` 版给模拟器或 waydroid。
+已实现新建与编辑乐谱、音符输入、MSCZ / MusicXML / MIDI 导入、MSCZ / MusicXML / MIDI /
+PDF / PNG / SVG 导出、AAudio 播放、MIDI 输入输出、70 种界面语言、软键盘文本输入与双指缩放。
 
 ## 移动壳
 
@@ -28,41 +29,53 @@ MSCZ、MusicXML、MIDI、PDF、PNG、SVG，能通过 AAudio 播放。
 （`command://notation/add-note/next-chord/*`），第二行是上游工具栏的时值、
 附点、变音、连音线、力度、声部，可横向滑动。
 
-## 已验证
+## 功能
 
-在 Waydroid（LineageOS 20，x86_64 + arm64 转译）上，2400×1080、440dpi 模拟手机：
-
-- 启动进首页：只有最近乐谱与操作行，侧边菜单不再占用宽度
-- 新建乐谱向导：族与乐器列表、乐器搜索、Order 下拉；竖屏下说明文字不再压住
-  「取消/下一步/完成」，点一下乐器即加入乐谱（手机上不需要双击）
-- 谱面渲染：谱号、拍号、休止符、小节线、标题、页码，Bravura 与 Edwin 字体均正确
-- 导入：系统文件选择器返回的 `content://` 先落到缓存再交给导入器，MSCZ/MusicXML/MIDI 均可
+- 首页只显示最近乐谱与操作行，侧边栏不再占用谱面宽度
+- 新建乐谱向导：族与乐器列表、乐器搜索、Order 下拉；竖屏下说明文字不遮挡
+  「取消/下一步/完成」，点一下乐器即加入乐谱
+- 谱面渲染：谱号、拍号、休止符、小节线、标题、页码，Bravura 与 Edwin 字体
+- 导入：系统文件选择器返回的 `content://` 先落到缓存再交给导入器，MSCZ、MusicXML、MIDI 均可
 - 音符输入：走带条最右的铅笔按钮（或按 N）进入输入模式，音符条随即出现；
   点 `C`/`D` 写入当前时值的音符，蓝色光标随输入前进
 - 播放：走带条播放后位置推进、谱面自动跟随滚动；Mixer 里音轨显示 `MS Basic`
-- 输入跟随：光标走出视口时视图跟着滚到光标（放在视口上方三分之一处），
-  光标在视口内时画布不动；放大以后连续输入跨行验证
-- 触摸：单指在谱面上拖动即平移画布（不会误移动音符），点按选中、再次点按进入文本编辑；
-  编辑文本时 Android 软键盘自动弹出，退出编辑时收起
-- 多语言：APK 内置全部 70 种语言的翻译（42MB `.qm`，编进二进制资源）。系统语言为
-  简体中文时启动即中文；偏好设置 → 通用 → 语言 可在「系统默认」与各语言间切换，
-  重启生效（中日英实测：中文界面、切到日本語后整壳日文、切回系统默认恢复中文）
+- 输入跟随：光标走出视口时视图滚到光标（放在视口上方三分之一处），光标在视口内时画布不动
+- 触摸：单指拖动平移画布，点按选中、再次点按进入文本编辑；长按音符弹出上下文菜单；
+  编辑文本时 Android 软键盘自动弹出并可直接输入数字（连音符、力度、速度标记）
+- 多语言：APK 内置全部 70 种语言的翻译，系统语言为简体中文时启动即中文；
+  偏好设置 → 通用 → 语言 可在「系统默认」与各语言间切换，重启生效
 
-## 未完成
+## 已知限制
 
 - 音符条只做了时值、变音、连音线、力度与声部；Add 菜单里的音符、区间、小节、文本框
   还没有入口，需要从菜单打开 Palettes 面板
-- 钢琴键盘面板（`PianoKeyboardPanel`）还没接到触摸壳里，音高目前只能靠音名键
-- 面板抽屉一次只显示一个面板，拖拽分割大小未做
-- 双指捏合缩放已在视图层接好，但尚未在真机触摸屏上验证
-- MIDI 输入输出
-- 音频输入的设备选择与延迟调优
+- 面板抽屉一次只显示一个面板，分隔线不能拖动
+- MIDI 输入输出已可用，但设备下拉列表尚未在接了 MIDI 外设的真机上确认设备名
+- 音频输入的设备选择与延迟调优未做
+- APK 用 debug keystore 签名，仅供试装
 - 上游的简体中文翻译本身还不完整：谱面工具栏的 Parts / Automation、偏好设置的
   Automatic updates 一节等少数条目仍显示英文（桌面版同样如此），与本移植无关
 
+## 安装
+
+从 [Releases](../../releases) 下载对应 ABI 的 APK：
+
+| 文件 | 用途 |
+|---|---|
+| `MuseScoreStudio-android-arm64.apk` | Android 10（API 29）及以上的 arm64 手机或平板 |
+| `MuseScoreStudio-android-x86_64.apk` | x86_64 模拟器或 waydroid |
+
+```bash
+adb install -r MuseScoreStudio-android-arm64.apk
+```
+
+APK 用 debug keystore 签名，与官方 MuseScore 应用签名不同，不能覆盖安装。
+
 ## 构建
 
-需要 Qt 6.11.2（`android_arm64_v8a`、`android_x86_64` 与 `gcc_64`）、NDK 30、SDK（build-tools 36）、JDK 17。
+需要 Qt 6.11.2（`android_arm64_v8a`、`android_x86_64` 与 `gcc_64`）、NDK 30（30.0.14904198）、
+Android SDK（platform 29 与 build-tools 36）、JDK 17。`deps` 会从 GitHub 克隆上游仓库，
+首次构建还要下载并交叉编译一部分依赖源码。
 
 ```bash
 bash scripts/build.sh all              # arm64，给手机
@@ -200,4 +213,14 @@ Android 没有对应产物。
 
 ## 许可
 
-MuseScore Studio 及其框架代码是 GPL-3.0-only。本仓库的补丁与脚本同样以 GPL-3.0-only 发布。
+本项目的 Android 壳、补丁、脚本与文档以 **GNU General Public License version 3**
+（GPL-3.0-only）发布，与上游 MuseScore Studio 一致。完整文本见 [LICENSE](LICENSE)。
+
+上游 MuseScore Studio 与 muse_framework 的版权归 MuseScore Limited and others，
+同样以 GPL-3.0-only 授权。分发的 APK 还包含以下第三方组件：
+
+| 组件 | 许可证 |
+|---|---|
+| Qt 6 | LGPL-3.0 / GPL-3.0 |
+| MS Basic 音色（`MS Basic.sf3`） | MIT |
+| Bravura、Edwin 等 SMuFL 字体 | SIL Open Font License 1.1 |
