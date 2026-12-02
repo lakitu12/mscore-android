@@ -82,7 +82,7 @@ jobs:
           # addons, not part of the default Android package.
           if [ ! -d "$HOME/Qt/$QT_VERSION/${{ matrix.qt_arch }}/lib/cmake/Qt6ShaderTools" ]; then
             aqt install-qt all_os android "$QT_VERSION" "${{ matrix.qt_arch }}" \
-              --modules qtshadertools qt5compat qtnetworkauth qtsvg qttools qtmultimedia \
+              --modules qtshadertools qt5compat qtnetworkauth qtmultimedia \
               --outputdir "$HOME/Qt"
           fi
 
