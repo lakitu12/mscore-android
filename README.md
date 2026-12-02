@@ -71,7 +71,8 @@ PDF / PNG / SVG 导出、AAudio 播放、MIDI 输入输出、70 种界面语言�
 adb install -r MuseScoreStudio-android-arm64.apk
 ```
 
-APK 用 debug keystore 签名，与官方 MuseScore 应用签名不同，不能覆盖安装。
+APK 用 CI 现场生成的 debug keystore 签名。它和官方 MuseScore 应用、以及自己本地构建出的包
+签名都不同，安装前如果装过其中任何一种，需要先卸载。
 
 ## 构建
 
