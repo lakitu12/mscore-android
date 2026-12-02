@@ -71,15 +71,18 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/Qt/${{ env.QT_VERSION }}
-          key: qt-${{ env.QT_VERSION }}-${{ matrix.qt_arch }}-1
+          key: qt-${{ env.QT_VERSION }}-${{ matrix.qt_arch }}-2
 
       - name: Install Qt
         run: |
           python3 -m pip install --user --break-system-packages aqtinstall
           export PATH="$HOME/.local/bin:$PATH"
 
-          if [ ! -d "$HOME/Qt/$QT_VERSION/${{ matrix.qt_arch }}" ]; then
+          # qtshadertools, qt5compat, qtnetworkauth, qtsvg and qttools are
+          # addons, not part of the default Android package.
+          if [ ! -d "$HOME/Qt/$QT_VERSION/${{ matrix.qt_arch }}/lib/cmake/Qt6ShaderTools" ]; then
             aqt install-qt all_os android "$QT_VERSION" "${{ matrix.qt_arch }}" \
+              --modules qtshadertools qt5compat qtnetworkauth qtsvg qttools qtmultimedia \
               --outputdir "$HOME/Qt"
           fi
 
@@ -87,6 +90,13 @@ jobs:
           if [ ! -x "$HOME/Qt/$QT_VERSION/gcc_64/bin/lrelease" ]; then
             aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
               --outputdir "$HOME/Qt"
+          fi
+
+      - name: Ensure Ninja
+        run: |
+          if ! command -v ninja >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ninja-build
           fi
 
       - name: Generate debug keystore
