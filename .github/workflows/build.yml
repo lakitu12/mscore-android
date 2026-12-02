@@ -103,6 +103,9 @@ jobs:
       - name: Build APK
         env:
           ARCH: ${{ matrix.arch }}
+          # setup-android exports the NDK path from the runner image, which
+          # points at an NDK that free-disk-space removed.
+          ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
         run: bash scripts/build.sh all
 
       - name: Checksum
