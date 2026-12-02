@@ -16,7 +16,6 @@ concurrency:
 env:
   QT_VERSION: 6.11.2
   NDK_VERSION: 30.0.14904198
-  BUILD_TOOLS_VERSION: 36.0.0
 
 jobs:
   build:
