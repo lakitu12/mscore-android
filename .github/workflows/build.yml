@@ -45,6 +45,13 @@ jobs:
           docker-images: false
           swap-storage: false
 
+      # free-disk-space removes /usr/local/lib/android; setup-android cannot
+      # recreate it as the runner user.
+      - name: Prepare Android SDK directory
+        run: |
+          sudo mkdir -p /usr/local/lib/android
+          sudo chown "$USER" /usr/local/lib/android
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
@@ -70,7 +77,7 @@ jobs:
 
       - name: Install Qt
         run: |
-          python3 -m pip install --user aqtinstall
+          python3 -m pip install --user --break-system-packages aqtinstall
           export PATH="$HOME/.local/bin:$PATH"
 
           if [ ! -d "$HOME/Qt/$QT_VERSION/${{ matrix.qt_arch }}" ]; then
