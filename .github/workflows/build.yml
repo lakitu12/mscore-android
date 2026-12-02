@@ -1,0 +1,148 @@
+name: Build Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  QT_VERSION: 6.11.2
+  NDK_VERSION: 30.0.14904198
+  BUILD_TOOLS_VERSION: 36.0.0
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            qt_arch: android_arm64_v8a
+          - arch: x86_64
+            qt_arch: android_x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-36
+            platforms;android-37
+            build-tools;36.0.0
+            build-tools;37.0.0
+            ndk;${{ env.NDK_VERSION }}
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: ~/Qt/${{ env.QT_VERSION }}
+          key: qt-${{ env.QT_VERSION }}-${{ matrix.qt_arch }}-1
+
+      - name: Install Qt
+        run: |
+          python3 -m pip install --user aqtinstall
+          export PATH="$HOME/.local/bin:$PATH"
+
+          if [ ! -d "$HOME/Qt/$QT_VERSION/${{ matrix.qt_arch }}" ]; then
+            aqt install-qt all_os android "$QT_VERSION" "${{ matrix.qt_arch }}" \
+              --outputdir "$HOME/Qt"
+          fi
+
+          # The Android package needs a host Qt for moc/rcc/lrelease.
+          if [ ! -x "$HOME/Qt/$QT_VERSION/gcc_64/bin/lrelease" ]; then
+            aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
+              --outputdir "$HOME/Qt"
+          fi
+
+      - name: Generate debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build APK
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash scripts/build.sh all
+
+      - name: Checksum
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cd out
+          sha256sum "MuseScoreStudio-android-$ARCH.apk" > "MuseScoreStudio-android-$ARCH.apk.sha256"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MuseScoreStudio-android-${{ matrix.arch }}
+          path: |
+            out/MuseScoreStudio-android-${{ matrix.arch }}.apk
+            out/MuseScoreStudio-android-${{ matrix.arch }}.apk.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.apk dist/*.sha256 --clobber
+          else
+            gh release create "$tag" dist/*.apk dist/*.sha256 \
+              --title "MuseScore Studio ${tag#v} for Android" \
+              --notes-file .github/release-notes.md
+          fi

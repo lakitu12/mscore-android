@@ -1,5 +1,7 @@
 # MuseScore Studio for Android
 
+[![Build Android APK](https://github.com/lakitu12/mscore-android/actions/workflows/build.yml/badge.svg)](https://github.com/lakitu12/mscore-android/actions/workflows/build.yml)
+
 把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.7 的排谱与播放引擎交叉编译到 Android，
 并为触屏重写应用壳。
 
@@ -97,6 +99,9 @@ LinguistTools，所以翻译在宿主机上编译；`configure` 前必须先跑�
 
 路径都可用环境变量覆盖，见脚本开头：`MUSESCORE_SRC`、`MUSE_FRAMEWORK_SRC`、
 `QT_ANDROID`、`QT_HOST`、`ANDROID_SDK_ROOT`、`ANDROID_NDK_ROOT`、`BUILD_DIR`。
+
+推送 `v*` 标签时，[GitHub Actions](.github/workflows/build.yml) 会构建 arm64 与 x86_64
+两个 APK 并自动创建 release；也可以在 Actions 页面手动触发，只产出构建产物。
 
 ## 补丁内容
 
