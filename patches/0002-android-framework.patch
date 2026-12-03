@@ -3163,6 +3163,25 @@ index ec2851f..caee03b 100644
  
          implicitWidth: contentBody.implicitWidth + root.margins * 2
          implicitHeight: contentBody.implicitHeight + root.margins * 2
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml b/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
+index c477b09..aa9ba5d 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
++++ b/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
+@@ -96,9 +96,12 @@ Item {
+     QtObject {
+         id: prv
+ 
+-        property real valueItemWidth: 126
++        // A phone gives a list roughly 175dp; the desktop 126dp value column plus
++        // 30dp margins on both sides leaves no room for the key column at all.
++        readonly property bool phone: Qt.platform.os === "android"
++        property real valueItemWidth: phone ? 72 : 126
+         property real spacing: 4
+-        property real sideMargin: 30
++        property real sideMargin: phone ? 10 : 30
+         property real rowHeight: 34
+ 
+         readonly property bool sectionsEnabled: root.sectionRoleName !== ""
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
 index 86f0410..e901fb6 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
