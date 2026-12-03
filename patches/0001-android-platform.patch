@@ -5109,12 +5109,67 @@ index 279eb90..d478142 100644
          anchors.leftMargin: 6
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
+diff --git a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
+index b055991..137831d 100644
+--- a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
++++ b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
+@@ -28,6 +28,10 @@ import Muse.UiComponents
+ 
+ Grid {
+     id: root
++    width: {
++        let available = parent && parent.width > 0 ? parent.width : 240
++        return Math.min(available, 240)
++    }
+ 
+     property var colors: []
+     property int currentColorIndex: -1
+@@ -48,12 +52,18 @@ Grid {
+     property int navigationRow: 0
+     property int navigationColumnStart: 0
+ 
+-    property real sampleSize: 24
++    property real sampleSize: Qt.platform.os === "android" ? 20 : 24
+     readonly property real totalSampleSize: sampleSize + 6
+ 
+     signal accentColorChangeRequested(var newColorIndex)
+ 
+-    columns: Math.floor(root.colors.length / 2)
++    // Desktop shows half the colors per row, but on a phone the section is only
++    // ~240dp wide and the fixed column count pushes the last swatch off screen.
++    columns: root.width > 0
++             ? Math.max(2, Math.min(Math.floor(root.colors.length / 2),
++                                    Qt.platform.os === "android" ? 5
++                                    : Math.floor(root.width / (root.totalSampleSize + 6))))
++             : Math.floor(root.colors.length / 2)
+     spacing: 6
+ 
+     // Visual order of the color indices (first row is left-to-right, second row is right-to-left):
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
-index 2df7704..8464326 100644
+index 2df7704..673de2c 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
-@@ -37,6 +37,14 @@ StyledDialogView {
-     contentHeight: 640
+@@ -21,6 +21,7 @@
+  */
+ import QtQuick
+ import QtQuick.Layouts
++import QtQuick.Window
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -33,10 +34,23 @@ StyledDialogView {
+ 
+     title: qsTrc("preferences", "Preferences")
+ 
+-    contentWidth: 880
+-    contentHeight: 640
++    //! On a phone the desktop-sized centered dialog leaves the home page title
++    //! peeking out above it. Size it to the screen so the content gets the full
++    //! width for the preference pages too.
++    readonly property bool compactDialog: Qt.platform.os === "android" && Screen.width < 1000
++
++    contentWidth: compactDialog ? Screen.width - 8 : 880
++    contentHeight: compactDialog ? Screen.height - 64 : 640
      resizable: true
  
 +    //! NOTE A phone gives the dialog about 393dp. The 220dp page menu then
@@ -5128,7 +5183,7 @@ index 2df7704..8464326 100644
      property string currentPageId: ""
      property var params: null
  
-@@ -96,7 +104,7 @@ StyledDialogView {
+@@ -96,7 +110,7 @@ StyledDialogView {
                  id: menu
  
                  Layout.fillHeight: true
@@ -5137,6 +5192,43 @@ index 2df7704..8464326 100644
  
                  navigation.section: root.navigationSection
                  navigation.order: 1
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
+index d45366c..9577779 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
+@@ -36,7 +36,7 @@ BaseSection {
+ 
+     RowLayout {
+         //! NOTE: Added to prevent components clipping when navigating
+-        width: root.width - root.padding * 2
++        width: root.width
+ 
+         FlatButton {
+             Layout.alignment: Qt.AlignVCenter
+@@ -61,7 +61,7 @@ BaseSection {
+             id: searchField
+ 
+             Layout.alignment: Qt.AlignVCenter
+-            Layout.preferredWidth: 160
++            Layout.preferredWidth: Qt.platform.os === "android" ? 120 : 160
+ 
+             //: Search advanced preferences
+             hint: qsTrc("preferences", "Search advanced")
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
+index 086051a..c46ca8b 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
+@@ -53,7 +53,10 @@ Column {
+ 
+     StyledTextLabel {
+         id: titleLabel
++        width: root.width
+         font: ui.theme.bodyBoldFont
++        wrapMode: Text.WordWrap
++        horizontalAlignment: Text.AlignLeft
+     }
+ 
+     Column {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 index dcfc6dc..20e799f 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
@@ -5207,6 +5299,49 @@ index 30d25a0..60138c8 100644
              currentIndex: indexOfValue(audioDriverModel.bufferSize)
              model: audioDriverModel.bufferSizeList
  
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
+index 56ffdc6..ea0326d 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
+@@ -33,7 +33,6 @@ BaseSection {
+ 
+     ColumnLayout {
+         width: parent.width
+-        height: 30
+ 
+         spacing: 12
+ 
+@@ -46,9 +45,8 @@ BaseSection {
+             horizontalAlignment: Text.AlignLeft
+         }
+ 
+-        RowLayout {
++        ColumnLayout {
+             Layout.fillWidth: true
+-            height: 24
+ 
+             spacing: 8
+ 
+@@ -82,6 +80,7 @@ BaseSection {
+                 icon: IconCode.OPEN_LINK
+                 isNarrow: true
+                 orientation: Qt.Horizontal
++                Layout.fillWidth: true
+ 
+                 navigation.panel: root.navigation
+                 navigation.row: ffmpegDirPicker.navigationRowOrderStart
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
+index 41fc62c..b1bf41c 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
+@@ -41,6 +41,7 @@ BaseSection {
+         text: qsTrc("preferences", "Generate MP3 audio for private cloud scores")
+ 
+         horizontalAlignment: Qt.AlignLeft
++        wrapMode: Text.WordWrap
+     }
+ 
+     AudioGenerationSettings {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 index 70e499c..0fcbda6 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
