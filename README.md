@@ -84,7 +84,7 @@ APK 由本仓库用固定的自签名证书（CN=lakitu）签名。它和官方 
 ## 构建
 
 需要 Qt 6.11.2（`android_arm64_v8a`、`android_x86_64` 与 `gcc_64`）、NDK 30（30.0.14904198）、
-Android SDK（platform 29 与 build-tools 36）、JDK 17。`deps` 会从 GitHub 克隆上游仓库，
+Android SDK（platform 37 与 build-tools 37，最低支持 API 29）、JDK 17。`deps` 会从 GitHub 克隆上游仓库，
 首次构建还要下载并交叉编译一部分依赖源码。
 
 ```bash

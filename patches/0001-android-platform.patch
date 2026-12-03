@@ -1356,7 +1356,7 @@ index 88fd5a9..6ee9fe4 100644
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
-index 8ec4563..62a8c6a 100644
+index 8ec4563..c64bab3 100644
 --- a/src/app/CMakeLists.txt
 +++ b/src/app/CMakeLists.txt
 @@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
@@ -1378,7 +1378,7 @@ index 8ec4563..62a8c6a 100644
  )
  
  ###########################################
-@@ -447,6 +452,43 @@ elseif(OS_IS_WASM)
+@@ -447,6 +452,48 @@ elseif(OS_IS_WASM)
          COMMENT "Install js api..."
      )
  
@@ -1402,6 +1402,11 @@ index 8ec4563..62a8c6a 100644
 +    # Android 10 (API 29). The NDK toolchain is configured for android-29 too,
 +    # otherwise the availability annotations reject the AMidi calls.
 +    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_MIN_SDK_VERSION 29)
++
++    # Target Android 17 (API 37). The native libraries are loaded straight from
++    # the APK (extractNativeLibs=false), which keeps them read-only as required
++    # by the stricter native dynamic-code-loading rules on API 37.
++    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_TARGET_SDK_VERSION 37)
 +
 +    # Translations: there is no writable "share/locale" directory inside an APK,
 +    # so the .qm files are linked into the binary as Qt resources instead (the

@@ -178,7 +178,7 @@ step_sign() {
     if [ -n "${ANDROID_KEYSTORE_KEYPASS_FILE:-}" ]; then
         key_pass="file:$ANDROID_KEYSTORE_KEYPASS_FILE"
     fi
-    "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" sign \
+    "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" sign \
         --ks "$keystore" \
         --ks-key-alias "$alias" \
         --ks-pass "$ks_pass" \
