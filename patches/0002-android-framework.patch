@@ -47,10 +47,10 @@ index 1e790b7..1ddc4f3 100644
          platform/osx/osxaudiodriver.mm
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.cpp b/framework/audio/driver/platform/android/androidaudiodriver.cpp
 new file mode 100644
-index 0000000..e777b0f
+index 0000000..e3190d8
 --- /dev/null
 +++ b/framework/audio/driver/platform/android/androidaudiodriver.cpp
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,213 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-CLA-applies
@@ -184,6 +184,7 @@ index 0000000..e777b0f
 +    }
 +
 +    m_opened = true;
++
 +    LOGI() << "AAudio stream opened: " << m_activeSpec.output.dump();
 +    return true;
 +}
@@ -263,7 +264,6 @@ index 0000000..e777b0f
 +    LOGE() << "AAudio stream error: " << AAudio_convertResultToText(error);
 +    MSAUDIO_WARN("stream error: %s", AAudio_convertResultToText(error));
 +}
-\ No newline at end of file
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.h b/framework/audio/driver/platform/android/androidaudiodriver.h
 new file mode 100644
 index 0000000..4ea4f19
