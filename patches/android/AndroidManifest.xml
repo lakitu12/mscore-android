@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.qtproject.example"
+    package="me.lakitu.musescore"
     android:installLocation="auto"
     android:versionCode="40707"
     android:versionName="4.7.7">

@@ -2,6 +2,11 @@
 
 [![Build Android APK](https://github.com/lakitu12/mscore-android/actions/workflows/build.yml/badge.svg)](https://github.com/lakitu12/mscore-android/actions/workflows/build.yml)
 
+> **非官方项目。** 这是社区独立维护的移植，与 MuseScore 项目、MuseScore Limited
+> （Muse Group）没有隶属关系，也没有获得其授权、赞助或支持。MuseScore 的名称与图标
+> 归各自所有者，官方 Android 版本与支持渠道请以 [musescore.org](https://musescore.org) 为准。
+> 使用本移植遇到的问题请提到本仓库的 Issue，不要联系官方支持。
+
 把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.7 的排谱与播放引擎交叉编译到 Android，
 并为触屏重写应用壳。
 
@@ -70,6 +75,9 @@ PDF / PNG / SVG 导出、AAudio 播放、MIDI 输入输出、70 种界面语言�
 ```bash
 adb install -r MuseScoreStudio-android-arm64.apk
 ```
+
+APK 的包名是 `me.lakitu.musescore`。更早的预览版用的是 `org.qtproject.example.mscore`，
+Android 会把两者当成不同的应用，旧包不会被覆盖，也不会自动卸载。
 
 APK 用 CI 现场生成的 debug keystore 签名。它和官方 MuseScore 应用、以及自己本地构建出的包
 签名都不同，安装前如果装过其中任何一种，需要先卸载。

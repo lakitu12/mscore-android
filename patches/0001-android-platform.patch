@@ -121,13 +121,13 @@ index 428061d..ec81bf8 100644
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000..7d21f07
+index 0000000..ddf1d72
 --- /dev/null
 +++ b/android/AndroidManifest.xml
 @@ -0,0 +1,53 @@
 +<?xml version="1.0"?>
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-+    package="org.qtproject.example"
++    package="me.lakitu.musescore"
 +    android:installLocation="auto"
 +    android:versionCode="40707"
 +    android:versionName="4.7.7">
@@ -1356,7 +1356,7 @@ index 88fd5a9..6ee9fe4 100644
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
-index 8ec4563..e400e5a 100644
+index 8ec4563..62a8c6a 100644
 --- a/src/app/CMakeLists.txt
 +++ b/src/app/CMakeLists.txt
 @@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
@@ -1378,7 +1378,7 @@ index 8ec4563..e400e5a 100644
  )
  
  ###########################################
-@@ -447,6 +452,39 @@ elseif(OS_IS_WASM)
+@@ -447,6 +452,43 @@ elseif(OS_IS_WASM)
          COMMENT "Install js api..."
      )
  
@@ -1389,8 +1389,12 @@ index 8ec4563..e400e5a 100644
 +    # to be pulled in explicitly or the engine finds no Muse.* modules at all.
 +    qt_import_qml_plugins(MuseScoreStudio)
 +
-+    # Phone builds are locked to landscape: the application shell is laid out for
-+    # wide windows and a portrait phone is too narrow for the toolbars and panels.
++    # Qt derives the application id from the template manifest when the property
++    # is unset, which leaves the "org.qtproject.example" prefix on the store
++    # listing and in the data directory path. Use the project's own id instead.
++    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_PACKAGE_NAME
++        "me.lakitu.musescore")
++
 +    set_property(TARGET MuseScoreStudio PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
 +        "${PROJECT_SOURCE_DIR}/android")
 +
