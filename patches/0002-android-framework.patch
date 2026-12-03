@@ -2767,6 +2767,159 @@ index bbd6e60..48a9058 100644
  muse::io::path_t MuseSamplerConfiguration::defaultLibraryPath() const
  {
      return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
+diff --git a/framework/stubs/extensions/CMakeLists.txt b/framework/stubs/extensions/CMakeLists.txt
+index 73b033b..121bf74 100644
+--- a/framework/stubs/extensions/CMakeLists.txt
++++ b/framework/stubs/extensions/CMakeLists.txt
+@@ -23,6 +23,8 @@ muse_create_module(muse_extensions ALIAS muse::extensions STUB)
+ target_sources(muse_extensions PRIVATE
+     extensionsstubmodule.cpp
+     extensionsstubmodule.h
++    extensionsconfigurationstub.cpp
++    extensionsconfigurationstub.h
+     extensionsproviderstub.cpp
+     extensionsproviderstub.h
+ )
+diff --git a/framework/stubs/extensions/extensionsconfigurationstub.cpp b/framework/stubs/extensions/extensionsconfigurationstub.cpp
+new file mode 100644
+index 0000000..595ec9d
+--- /dev/null
++++ b/framework/stubs/extensions/extensionsconfigurationstub.cpp
+@@ -0,0 +1,66 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2021 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++#include "extensionsconfigurationstub.h"
++
++using namespace muse;
++using namespace muse::extensions;
++
++io::path_t ExtensionsConfigurationStub::defaultPath() const
++{
++    return {};
++}
++
++io::path_t ExtensionsConfigurationStub::userPath() const
++{
++    return {};
++}
++
++Ret ExtensionsConfigurationStub::setExtensionConfigs(const std::map<Uri, ExtensionConfig>&)
++{
++    return Ret();
++}
++
++std::map<Uri, ExtensionConfig> ExtensionsConfigurationStub::extensionConfigs() const
++{
++    return {};
++}
++
++io::path_t ExtensionsConfigurationStub::pluginsDefaultPath() const
++{
++    return {};
++}
++
++io::path_t ExtensionsConfigurationStub::pluginsUserPath() const
++{
++    return {};
++}
++
++void ExtensionsConfigurationStub::setUserPluginsPath(const io::path_t&)
++{
++}
++
++async::Channel<io::path_t> ExtensionsConfigurationStub::pluginsUserPathChanged() const
++{
++    static async::Channel<io::path_t> stub;
++    return stub;
++}
+diff --git a/framework/stubs/extensions/extensionsconfigurationstub.h b/framework/stubs/extensions/extensionsconfigurationstub.h
+new file mode 100644
+index 0000000..ae6bcb9
+--- /dev/null
++++ b/framework/stubs/extensions/extensionsconfigurationstub.h
+@@ -0,0 +1,42 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2021 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++#pragma once
++
++#include "extensions/iextensionsconfiguration.h"
++
++namespace muse::extensions {
++class ExtensionsConfigurationStub : public IExtensionsConfiguration
++{
++public:
++    io::path_t defaultPath() const override;
++    io::path_t userPath() const override;
++
++    Ret setExtensionConfigs(const std::map<Uri, ExtensionConfig>& configs) override;
++    std::map<Uri, ExtensionConfig> extensionConfigs() const override;
++
++    io::path_t pluginsDefaultPath() const override;
++    io::path_t pluginsUserPath() const override;
++    void setUserPluginsPath(const io::path_t& path) override;
++    async::Channel<io::path_t> pluginsUserPathChanged() const override;
++};
++}
+diff --git a/framework/stubs/extensions/extensionsstubmodule.cpp b/framework/stubs/extensions/extensionsstubmodule.cpp
+index d11613b..fa39cc0 100644
+--- a/framework/stubs/extensions/extensionsstubmodule.cpp
++++ b/framework/stubs/extensions/extensionsstubmodule.cpp
+@@ -22,6 +22,7 @@
+ #include "extensionsstubmodule.h"
+ 
+ #include "modularity/ioc.h"
++#include "extensionsconfigurationstub.h"
+ #include "extensionsproviderstub.h"
+ 
+ using namespace muse;
+@@ -37,6 +38,7 @@ std::string ExtensionsModule::moduleName() const
+ 
+ void ExtensionsModule::registerExports()
+ {
++    globalIoc()->registerExport<IExtensionsConfiguration>(moduleName(), new ExtensionsConfigurationStub());
+ }
+ 
+ IContextSetup* ExtensionsModule::newContext(const ContextPtr& ctx) const
 diff --git a/framework/stubs/midiremote/midiremotestub.cpp b/framework/stubs/midiremote/midiremotestub.cpp
 index 71ef0df..fea7ae5 100644
 --- a/framework/stubs/midiremote/midiremotestub.cpp
