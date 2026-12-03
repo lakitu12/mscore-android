@@ -5207,6 +5207,18 @@ index 30d25a0..60138c8 100644
              currentIndex: indexOfValue(audioDriverModel.bufferSize)
              model: audioDriverModel.bufferSizeList
  
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
+index 70e499c..0fcbda6 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
+@@ -40,6 +40,7 @@ BaseSection {
+     signal mouseZoomPrecisionChangeRequested(int zoomPrecision)
+ 
+     Row {
++        width: root.width
+         spacing: root.columnSpacing
+ 
+         ComboBoxWithTitle {
 diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
 index 9b0477c..04ffb6f 100644
 --- a/src/project/internal/projectactionscontroller.cpp
