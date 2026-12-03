@@ -108,16 +108,17 @@ jobs:
           sudo apt-get install -y -qq ninja-build libgl1 libegl1 libxkbcommon0 \
             libfontconfig1 libfreetype6 libdbus-1-3
 
-      - name: Generate debug keystore
+      - name: Restore signing keystore
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.MSCORE_SIGNING_KEYSTORE_B64 }}
+          SIGNING_STOREPASS: ${{ secrets.MSCORE_SIGNING_STOREPASS }}
+          SIGNING_KEYPASS: ${{ secrets.MSCORE_SIGNING_KEYPASS }}
         run: |
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing/mscore.jks"
+          printf '%s' "$SIGNING_STOREPASS" > "$RUNNER_TEMP/signing/storepass"
+          printf '%s' "$SIGNING_KEYPASS" > "$RUNNER_TEMP/signing/keypass"
+          chmod 600 "$RUNNER_TEMP/signing/"*
 
       - name: Build APK
         env:
@@ -125,6 +126,10 @@ jobs:
           # setup-android exports the NDK path from the runner image, which
           # points at an NDK that free-disk-space removed.
           ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          ANDROID_KEYSTORE: ${{ runner.temp }}/signing/mscore.jks
+          ANDROID_KEYSTORE_ALIAS: ra5zdbttgyuted6qu3uw
+          ANDROID_KEYSTORE_STOREPASS_FILE: ${{ runner.temp }}/signing/storepass
+          ANDROID_KEYSTORE_KEYPASS_FILE: ${{ runner.temp }}/signing/keypass
         run: bash scripts/build.sh all
 
       - name: Checksum

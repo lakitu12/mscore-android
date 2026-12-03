@@ -9,7 +9,7 @@
 #   bash scripts/build.sh locale     # compile translations (.qm) for the APK
 #   bash scripts/build.sh configure  # cmake configure
 #   bash scripts/build.sh build      # ninja build -> APK
-#   bash scripts/build.sh sign       # sign the APK with the debug key
+#   bash scripts/build.sh sign       # sign the APK (debug key unless ANDROID_KEYSTORE* is set)
 #   bash scripts/build.sh all        # deps + patch + configure + build + sign
 set -euo pipefail
 
@@ -168,9 +168,21 @@ step_sign() {
     local unsigned="$BUILD_DIR/src/app/android-build/build/outputs/apk/release/android-build-release-unsigned.apk"
     local signed="$ROOT/out/MuseScoreStudio-android-$ARCH.apk"
     mkdir -p "$ROOT/out"
+    local keystore="${ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
+    local alias="${ANDROID_KEYSTORE_ALIAS:-androiddebugkey}"
+    local ks_pass="pass:android"
+    local key_pass="pass:android"
+    if [ -n "${ANDROID_KEYSTORE_STOREPASS_FILE:-}" ]; then
+        ks_pass="file:$ANDROID_KEYSTORE_STOREPASS_FILE"
+    fi
+    if [ -n "${ANDROID_KEYSTORE_KEYPASS_FILE:-}" ]; then
+        key_pass="file:$ANDROID_KEYSTORE_KEYPASS_FILE"
+    fi
     "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" sign \
-        --ks "${ANDROID_DEBUG_KEYSTORE:-$HOME/.android/debug.keystore}" \
-        --ks-pass pass:android --key-pass pass:android \
+        --ks "$keystore" \
+        --ks-key-alias "$alias" \
+        --ks-pass "$ks_pass" \
+        --key-pass "$key_pass" \
         --out "$signed" "$unsigned"
     echo "APK: $signed"
 }

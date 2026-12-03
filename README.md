@@ -59,7 +59,6 @@ PDF / PNG / SVG 导出、AAudio 播放、MIDI 输入输出、70 种界面语言�
 - 面板抽屉一次只显示一个面板，分隔线不能拖动
 - MIDI 输入输出已可用，但设备下拉列表尚未在接了 MIDI 外设的真机上确认设备名
 - 音频输入的设备选择与延迟调优未做
-- APK 用 debug keystore 签名，仅供试装
 - 上游的简体中文翻译本身还不完整：谱面工具栏的 Parts / Automation、偏好设置的
   Automatic updates 一节等少数条目仍显示英文（桌面版同样如此），与本移植无关
 
@@ -79,8 +78,8 @@ adb install -r MuseScoreStudio-android-arm64.apk
 APK 的包名是 `me.lakitu.musescore`。更早的预览版用的是 `org.qtproject.example.mscore`，
 Android 会把两者当成不同的应用，旧包不会被覆盖，也不会自动卸载。
 
-APK 用 CI 现场生成的 debug keystore 签名。它和官方 MuseScore 应用、以及自己本地构建出的包
-签名都不同，安装前如果装过其中任何一种，需要先卸载。
+APK 由本仓库用固定的自签名证书（CN=lakitu）签名。它和官方 MuseScore 应用的签名不同，
+安装前如果装过官方版或更早的预览版，需要先卸载。
 
 ## 构建
 
