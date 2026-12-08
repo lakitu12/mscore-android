@@ -89,6 +89,13 @@ step_patch() {
 #  - MUSE_MODULE_DOCKWINDOW=ON: the app shell links muse::dockwindow_qml
 #  - MUSE_MODULE_NETWORK/CLOUD=ON: the QML of the Scores page references cloud
 #    types unconditionally
+#  - MUSE_MODULE_ACTIONS_SUPPORT=OFF: upstream is removing the old actions
+#    layer. In the current upstream state the ui module no longer compiles its
+#    UiActionsRegister (the config header is not included there any more) while
+#    AbstractMenuModel still dereferences it, so every menu model would crash.
+#    Turning the whole support off is what upstream's own default does since
+#    "remove actions. step 1"; passing it explicitly keeps an older build tree
+#    from quietly reusing a cached ON.
 #
 # The Android app has no writable share/locale directory, so the translations
 # are linked into the binary as Qt resources. lrelease runs on the host (the
@@ -145,6 +152,7 @@ step_configure() {
         -DMUE_DOWNLOAD_SOUNDFONT=OFF \
         -DMUSE_COMPILE_USE_UNITY=ON \
         -DMUE_ENABLE_UNIT_TESTS=OFF \
+        -DMUSE_MODULE_ACTIONS_SUPPORT=OFF \
         -DMUSE_MODULE_AUDIO_EXPORT=OFF \
         -DMUSE_MODULE_DRAW_USE_QTTEXTDRAW=ON \
         -DMUSE_MODULE_DOCKWINDOW=ON \

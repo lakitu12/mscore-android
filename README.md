@@ -7,7 +7,7 @@
 > 归各自所有者，官方 Android 版本与支持渠道请以 [musescore.org](https://musescore.org) 为准。
 > 使用本移植遇到的问题请提到本仓库的 Issue，不要联系官方支持。
 
-把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.7 的排谱与播放引擎交叉编译到 Android，
+把 [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.8 的排谱与播放引擎交叉编译到 Android，
 并为触屏重写应用壳。
 
 可以直接安装的 APK 在 [Releases](../../releases)：`arm64` 版给手机，`x86_64` 版给模拟器或 waydroid。

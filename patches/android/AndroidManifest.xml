@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="me.lakitu.musescore"
     android:installLocation="auto"
-    android:versionCode="40707"
-    android:versionName="4.7.7">
+    android:versionCode="40708"
+    android:versionName="4.7.8">
     <!-- %%INSERT_PERMISSIONS -->
     <!-- %%INSERT_FEATURES -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

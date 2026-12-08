@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8c6970c..d588472 100644
+index 8c6970c608..d588472e75 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -230,7 +230,11 @@ endif(MUE_DOWNLOAD_SOUNDFONT)
@@ -25,7 +25,7 @@ index 8c6970c..d588472 100644
  
  
 diff --git a/SetupConfigure.cmake b/SetupConfigure.cmake
-index 428061d..ec81bf8 100644
+index 428061d792..ec81bf80bd 100644
 --- a/SetupConfigure.cmake
 +++ b/SetupConfigure.cmake
 @@ -198,6 +198,90 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
@@ -121,7 +121,7 @@ index 428061d..ec81bf8 100644
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000..cb1a222
+index 0000000000..1e4f2c68d9
 --- /dev/null
 +++ b/android/AndroidManifest.xml
 @@ -0,0 +1,60 @@
@@ -129,8 +129,8 @@ index 0000000..cb1a222
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +    package="me.lakitu.musescore"
 +    android:installLocation="auto"
-+    android:versionCode="40707"
-+    android:versionName="4.7.7">
++    android:versionCode="40708"
++    android:versionName="4.7.8">
 +    <!-- %%INSERT_PERMISSIONS -->
 +    <!-- %%INSERT_FEATURES -->
 +    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -941,7 +941,7 @@ Hc-jL100001
 
 diff --git a/android/src/org/musescore/android/MidiBridge.java b/android/src/org/musescore/android/MidiBridge.java
 new file mode 100644
-index 0000000..85dbf5c
+index 0000000000..85dbf5cd04
 --- /dev/null
 +++ b/android/src/org/musescore/android/MidiBridge.java
 @@ -0,0 +1,132 @@
@@ -1080,7 +1080,7 @@ index 0000000..85dbf5c
 \ No newline at end of file
 diff --git a/android/src/org/musescore/android/PlaybackForegroundService.java b/android/src/org/musescore/android/PlaybackForegroundService.java
 new file mode 100644
-index 0000000..abf7e68
+index 0000000000..abf7e688fc
 --- /dev/null
 +++ b/android/src/org/musescore/android/PlaybackForegroundService.java
 @@ -0,0 +1,128 @@
@@ -1214,7 +1214,7 @@ index 0000000..abf7e68
 +}
 diff --git a/buildscripts/cmake/SetupAndroidDependencies.cmake b/buildscripts/cmake/SetupAndroidDependencies.cmake
 new file mode 100644
-index 0000000..6c0a81a
+index 0000000000..6c0a81a69b
 --- /dev/null
 +++ b/buildscripts/cmake/SetupAndroidDependencies.cmake
 @@ -0,0 +1,262 @@
@@ -1482,7 +1482,7 @@ index 0000000..6c0a81a
 +message(STATUS "[android deps] done")
 \ No newline at end of file
 diff --git a/share/locale/musescore_zh_CN.ts b/share/locale/musescore_zh_CN.ts
-index 88fd5a9..6ee9fe4 100644
+index 88fd5a9d16..6ee9fe42bb 100644
 --- a/share/locale/musescore_zh_CN.ts
 +++ b/share/locale/musescore_zh_CN.ts
 @@ -5375,6 +5375,10 @@ followed by dashes</source>
@@ -1497,7 +1497,7 @@ index 88fd5a9..6ee9fe4 100644
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
-index 8ec4563..c64bab3 100644
+index 8ec4563c47..c64bab3443 100644
 --- a/src/app/CMakeLists.txt
 +++ b/src/app/CMakeLists.txt
 @@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
@@ -1569,10 +1569,10 @@ index 8ec4563..c64bab3 100644
      message(FATAL_ERROR "Unsupported Platform: ${CMAKE_HOST_SYSTEM_NAME}")
  endif()
 diff --git a/src/app/main.cpp b/src/app/main.cpp
-index 93199b9..3721b60 100644
+index 93199b9127..3bd5a53af8 100644
 --- a/src/app/main.cpp
 +++ b/src/app/main.cpp
-@@ -36,6 +36,23 @@
+@@ -36,6 +36,43 @@
  
  #include "log.h"
  
@@ -1589,6 +1589,26 @@ index 93199b9..3721b60 100644
 +
 +#define MU_ANDROID_LOGD(tag, msg) __android_log_print(ANDROID_LOG_DEBUG, "MUSESCORE", "%s: %s", tag, msg)
 +#define MU_STAGE(name) MU_ANDROID_LOGD("stage", name)
++
++//! NOTE qDebug/qWarning (and therefore every QML binding error) write to stderr
++//! on Android, which logcat does not pick up. Route Qt messages to logcat so a
++//! broken QML delegate or a missing service is visible next to the native logs.
++static void androidMessageHandler(QtMsgType type, const QMessageLogContext& context, const QString& message)
++{
++    Q_UNUSED(context);
++
++    int priority = ANDROID_LOG_DEBUG;
++    switch (type) {
++    case QtInfoMsg: priority = ANDROID_LOG_INFO; break;
++    case QtWarningMsg: priority = ANDROID_LOG_WARN; break;
++    case QtCriticalMsg: priority = ANDROID_LOG_ERROR; break;
++    case QtFatalMsg: priority = ANDROID_LOG_FATAL; break;
++    case QtDebugMsg: [[fallthrough]];
++    default: priority = ANDROID_LOG_DEBUG; break;
++    }
++
++    __android_log_print(priority, "QtMsg", "%s", message.toUtf8().constData());
++}
 +#else
 +#define MU_STAGE(name) do { } while (0)
 +#endif
@@ -1596,7 +1616,7 @@ index 93199b9..3721b60 100644
  // C++20 check
  // #include <concepts>
  // #include <type_traits>
-@@ -44,6 +61,135 @@
+@@ -44,6 +81,135 @@
  // ========================
  
  #ifndef MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT
@@ -1732,7 +1752,7 @@ index 93199b9..3721b60 100644
  static void crashCallback(int signum)
  {
      const char* signame = "UNKNOWN SIGNAME";
-@@ -62,6 +208,7 @@ static void crashCallback(int signum)
+@@ -62,6 +228,7 @@ static void crashCallback(int signum)
      exit(EXIT_FAILURE);
  }
  
@@ -1740,7 +1760,7 @@ index 93199b9..3721b60 100644
  #endif
  
  static void app_init_qrc()
-@@ -76,9 +223,23 @@ static void app_init_qrc()
+@@ -76,9 +243,25 @@ static void app_init_qrc()
  int main(int argc, char** argv)
  {
  #ifndef MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT
@@ -1756,6 +1776,8 @@ index 93199b9..3721b60 100644
 +    sigaction(SIGILL, &action, nullptr);
 +    sigaction(SIGFPE, &action, nullptr);
 +    sigaction(SIGABRT, &action, nullptr);
++
++    qInstallMessageHandler(androidMessageHandler);
 +#else
      signal(SIGSEGV, crashCallback);
      signal(SIGILL, crashCallback);
@@ -1764,7 +1786,7 @@ index 93199b9..3721b60 100644
  #endif
  
      // ====================================================
-@@ -87,7 +248,9 @@ int main(int argc, char** argv)
+@@ -87,7 +270,9 @@ int main(int argc, char** argv)
  
      app_init_qrc();
  
@@ -1774,7 +1796,7 @@ index 93199b9..3721b60 100644
      qputenv("QML_DISABLE_DISK_CACHE", "true");
  
      // HACK: Workaround for crash #28840. This disables the incremental GC
-@@ -99,7 +262,7 @@ int main(int argc, char** argv)
+@@ -99,7 +284,7 @@ int main(int argc, char** argv)
          qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
      }
  
@@ -1783,7 +1805,7 @@ index 93199b9..3721b60 100644
      if (qEnvironmentVariable("MU_QT_QPA_PLATFORM") != "offscreen") {
          qputenv("QT_QPA_PLATFORMTHEME", "gtk3");
      }
-@@ -190,16 +353,22 @@ int main(int argc, char** argv)
+@@ -190,16 +375,22 @@ int main(int argc, char** argv)
  
      std::shared_ptr<muse::IApplication> app;
      QMetaObject::invokeMethod(qapp, [qapp, &app, &opt]() {
@@ -1806,7 +1828,7 @@ index 93199b9..3721b60 100644
  
  #ifndef QT_NO_SSL
                  LOGI() << QString("SSL Info: supported: %1, build: %2, runtime: %3, active backend: %4, available backends: %5")
-@@ -216,6 +385,7 @@ int main(int argc, char** argv)
+@@ -216,6 +407,7 @@ int main(int argc, char** argv)
      // ====================================================
      // Run main loop
      // ====================================================
@@ -1815,7 +1837,7 @@ index 93199b9..3721b60 100644
  
      // ====================================================
 diff --git a/src/appshell/internal/appshellcommandscontroller.cpp b/src/appshell/internal/appshellcommandscontroller.cpp
-index 55b85ce..586d403 100644
+index 55b85ce392..586d4030bb 100644
 --- a/src/appshell/internal/appshellcommandscontroller.cpp
 +++ b/src/appshell/internal/appshellcommandscontroller.cpp
 @@ -318,7 +318,7 @@ void AppshellCommandsController::doQuit(bool isAllInstances, const muse::io::pat
@@ -1828,7 +1850,7 @@ index 55b85ce..586d403 100644
  #else
              platformInteractive()->openUrl(QUrl::fromLocalFile(installerPath.toQString()));
 diff --git a/src/appshell/internal/startupscenario.cpp b/src/appshell/internal/startupscenario.cpp
-index 862a0b8..51cdd7f 100644
+index 862a0b881c..51cdd7fc19 100644
 --- a/src/appshell/internal/startupscenario.cpp
 +++ b/src/appshell/internal/startupscenario.cpp
 @@ -236,10 +236,16 @@ void StartupScenario::showStartupDialogsIfNeed(StartupModeType modeType)
@@ -1871,7 +1893,7 @@ index 862a0b8..51cdd7f 100644
  
  void StartupScenario::checkAndShowMuseSamplerStatusIfNeed()
 diff --git a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
-index a075fbf..a1d0028 100644
+index a075fbf02f..a1d0028319 100644
 --- a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
 +++ b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
 @@ -126,6 +126,28 @@ elseif(OS_IS_LIN OR OS_IS_FREEBSD)
@@ -1904,7 +1926,7 @@ index a075fbf..a1d0028 100644
      message(FATAL_ERROR "Unsupported OS")
  endif()
 diff --git a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
-index af99832..118acfd 100644
+index af99832f8c..118acfd757 100644
 --- a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
 +++ b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
 @@ -135,16 +135,26 @@ DockPage {
@@ -1937,7 +1959,7 @@ index af99832..118acfd 100644
  
      Component {
 diff --git a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
-index 50f18bd..1b7618d 100644
+index 50f18bd06e..1b7618dc5b 100644
 --- a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
 +++ b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
 @@ -90,7 +90,12 @@ DockPage {
@@ -1955,7 +1977,7 @@ index 50f18bd..1b7618d 100644
      readonly property int horizontalPanelMinHeight: 100
      readonly property int horizontalPanelMaxHeight: 520
 diff --git a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
-index fb476f6..63f8a03 100644
+index fb476f635a..63f8a03461 100644
 --- a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
 +++ b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
 @@ -81,6 +81,8 @@ public:
@@ -1978,7 +2000,7 @@ index fb476f6..63f8a03 100644
  
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
 new file mode 100644
-index 0000000..e8f5394
+index 0000000000..e8f539446d
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
 @@ -0,0 +1,141 @@
@@ -2125,7 +2147,7 @@ index 0000000..e8f5394
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
 new file mode 100644
-index 0000000..7f6eb52
+index 0000000000..7f6eb527ef
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
 @@ -0,0 +1,45 @@
@@ -2177,7 +2199,7 @@ index 0000000..7f6eb52
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
 new file mode 100644
-index 0000000..80a37bf
+index 0000000000..80a37bf024
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
 @@ -0,0 +1,65 @@
@@ -2248,7 +2270,7 @@ index 0000000..80a37bf
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
 new file mode 100644
-index 0000000..84b1ccf
+index 0000000000..84b1ccfdaf
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
 @@ -0,0 +1,62 @@
@@ -2316,7 +2338,7 @@ index 0000000..84b1ccf
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
 new file mode 100644
-index 0000000..8b210dc
+index 0000000000..8b210dc3a9
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
 @@ -0,0 +1,112 @@
@@ -2435,7 +2457,7 @@ index 0000000..8b210dc
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
 new file mode 100644
-index 0000000..1f6ef13
+index 0000000000..1f6ef1381a
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
 @@ -0,0 +1,48 @@
@@ -2490,7 +2512,7 @@ index 0000000..1f6ef13
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
 new file mode 100644
-index 0000000..e633eb3
+index 0000000000..e633eb3c64
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
 @@ -0,0 +1,246 @@
@@ -2743,7 +2765,7 @@ index 0000000..e633eb3
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
 new file mode 100644
-index 0000000..9c329dd
+index 0000000000..9c329dd65e
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
 @@ -0,0 +1,304 @@
@@ -3054,7 +3076,7 @@ index 0000000..9c329dd
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
 new file mode 100644
-index 0000000..8ea74b5
+index 0000000000..8ea74b5b5d
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
 @@ -0,0 +1,57 @@
@@ -3118,7 +3140,7 @@ index 0000000..8ea74b5
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
 new file mode 100644
-index 0000000..339b69d
+index 0000000000..339b69d139
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
 @@ -0,0 +1,202 @@
@@ -3327,7 +3349,7 @@ index 0000000..339b69d
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
 new file mode 100644
-index 0000000..d051ade
+index 0000000000..d051ade28f
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
 @@ -0,0 +1,290 @@
@@ -3624,7 +3646,7 @@ index 0000000..d051ade
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
 new file mode 100644
-index 0000000..52727ed
+index 0000000000..52727ed402
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
 @@ -0,0 +1,78 @@
@@ -3708,7 +3730,7 @@ index 0000000..52727ed
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
 new file mode 100644
-index 0000000..c96c50a
+index 0000000000..c96c50af08
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
 @@ -0,0 +1,129 @@
@@ -3844,7 +3866,7 @@ index 0000000..c96c50a
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
 new file mode 100644
-index 0000000..b72a3f4
+index 0000000000..b72a3f4a86
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
 @@ -0,0 +1,99 @@
@@ -3950,7 +3972,7 @@ index 0000000..b72a3f4
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
 new file mode 100644
-index 0000000..417600d
+index 0000000000..417600d55c
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
 @@ -0,0 +1,61 @@
@@ -4017,10 +4039,10 @@ index 0000000..417600d
 +}
 \ No newline at end of file
 diff --git a/src/engraving/dom/masterscore.cpp b/src/engraving/dom/masterscore.cpp
-index 1b1a3f8..f649a1a 100644
+index 6fe9b9b388..ad6295b8ad 100644
 --- a/src/engraving/dom/masterscore.cpp
 +++ b/src/engraving/dom/masterscore.cpp
-@@ -79,7 +79,7 @@ MasterScore::MasterScore(const muse::modularity::ContextPtr& iocCtx, std::weak_p
+@@ -78,7 +78,7 @@ MasterScore::MasterScore(const muse::modularity::ContextPtr& iocCtx, std::weak_p
      metaTags().insert({ u"platform", u"Microsoft Windows" });
  #elif defined(Q_OS_MAC)
      metaTags().insert({ u"platform", u"Apple Macintosh" });
@@ -4030,10 +4052,10 @@ index 1b1a3f8..f649a1a 100644
  #else
      metaTags().insert({ u"platform", u"Unknown" });
 diff --git a/src/engraving/dom/note.cpp b/src/engraving/dom/note.cpp
-index d163c0c..9e80611 100644
+index e1cdac5956..84aa9ce547 100644
 --- a/src/engraving/dom/note.cpp
 +++ b/src/engraving/dom/note.cpp
-@@ -2637,6 +2637,13 @@ void Note::setHeadGroup(NoteHeadGroup val)
+@@ -2634,6 +2634,13 @@ void Note::setHeadGroup(NoteHeadGroup val)
  int Note::ottaveCapoFret() const
  {
      const Chord* ch = chord();
@@ -4048,7 +4070,7 @@ index d163c0c..9e80611 100644
      const Staff* staff = this->staff();
  
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
-index acb57ee..72c48b4 100644
+index acb57ee4e1..72c48b46e8 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
 +++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
 @@ -21,6 +21,7 @@
@@ -4206,7 +4228,7 @@ index acb57ee..72c48b4 100644
 +    }
  }
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
-index cb5a39a..c7cc94d 100644
+index cb5a39ad16..c7cc94dad7 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
 +++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
 @@ -36,6 +36,11 @@ Item {
@@ -4233,7 +4255,7 @@ index cb5a39a..c7cc94d 100644
  
              onDoubleClicked: {
 diff --git a/src/musesounds/internal/musesoundsconfiguration.cpp b/src/musesounds/internal/musesoundsconfiguration.cpp
-index 4354a61..f9a2066 100644
+index d2827d0167..5ae79c666b 100644
 --- a/src/musesounds/internal/musesoundsconfiguration.cpp
 +++ b/src/musesounds/internal/musesoundsconfiguration.cpp
 @@ -47,7 +47,7 @@ static QString osCode()
@@ -4246,7 +4268,7 @@ index 4354a61..f9a2066 100644
  #else
      UNREACHABLE;
 diff --git a/src/notation/internal/engravingfontscontroller.cpp b/src/notation/internal/engravingfontscontroller.cpp
-index 5c17775..c01ba67 100644
+index 5c177755d6..c01ba67b62 100644
 --- a/src/notation/internal/engravingfontscontroller.cpp
 +++ b/src/notation/internal/engravingfontscontroller.cpp
 @@ -57,10 +57,14 @@ void EngravingFontsController::scanAllDirectories() const
@@ -4266,10 +4288,10 @@ index 5c17775..c01ba67 100644
  
      // The first location is the user-wide location, so we should iterate in reverse order so that
 diff --git a/src/notation/internal/notationactioncontroller.cpp b/src/notation/internal/notationactioncontroller.cpp
-index f3e0f9f..c4e0ba2 100644
+index 18b605e476..643359da27 100644
 --- a/src/notation/internal/notationactioncontroller.cpp
 +++ b/src/notation/internal/notationactioncontroller.cpp
-@@ -28,6 +28,7 @@
+@@ -29,6 +29,7 @@
  
  #include "engraving/dom/harmony.h"
  #include "engraving/dom/masterscore.h"
@@ -4277,7 +4299,7 @@ index f3e0f9f..c4e0ba2 100644
  #include "engraving/dom/note.h"
  #include "engraving/dom/chord.h"
  #include "engraving/dom/text.h"
-@@ -97,6 +98,7 @@ void NotationActionController::init()
+@@ -96,6 +97,7 @@ void NotationActionController::init()
  
      // editing commands
      registerCommand<CopyCommand>(&Controller::copySelection);
@@ -4285,7 +4307,7 @@ index f3e0f9f..c4e0ba2 100644
      registerCommand<CopyPasteSwapCommand>(&Controller::copyPasteSwap);
      registerCommand<CopyLyricsCommand>(&Controller::copyLyrics);
      registerCommand<CutCommand>(&Controller::cutSelection);
-@@ -642,6 +644,35 @@ muse::Ret NotationActionController::copySelection()
+@@ -588,6 +590,35 @@ muse::Ret NotationActionController::copySelection()
      return muse::make_ok();
  }
  
@@ -4322,10 +4344,10 @@ index f3e0f9f..c4e0ba2 100644
  {
      return select(command.target, command.playMode);
 diff --git a/src/notation/internal/notationactioncontroller.h b/src/notation/internal/notationactioncontroller.h
-index b0a9fb6..1376ef5 100644
+index d9b281a28c..7fd9ac1300 100644
 --- a/src/notation/internal/notationactioncontroller.h
 +++ b/src/notation/internal/notationactioncontroller.h
-@@ -148,6 +148,7 @@ private:
+@@ -146,6 +146,7 @@ private:
      muse::Ret undo();
      muse::Ret redo();
      muse::Ret copySelection();
@@ -4334,10 +4356,10 @@ index b0a9fb6..1376ef5 100644
      muse::Ret copyPasteSwap();
      muse::Ret copyLyrics();
 diff --git a/src/notation/internal/notationcommandsregister.cpp b/src/notation/internal/notationcommandsregister.cpp
-index 902086e..150ef53 100644
+index 92a6aea215..ef6812d413 100644
 --- a/src/notation/internal/notationcommandsregister.cpp
 +++ b/src/notation/internal/notationcommandsregister.cpp
-@@ -46,6 +46,7 @@ static const std::vector<CommandInfo> s_commandInfos = {
+@@ -35,6 +35,7 @@ static const std::vector<CommandInfo> s_commandInfos = {
      makeCommandInfo<UndoCommand>(),
      makeCommandInfo<RedoCommand>(),
      makeCommandInfo<CopyCommand>(),
@@ -4346,7 +4368,7 @@ index 902086e..150ef53 100644
      makeCommandInfo<CopyLyricsCommand>(),
      makeCommandInfo<CutCommand>(),
 diff --git a/src/notation/internal/notationcommandsstate.cpp b/src/notation/internal/notationcommandsstate.cpp
-index 023cf91..c61e6ac 100644
+index ee27478fb9..b80d76c88e 100644
 --- a/src/notation/internal/notationcommandsstate.cpp
 +++ b/src/notation/internal/notationcommandsstate.cpp
 @@ -47,6 +47,7 @@ static inline auto commands(const Map& m) -> std::vector<typename Map::key_type>
@@ -4358,10 +4380,10 @@ index 023cf91..c61e6ac 100644
      DeleteCommand::id,
      FlipCommand::id,
 diff --git a/src/notation/internal/notationconfiguration.cpp b/src/notation/internal/notationconfiguration.cpp
-index 7bc049d..7d28a22 100644
+index 10700c9961..6730cb6397 100644
 --- a/src/notation/internal/notationconfiguration.cpp
 +++ b/src/notation/internal/notationconfiguration.cpp
-@@ -249,7 +249,7 @@ void NotationConfiguration::init()
+@@ -142,7 +142,7 @@ void NotationConfiguration::init()
      if (!userStylesPath().empty()) {
          fileSystem()->makePath(userStylesPath());
  
@@ -4371,7 +4393,7 @@ index 7bc049d..7d28a22 100644
          // or link, which means it won't work on Linux because the global styles folder is inside
          // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
 diff --git a/src/notation/notationcommands.h b/src/notation/notationcommands.h
-index e8a4d64..5722002 100644
+index d3bc689e64..88212a8894 100644
 --- a/src/notation/notationcommands.h
 +++ b/src/notation/notationcommands.h
 @@ -70,6 +70,17 @@ struct CopyCommand {
@@ -4393,7 +4415,7 @@ index e8a4d64..5722002 100644
      cprop_decl id = Command("command://notation/copy-paste-swap");
      cprop_decl title = MnemonicString("action", "&Swap with clipboard");
 diff --git a/src/notationscene/internal/midiinputoutputcontroller.cpp b/src/notationscene/internal/midiinputoutputcontroller.cpp
-index cb34713..20836b6 100644
+index cb34713f5c..20836b62ee 100644
 --- a/src/notationscene/internal/midiinputoutputcontroller.cpp
 +++ b/src/notationscene/internal/midiinputoutputcontroller.cpp
 @@ -22,6 +22,10 @@
@@ -4426,8 +4448,24 @@ index cb34713..20836b6 100644
      if (notation) {
          notation->midiInput()->onMidiEventReceived(event);
      }
+diff --git a/src/notationscene/internal/qt/qtconvert.h b/src/notationscene/internal/qt/qtconvert.h
+index 7b7d785078..3cf1f0cee3 100644
+--- a/src/notationscene/internal/qt/qtconvert.h
++++ b/src/notationscene/internal/qt/qtconvert.h
+@@ -110,6 +110,11 @@ inline PointerEvent fromQtMouseEvent(const QMouseEvent* event)
+         break;
+     }
+     result.position = muse::PointF::fromQPointF(QPointF(event->position().toPoint()));
++    //! NOTE Qt reports a touch screen as a synthesized mouse event; the view needs
++    //! to tell them apart (a finger pans the canvas instead of dragging notes).
++    result.device = (event->source() == Qt::MouseEventSynthesizedBySystem)
++                    ? PointerEvent::Device::Touch
++                    : PointerEvent::Device::Mouse;
+     result.button = fromQtMouseButton(event->button());
+     result.buttons = fromQtMouseButtons(event->buttons());
+     result.modifiers = fromQtModifiers(event->modifiers());
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
-index 1e4cfe2..efdf238 100644
+index 475b988ccf..e5b1c94990 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
 @@ -49,6 +49,10 @@ FocusScope {
@@ -4450,7 +4488,7 @@ index 1e4cfe2..efdf238 100644
              navigationPanel.section: navSec
              navigationPanel.order: 1
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
-index f778de5..836164c 100644
+index f778de5cac..836164cc15 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
 @@ -23,6 +23,7 @@
@@ -4565,7 +4603,7 @@ index f778de5..836164c 100644
          id: customizeButton
  
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
-index 54eeb3b..276d3b7 100644
+index 54eeb3b4a9..276d3b7b6a 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
 @@ -30,6 +30,14 @@ Item {
@@ -4594,10 +4632,10 @@ index 54eeb3b..276d3b7 100644
              //! NOTE: bidirectional binding; C++ code should guard against loops
              scrollBarPosition: scrollBar.position
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-index b3c66fa..55de014 100644
+index 6b2cef20c5..7cae4bc99d 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-@@ -22,12 +22,20 @@
+@@ -22,6 +22,12 @@
  
  #include "abstractnotationpaintview.h"
  
@@ -4608,17 +4646,21 @@ index b3c66fa..55de014 100644
 +#endif
 +
  #include <QCursor>
- #include <QPainter>
- #include <QMimeData>
+ #include <QDrag>
+ #include <QGuiApplication>
+@@ -30,9 +36,11 @@
+ #include <QPixmap>
+ #include <QScreen>
+ #include <QtMath>
 +#include <QInputMethodEvent>
  
  #include "async/async.h"
  
 +#include "engraving/dom/chordrest.h"
+ #include "engraving/dom/mscore.h"
  #include "engraving/dom/score.h"
  #include "engraving/dom/shadownote.h"
- 
-@@ -74,6 +82,18 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
+@@ -93,6 +101,18 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
          m_autoScrollEnabled = true;
      });
  
@@ -4630,19 +4672,19 @@ index b3c66fa..55de014 100644
 +    m_longPressTimer.setSingleShot(true);
 +    connect(&m_longPressTimer, &QTimer::timeout, this, [this]() {
 +        m_longPressTriggered = true;
-+        showContextMenu(m_inputController->selectionType(), m_longPressPos);
++        showContextMenu(m_inputController->selectionType(), muse::PointF::fromQPointF(m_longPressPos));
 +    });
 +#endif
 +
      connect(&m_updatePlaybackCursorInterpolatedTimer, &QTimer::timeout, this, [this]() {
          updatePlaybackCursorInterpolated();
      });
-@@ -314,15 +334,40 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
-     });
+@@ -363,18 +383,41 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
  
      interaction->textEditingStarted().onNotify(this, [this]() {
+         updateTextCursorBlinking();
 +        m_textEditing = true;
-+
+ 
          setFlag(ItemAcceptsInputMethod, true);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -4662,8 +4704,9 @@ index b3c66fa..55de014 100644
      });
  
      interaction->textEditingEnded().onReceive(this, [this](const engraving::TextBase*) {
+         updateTextCursorBlinking();
 +        m_textEditing = false;
-+
+ 
          setFlag(ItemAcceptsInputMethod, false);
          setFocus(false); // Remove focus once so that the IME reloads the state
          forceFocusIn();
@@ -4678,7 +4721,7 @@ index b3c66fa..55de014 100644
      });
  
      interaction->dropChanged().onNotify(this, [this]() {
-@@ -617,6 +662,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
+@@ -698,6 +741,66 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
      updateLoopMarkers();
      updateShadowNoteVisibility();
      scheduleRedraw();
@@ -4745,7 +4788,7 @@ index b3c66fa..55de014 100644
  }
  
  void AbstractNotationPaintView::onShowItemRequested(const INotationInteraction::ShowItemRequest& request)
-@@ -1310,6 +1415,38 @@ void AbstractNotationPaintView::forceFocusIn()
+@@ -1266,6 +1369,40 @@ void AbstractNotationPaintView::forceFocusIn()
      forceActiveFocus();
  }
  
@@ -4768,7 +4811,8 @@ index b3c66fa..55de014 100644
 +    //! deliver, so preedit removal, undo grouping and text layout stay identical.
 +    QInputMethodEvent event;
 +    event.setCommitString(text);
-+    m_inputController->inputMethodEvent(&event);
++    InputMethodEvent viewEvent = fromQtInputMethodEvent(&event);
++    m_inputController->inputMethodEvent(viewEvent);
 +}
 +
 +void AbstractNotationPaintView::forwardImeKey(int key, int modifiers)
@@ -4778,13 +4822,14 @@ index b3c66fa..55de014 100644
 +    }
 +
 +    QKeyEvent event(QEvent::KeyPress, key, Qt::KeyboardModifiers(modifiers));
-+    m_inputController->keyPressEvent(&event);
++    KeyEvent viewEvent = fromQtKeyEvent(&event);
++    m_inputController->keyPressEvent(viewEvent);
 +}
 +
  void AbstractNotationPaintView::onContextMenuIsOpenChanged(bool open)
  {
      m_isContextMenuOpen = open;
-@@ -1325,6 +1462,14 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+@@ -1281,6 +1418,14 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
      TRACEFUNC;
      forceFocusIn();
  
@@ -4797,9 +4842,9 @@ index b3c66fa..55de014 100644
 +#endif
 +
      if (isInited()) {
-         m_inputController->mousePressEvent(event);
+         m_inputController->mousePressEvent(fromQtMouseEvent(event));
      }
-@@ -1333,6 +1478,11 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
+@@ -1289,6 +1434,11 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
  void AbstractNotationPaintView::mouseMoveEvent(QMouseEvent* event)
  {
      TRACEFUNC;
@@ -4809,9 +4854,9 @@ index b3c66fa..55de014 100644
 +    }
 +#endif
      if (isInited()) {
-         m_inputController->mouseMoveEvent(event);
+         m_inputController->mouseMoveEvent(fromQtMouseEvent(event));
      }
-@@ -1350,11 +1500,33 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
+@@ -1306,11 +1456,33 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
  
  void AbstractNotationPaintView::mouseReleaseEvent(QMouseEvent* event)
  {
@@ -4830,7 +4875,7 @@ index b3c66fa..55de014 100644
 +#endif
 +
      if (isInited()) {
-         m_inputController->mouseReleaseEvent(event);
+         m_inputController->mouseReleaseEvent(fromQtMouseEvent(event));
      }
  }
  
@@ -4845,28 +4890,11 @@ index b3c66fa..55de014 100644
  void AbstractNotationPaintView::hoverMoveEvent(QHoverEvent* event)
  {
      if (isInited()) {
-@@ -1444,11 +1616,13 @@ void AbstractNotationPaintView::inputMethodEvent(QInputMethodEvent* event)
- 
- QVariant AbstractNotationPaintView::inputMethodQuery(Qt::InputMethodQuery query) const
- {
-+    QVariant result;
-     if (isInited() && m_inputController->canHandleInputMethodQuery(query)) {
--        return m_inputController->inputMethodQuery(query);
-+        result = m_inputController->inputMethodQuery(query);
-+    } else {
-+        result = QQuickPaintedItem::inputMethodQuery(query);
-     }
--
--    return QQuickPaintedItem::inputMethodQuery(query);
-+    return result;
- }
- 
- void AbstractNotationPaintView::dragEnterEvent(QDragEnterEvent* event)
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-index f18493d..46254ba 100644
+index c7631705c9..d4e942b276 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-@@ -71,6 +71,12 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
+@@ -79,6 +79,12 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
  
      Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
  
@@ -4877,9 +4905,9 @@ index f18493d..46254ba 100644
 +    Q_PROPERTY(bool textEditing READ textEditing NOTIFY textEditingChanged)
 +
      muse::GlobalInject<INotationConfiguration> notationConfiguration;
+     muse::GlobalInject<INotationViewConfiguration> notationViewConfiguration;
      muse::GlobalInject<INotationSceneConfiguration> configuration;
-     muse::GlobalInject<engraving::IEngravingConfiguration> engravingConfiguration;
-@@ -96,6 +102,14 @@ public:
+@@ -106,6 +112,14 @@ public:
  
      Q_INVOKABLE void forceFocusIn();
  
@@ -4894,7 +4922,7 @@ index f18493d..46254ba 100644
      Q_INVOKABLE void onContextMenuIsOpenChanged(bool open);
      Q_INVOKABLE void onElementPopupIsOpenChanged(const PopupModelType& popupType = PopupModelType::TYPE_UNDEFINED);
  
-@@ -164,6 +178,8 @@ public:
+@@ -178,6 +192,8 @@ public:
      bool readonly() const;
      void setReadonly(bool readonly);
  
@@ -4903,7 +4931,7 @@ index f18493d..46254ba 100644
  signals:
      void showContextMenuRequested(int elementType, const QPointF& viewPos);
      void hideContextMenuRequested();
-@@ -188,6 +204,7 @@ signals:
+@@ -205,6 +221,7 @@ signals:
      void isMainViewChanged(bool isMainView);
  
      void readonlyChanged();
@@ -4911,7 +4939,7 @@ index f18493d..46254ba 100644
  
  protected:
      INotationPtr notation() const;
-@@ -241,6 +258,9 @@ private:
+@@ -258,6 +275,9 @@ private:
      void mouseMoveEvent(QMouseEvent* event) override;
      void mouseDoubleClickEvent(QMouseEvent* event) override;
      void mouseReleaseEvent(QMouseEvent* event) override;
@@ -4921,7 +4949,7 @@ index f18493d..46254ba 100644
      void hoverMoveEvent(QHoverEvent* event) override;
      void hoverLeaveEvent(QHoverEvent* event) override;
      bool event(QEvent* event) override;
-@@ -266,6 +286,11 @@ private:
+@@ -278,6 +298,11 @@ private:
  
      void onNoteInputStateChanged();
  
@@ -4931,17 +4959,18 @@ index f18493d..46254ba 100644
 +    void ensureNoteInputCursorVisible();
 +
      void onShowItemRequested(const INotationInteraction::ShowItemRequest& request);
+     void updateTextCursorBlinking();
  
-     void onPlayingChanged();
-@@ -308,12 +333,22 @@ private:
-     bool m_publishMode = false;
-     int m_lastAcceptedKey = -1;
+@@ -324,6 +349,7 @@ private:
+ 
+     QPointer<QDrag> m_outgoingDrag;
      bool m_isMainView = false;
 +    bool m_textEditing = false;
  
      bool m_autoScrollEnabled = true;
      bool m_isAutomaticallyPanEnabled = false;
-     bool m_isSmoothPanningEnabled = false;
+@@ -331,6 +357,15 @@ private:
+     muse::Timer m_textCursorBlinkTimer { std::chrono::milliseconds(500) };
      QTimer m_enableAutoScrollTimer;
  
 +#if defined(Q_OS_ANDROID)
@@ -4957,7 +4986,7 @@ index f18493d..46254ba 100644
      bool m_isContextMenuOpen = false;
  
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
-index 5367ca8..72af5ba 100644
+index 5367ca8e4d..72af5bacd9 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 @@ -34,9 +34,12 @@ Rectangle {
@@ -4975,7 +5004,7 @@ index 5367ca8..72af5ba 100644
          name: "NotationViewTabs"
          enabled: root.enabled && root.visible
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
-index 8505edb..f149033 100644
+index 1da2e3e58c..7aa2d03beb 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
 @@ -118,6 +118,7 @@ MenuItemList NotationContextMenuModel::makeDefaultCopyPasteItems()
@@ -4987,12 +5016,12 @@ index 8505edb..f149033 100644
          makeMenuItem(CopyPasteSwapCommand::id),
          makeMenuItem(DeleteCommand::id),
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-index 9b51db6..c4f9bbc 100644
+index fecd218751..ac0c1bcffd 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-@@ -55,6 +55,15 @@
+@@ -57,6 +57,15 @@
+ using namespace muse;
  using namespace muse::rcommand;
- using namespace mu;
  using namespace mu::notation;
 +
 +//! NOTE A phone has one pointer and no hover: in note input mode a press has to
@@ -5006,13 +5035,13 @@ index 9b51db6..c4f9bbc 100644
  using namespace mu::engraving;
  
  static constexpr int PIXELSSTEPSFACTOR = 5;
-@@ -672,6 +681,13 @@ void NotationViewInputController::mousePressEvent(QMouseEvent* event)
+@@ -669,6 +678,13 @@ void NotationViewInputController::mousePressEvent(const PointerEvent& event)
  
      // note enter mode
      if (m_view->isNoteEnterMode()) {
 +        //! NOTE On a touch screen the same press both puts a note and scrolls the
 +        //! canvas: wait for the release, a tap puts the note, a drag pans.
-+        if (NOTE_INPUT_TAP_ON_RELEASE && event->button() == Qt::LeftButton) {
++        if (NOTE_INPUT_TAP_ON_RELEASE && event.button == engraving::LeftButton) {
 +            m_mouseDownInfo.dragAction = MouseDownInfo::NoteInputTapPending;
 +            return;
 +        }
@@ -5020,41 +5049,41 @@ index 9b51db6..c4f9bbc 100644
          handleClickInNoteInputMode(event);
          return;
      }
-@@ -750,19 +766,23 @@ void NotationViewInputController::handleClickInNoteInputMode(QMouseEvent* event)
-         query.set("pos_y", muse::Val(logicPos.y()));
-         commandDispatcher()->dispatch(query);
+@@ -744,19 +760,23 @@ void NotationViewInputController::handleClickInNoteInputMode(const PointerEvent&
+         m_ignoreNextMouseContextMenuEvent = true;
+         commandDispatcher()->dispatch(ScreenRemoveNoteCommand { logicPos.x(), logicPos.y() });
      } else {
--        const Qt::KeyboardModifiers keyState = event->modifiers();
--        const bool replace = keyState & Qt::ShiftModifier;
--        const bool insert = keyState & Qt::ControlModifier;
+-        const engraving::KeyboardModifiers keyState = event.modifiers;
+-        const bool replace = keyState & engraving::ShiftModifier;
+-        const bool insert = keyState & engraving::ControlModifier;
 -
--        muse::rcommand::CommandQuery query(SCREEN_PUT_NOTE_COMMAND);
--        query.set("pos_x", muse::Val(logicPos.x()));
--        query.set("pos_y", muse::Val(logicPos.y()));
--        query.set("replace", replace);
--        query.set("insert", insert);
--        commandDispatcher()->dispatch(query);
-+        putNoteAt(logicPos, event->modifiers());
+-        commandDispatcher()->dispatch(ScreenPutNoteCommand {
+-            logicPos.x(),
+-            logicPos.y(),
+-            replace,
+-            insert
+-        });
++        putNoteAt(logicPos, event.modifiers);
      }
  }
  
-+void NotationViewInputController::putNoteAt(const muse::PointF& logicPos, Qt::KeyboardModifiers keyState)
++void NotationViewInputController::putNoteAt(const muse::PointF& logicPos, engraving::KeyboardModifiers keyState)
 +{
-+    const bool replace = keyState & Qt::ShiftModifier;
-+    const bool insert = keyState & Qt::ControlModifier;
++    const bool replace = keyState & engraving::ShiftModifier;
++    const bool insert = keyState & engraving::ControlModifier;
 +
-+    muse::rcommand::CommandQuery query(SCREEN_PUT_NOTE_COMMAND);
-+    query.set("pos_x", muse::Val(logicPos.x()));
-+    query.set("pos_y", muse::Val(logicPos.y()));
-+    query.set("replace", replace);
-+    query.set("insert", insert);
-+    commandDispatcher()->dispatch(query);
++    commandDispatcher()->dispatch(ScreenPutNoteCommand {
++        logicPos.x(),
++        logicPos.y(),
++        replace,
++        insert
++    });
 +}
 +
  bool NotationViewInputController::mousePress_considerGrip(const ClickContext& ctx)
  {
-     if (ctx.isHitGrip && ctx.event->button() == Qt::LeftButton) {
-@@ -1086,6 +1106,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+     if (ctx.isHitGrip && ctx.event->button == engraving::LeftButton) {
+@@ -1091,6 +1111,7 @@ void NotationViewInputController::mouseMoveEvent(const PointerEvent& event)
      }
      case MouseDownInfo::Nothing:
          return;
@@ -5062,22 +5091,22 @@ index 9b51db6..c4f9bbc 100644
      case MouseDownInfo::Other:
          break;
      }
-@@ -1101,7 +1122,13 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+@@ -1106,7 +1127,13 @@ void NotationViewInputController::mouseMoveEvent(const PointerEvent& event)
  
      const bool isNoteEnterMode = m_view->isNoteEnterMode();
-     const bool isMiddleButton  = (event->buttons() & Qt::MiddleButton);
+     const bool isMiddleButton  = (event.buttons & engraving::MiddleButton);
 -    const bool isDragObjectsAllowed = !(readonly() || isNoteEnterMode || playbackController()->isPlaying() || isMiddleButton);
 +
-+    //! NOTE Touch input (QMouseEvent synthesized from a touch screen) always pans the canvas:
-+    //! dragging a finger over a note must not move the note by accident. Editing gestures
-+    //! stay available through the same single tap, which is handled on press/release.
-+    const bool isTouchInput = (event->source() == Qt::MouseEventSynthesizedBySystem);
++    //! NOTE Touch input always pans the canvas: dragging a finger over a note must
++    //! not move the note by accident. Editing gestures stay available through the
++    //! same single tap, which is handled on press/release.
++    const bool isTouchInput = (event.device == PointerEvent::Device::Touch);
 +    const bool isDragObjectsAllowed = !(readonly() || isNoteEnterMode || playbackController()->isPlaying() || isMiddleButton
 +                                        || isTouchInput);
      if (isDragObjectsAllowed) {
          const EngravingItem* hitElement = hitElementContext().element;
  
-@@ -1144,7 +1171,7 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
+@@ -1149,7 +1176,7 @@ void NotationViewInputController::mouseMoveEvent(const PointerEvent& event)
      }
  
      // move canvas
@@ -5086,8 +5115,8 @@ index 9b51db6..c4f9bbc 100644
          const PointF logicalDragDelta = logicPos - m_mouseDownInfo.logicalBeginPoint;
          m_view->moveCanvas(logicalDragDelta.x(), logicalDragDelta.y());
  
-@@ -1196,6 +1223,20 @@ void NotationViewInputController::mouseReleaseEvent(QMouseEvent* event)
-         m_view->asItem()->setCursor(QCursor());
+@@ -1203,6 +1230,20 @@ void NotationViewInputController::mouseReleaseEvent(const PointerEvent& event)
+         m_view->setViewCursor(ViewCursor::Default);
      };
  
 +    if (m_mouseDownInfo.dragAction == MouseDownInfo::NoteInputTapPending) {
@@ -5098,7 +5127,7 @@ index 9b51db6..c4f9bbc 100644
 +        m_isCanvasDragged = false;
 +
 +        if (!wasCanvasDragged) {
-+            putNoteAt(m_mouseDownInfo.logicalBeginPoint, event->modifiers());
++            putNoteAt(m_mouseDownInfo.logicalBeginPoint, event.modifiers);
 +        }
 +
 +        return;
@@ -5107,7 +5136,7 @@ index 9b51db6..c4f9bbc 100644
      if (m_mouseDownInfo.dragAction == MouseDownInfo::PasteRangeOnRelease) {
          INotationSelectionPtr selection = interaction->selection();
          if (!selection->isRange() || !selection->canCopy()) {
-@@ -1301,6 +1342,14 @@ void NotationViewInputController::handleLeftClickRelease(const QPointF& releaseP
+@@ -1308,6 +1349,14 @@ void NotationViewInputController::handleLeftClickRelease(const PointF& releasePo
      }
  }
  
@@ -5116,35 +5145,35 @@ index 9b51db6..c4f9bbc 100644
 +    m_mouseDownInfo.dragAction = MouseDownInfo::Nothing;
 +    m_isCanvasDragged = false;
 +    m_shouldSelectOnLeftClickRelease = false;
-+    m_view->asItem()->setCursor(QCursor());
++    m_view->setViewCursor(ViewCursor::Default);
 +}
 +
- void NotationViewInputController::mouseDoubleClickEvent(QMouseEvent* event)
+ void NotationViewInputController::mouseDoubleClickEvent(const PointerEvent& event)
  {
      if (m_view->isNoteEnterMode()) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
-index 677be6c..c4600ed 100644
+index 81998c2282..a3345d9205 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
-@@ -161,6 +161,9 @@ public:
-     void mousePressEvent(QMouseEvent* event);
-     void mouseMoveEvent(QMouseEvent* event);
-     void mouseReleaseEvent(QMouseEvent* event);
+@@ -167,6 +167,9 @@ public:
+     void mousePressEvent(const PointerEvent& event);
+     void mouseMoveEvent(const PointerEvent& event);
+     void mouseReleaseEvent(const PointerEvent& event);
 +    //! NOTE Used when a touch long press consumed the release: clear the press
 +    //! state so the next tap starts from a clean slate.
 +    void cancelMousePress();
-     void mouseDoubleClickEvent(QMouseEvent* event);
-     void hoverMoveEvent(QHoverEvent* event);
-     void hoverLeaveEvent(QHoverEvent* event);
-@@ -220,6 +223,7 @@ private:
+     void mouseDoubleClickEvent(const PointerEvent& event);
+     void hoverMoveEvent(const HoverEvent& event);
+     void hoverLeaveEvent(const HoverEvent& event);
+@@ -226,6 +229,7 @@ private:
      };
  
-     void handleClickInNoteInputMode(QMouseEvent* event);
-+    void putNoteAt(const muse::PointF& logicPos, Qt::KeyboardModifiers keyState);
+     void handleClickInNoteInputMode(const PointerEvent& event);
++    void putNoteAt(const muse::PointF& logicPos, engraving::KeyboardModifiers keyState);
      bool mousePress_considerGrip(const ClickContext& ctx); // returns true if event is consumed
      bool mousePress_considerDragOutgoingElement(const ClickContext& ctx);
      void mousePress_considerSelect(const ClickContext& ctx);
-@@ -251,6 +255,7 @@ private:
+@@ -260,6 +264,7 @@ private:
              DragOutgoingElement,
              DragOutgoingRange,
              PasteRangeOnRelease,
@@ -5153,7 +5182,7 @@ index 677be6c..c4600ed 100644
              Nothing
          } dragAction = Other;
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
-index a3799f8..7e5b8b0 100644
+index a3799f83a0..7e5b8b03c0 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
 @@ -436,11 +436,15 @@ void PianoKeyboardView::scale(qreal factor, qreal x)
@@ -5174,7 +5203,7 @@ index a3799f8..7e5b8b0 100644
  
      if (qFuzzyCompare(correctedFactor, 1.0)) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
-index f1bfd8f..3f76e4e 100644
+index f1bfd8f815..3f76e4eee6 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
 @@ -40,7 +40,7 @@ class PianoKeyboardView : public muse::uicomponents::QuickPaintedView, public mu
@@ -5199,7 +5228,7 @@ index f1bfd8f..3f76e4e 100644
      qreal scrollBarSize() const;
      void setScrollBarPosition(qreal position);
 diff --git a/src/playback/internal/playbackcontroller.cpp b/src/playback/internal/playbackcontroller.cpp
-index 00d37a2..8bbf31b 100644
+index 9565e82ddf..4232458dae 100644
 --- a/src/playback/internal/playbackcontroller.cpp
 +++ b/src/playback/internal/playbackcontroller.cpp
 @@ -22,6 +22,11 @@
@@ -5263,7 +5292,7 @@ index 00d37a2..8bbf31b 100644
  
      playback()->clearSources();
 diff --git a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
-index 4b77e55..3e16784 100644
+index 4b77e55d9f..3e16784aea 100644
 --- a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
 +++ b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
 @@ -33,6 +33,12 @@ Item {
@@ -5288,7 +5317,7 @@ index 4b77e55..3e16784 100644
              navPanel: root.navigationPanel
          }
 diff --git a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
-index 279eb90..d478142 100644
+index 279eb9051c..d478142048 100644
 --- a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
 +++ b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
 @@ -40,6 +40,9 @@ Item {
@@ -5320,7 +5349,7 @@ index 279eb90..d478142 100644
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
 diff --git a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
-index b055991..137831d 100644
+index b055991295..137831d341 100644
 --- a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
 @@ -28,6 +28,10 @@ import Muse.UiComponents
@@ -5356,7 +5385,7 @@ index b055991..137831d 100644
  
      // Visual order of the color indices (first row is left-to-right, second row is right-to-left):
 diff --git a/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
-index ea659d9..09f4db1 100644
+index ea659d918c..09f4db12b6 100644
 --- a/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
 @@ -51,7 +51,6 @@ PreferencesPage {
@@ -5368,7 +5397,7 @@ index ea659d9..09f4db1 100644
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrderStart + 1
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
-index 2df7704..597fbd7 100644
+index 2df7704ec2..597fbd76f0 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 @@ -21,6 +21,7 @@
@@ -5569,7 +5598,7 @@ index 2df7704..597fbd7 100644
 +}
 \ No newline at end of file
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
-index eb1c693..e720341 100644
+index eb1c693001..e720341c05 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
 @@ -38,7 +38,9 @@ Rectangle {
@@ -5584,7 +5613,7 @@ index eb1c693..e720341 100644
      property NavigationSection navigationSection: null
      property int navigationOrderStart: 0
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
-index d45366c..c13f5ab 100644
+index d45366c418..c13f5abbf7 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
 @@ -34,12 +34,12 @@ BaseSection {
@@ -5623,7 +5652,7 @@ index d45366c..c13f5ab 100644
              //: Search advanced preferences
              hint: qsTrc("preferences", "Search advanced")
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
-index 086051a..bd92e4f 100644
+index 086051a033..bd92e4fb75 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
 @@ -37,6 +37,17 @@ Column {
@@ -5656,7 +5685,7 @@ index 086051a..bd92e4f 100644
  
      Column {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
-index 01090da..5337f05 100644
+index 01090da2aa..5337f052c3 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
 @@ -51,14 +51,15 @@ BaseSection {
@@ -5678,7 +5707,7 @@ index 01090da..5337f05 100644
              checked: root.useColor
              text: root.colorLabel
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
-index dcfc6dc..20e799f 100644
+index dcfc6dc1e1..20e799f8ef 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 @@ -23,9 +23,18 @@ import QtQuick
@@ -5733,7 +5762,7 @@ index dcfc6dc..20e799f 100644
  
              dropdown.navigation.name = Qt.binding(function () { return root.navigationName })
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
-index 30d25a0..60138c8 100644
+index 30d25a0b43..60138c8bf9 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 @@ -71,6 +71,10 @@ Item {
@@ -5748,7 +5777,7 @@ index 30d25a0..60138c8 100644
              model: audioDriverModel.bufferSizeList
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
-index a67cdbe..cc70d66 100644
+index a67cdbe163..cc70d66cfa 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
 @@ -37,13 +37,13 @@ BaseSection {
@@ -5777,7 +5806,7 @@ index a67cdbe..cc70d66 100644
              horizontalAlignment: Text.AlignLeft
          }
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
-index 56ffdc6..ea0326d 100644
+index 56ffdc684a..ea0326d85a 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
 @@ -33,7 +33,6 @@ BaseSection {
@@ -5808,7 +5837,7 @@ index 56ffdc6..ea0326d 100644
                  navigation.panel: root.navigation
                  navigation.row: ffmpegDirPicker.navigationRowOrderStart
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
-index 7fbac7d..f8d39bc 100644
+index 7fbac7d331..f8d39bc21d 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
 @@ -40,24 +40,33 @@ BaseSection {
@@ -5851,7 +5880,7 @@ index 7fbac7d..f8d39bc 100644
                  pickerType: model.isMultiDirectories ? FilePicker.PickerType.MultipleDirectories : FilePicker.PickerType.Directory
                  dialogTitle: qsTrc("preferences", "Choose %1 folder").arg(model.title)
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
-index 0f5572a..d0b8a9f 100644
+index 0f5572a721..d0b8a9f428 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
 @@ -67,15 +67,18 @@ BaseSection {
@@ -5889,7 +5918,7 @@ index 0f5572a..d0b8a9f 100644
              dialogTitle: root.fileChooseTitle
              filter: root.filePathFilter
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
-index 0565496..5fc0441 100644
+index 0565496491..5fc04417a6 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
 @@ -38,9 +38,9 @@ BaseSection {
@@ -5905,7 +5934,7 @@ index 0565496..5fc0441 100644
          minValue: 1
          maxValue: 99
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
-index c260013..62b79ab 100644
+index c260013f32..62b79ab5ee 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
 @@ -44,14 +44,16 @@ BaseSection {
@@ -5946,7 +5975,7 @@ index c260013..62b79ab 100644
          }
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
-index d19807d..16f61df 100644
+index d19807db7e..16f61df5ca 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
 @@ -32,6 +32,14 @@ Item {
@@ -6064,7 +6093,7 @@ index d19807d..16f61df 100644
 +}
 \ No newline at end of file
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
-index 9e125b3..1ca3b10 100644
+index 9e125b3d1a..1ca3b106ca 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
 @@ -49,14 +49,16 @@ BaseSection {
@@ -6096,7 +6125,7 @@ index 9e125b3..1ca3b10 100644
                  sourceComponent: FilePicker {
                      enabled: radioButton.checked
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
-index 41fc62c..b1bf41c 100644
+index 41fc62c7b6..b1bf41cbfe 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
 @@ -41,6 +41,7 @@ BaseSection {
@@ -6108,7 +6137,7 @@ index 41fc62c..b1bf41c 100644
  
      AudioGenerationSettings {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
-index 95e6b60..bef8d3a 100644
+index 95e6b60c37..bef8d3a3ee 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
 @@ -40,7 +40,7 @@ BaseSection {
@@ -6140,7 +6169,7 @@ index 95e6b60..bef8d3a 100644
                  }
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
-index 70e499c..d2d66cb 100644
+index 70e499c80e..d2d66cbe3b 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 @@ -40,6 +40,7 @@ BaseSection {
@@ -6163,7 +6192,7 @@ index 70e499c..d2d66cb 100644
          minValue: 1
          maxValue: 16
 diff --git a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
-index 398acba..7090986 100644
+index 398acba367..7090986b5e 100644
 --- a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
 +++ b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
 @@ -205,6 +205,10 @@ QVariantList PreferencesModel::availablePages() const
@@ -6178,10 +6207,10 @@ index 398acba..7090986 100644
          result << page;
      }
 diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
-index 9b0477c..04ffb6f 100644
+index 8e7d83850a..d236db0840 100644
 --- a/src/project/internal/projectactionscontroller.cpp
 +++ b/src/project/internal/projectactionscontroller.cpp
-@@ -254,6 +254,28 @@ muse::Ret ProjectActionsController::newProject()
+@@ -253,6 +253,28 @@ muse::Ret ProjectActionsController::newProject()
      };
  
      if (projectSession()->project()) {
@@ -6210,7 +6239,7 @@ index 9b0477c..04ffb6f 100644
          if (multiwindowsProvider()->isHasWindowWithoutProject()) {
              multiwindowsProvider()->activateWindowWithoutProject({ QString::fromStdString(PROJECT_NEW_COMMAND.toString()) });
              return make_ok();
-@@ -262,6 +284,7 @@ muse::Ret ProjectActionsController::newProject()
+@@ -261,6 +283,7 @@ muse::Ret ProjectActionsController::newProject()
          args << "--session-type" << "start-with-new";
          multiwindowsProvider()->openNewWindow(args);
          return make_ok();
@@ -6219,7 +6248,7 @@ index 9b0477c..04ffb6f 100644
  
      auto promise = interactive()->open(NEW_SCORE_URI);
 diff --git a/src/project/qml/MuseScore/Project/ExportDialog.qml b/src/project/qml/MuseScore/Project/ExportDialog.qml
-index 56ac379..fea7030 100644
+index 56ac379b82..fea7030441 100644
 --- a/src/project/qml/MuseScore/Project/ExportDialog.qml
 +++ b/src/project/qml/MuseScore/Project/ExportDialog.qml
 @@ -37,6 +37,12 @@ StyledDialogView {
@@ -6463,7 +6492,7 @@ index 56ac379..fea7030 100644
      }
  }
 diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
-index b2d176f..6de4315 100644
+index b2d176f512..6de4315307 100644
 --- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 +++ b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 @@ -21,6 +21,7 @@
@@ -6553,7 +6582,7 @@ index b2d176f..6de4315 100644
                  buttonId: ButtonBoxModel.Done
                  accentButton: true
 diff --git a/src/project/qml/MuseScore/Project/ScoresPage.qml b/src/project/qml/MuseScore/Project/ScoresPage.qml
-index 7dbeaac..6418754 100644
+index 7dbeaac1c6..7929c8d353 100644
 --- a/src/project/qml/MuseScore/Project/ScoresPage.qml
 +++ b/src/project/qml/MuseScore/Project/ScoresPage.qml
 @@ -33,10 +33,27 @@ FocusScope {
@@ -6603,8 +6632,20 @@ index 7dbeaac..6418754 100644
              horizontalAlignment: Text.AlignLeft
          }
  
-@@ -131,7 +148,7 @@ FocusScope {
-         id: controlsRow
+@@ -127,116 +144,161 @@ FocusScope {
+         }
+     }
+ 
+-    RowLayout {
+-        id: controlsRow
++    //! NOTE The tab bar and the view buttons do not fit on one line on a
++    //! portrait phone: the two tab labels take about 290dp and the view buttons
++    //! another 85dp, while the page only gets about 360dp. The row then shrank
++    //! the tab bar below its content width and the tab labels painted over the
++    //! buttons. Keep the tabs on their own line and give the actions a second,
++    //! right-aligned line.
++    ColumnLayout {
++        id: controlsColumn
  
          anchors.top: topLayout.bottom
 -        anchors.topMargin: prv.sideMargin
@@ -6612,16 +6653,233 @@ index 7dbeaac..6418754 100644
          anchors.left: parent.left
          anchors.leftMargin: prv.sideMargin
          anchors.right: parent.right
-@@ -246,7 +263,7 @@ FocusScope {
+         anchors.rightMargin: prv.sideMargin
+ 
+-        spacing: 12
++        spacing: 8
+ 
+-        StyledTabBar {
+-            id: tabBar
+-
+-            property bool completed: false
++        RowLayout {
++            id: tabsRow
+ 
+             Layout.fillWidth: true
+ 
+-            onCurrentIndexChanged: {
+-                if (completed) {
+-                    scoresPageModel.tabIndex = currentIndex
+-                }
+-            }
++            spacing: 12
+ 
+-            NavigationPanel {
+-                id: navTabPanel
+-                name: "HomeScoresTabs"
+-                section: navSec
+-                direction: NavigationPanel.Horizontal
+-                order: 2
+-                accessible.name: qsTrc("project", "Scores tab bar")
+-                enabled: tabBar.enabled && tabBar.visible
++            StyledTabBar {
++                id: tabBar
+ 
+-                onNavigationEvent: function(event) {
+-                    if (event.type === NavigationEvent.AboutActive) {
+-                        event.setData("controlName", tabBar.currentItem.navigation.name)
++                property bool completed: false
++
++                //! The bar is a ListView underneath; clipping keeps the tabs
++                //! from painting outside the row on a very narrow screen.
++                clip: true
++
++                onCurrentIndexChanged: {
++                    if (completed) {
++                        scoresPageModel.tabIndex = currentIndex
+                     }
+                 }
+-            }
+ 
+-            StyledTabButton {
+-                text: qsTrc("project", "New & recent")
++                NavigationPanel {
++                    id: navTabPanel
++                    name: "HomeScoresTabs"
++                    section: navSec
++                    direction: NavigationPanel.Horizontal
++                    order: 2
++                    accessible.name: qsTrc("project", "Scores tab bar")
++                    enabled: tabBar.enabled && tabBar.visible
++
++                    onNavigationEvent: function(event) {
++                        if (event.type === NavigationEvent.AboutActive) {
++                            event.setData("controlName", tabBar.currentItem.navigation.name)
++                        }
++                    }
++                }
+ 
+-                navigation.name: "NewAndRecent"
+-                navigation.panel: navTabPanel
+-                navigation.column: 1
+-            }
++                StyledTabButton {
++                    text: qsTrc("project", "New & recent")
++
++                    navigation.name: "NewAndRecent"
++                    navigation.panel: navTabPanel
++                    navigation.column: 1
++                }
+ 
+-            StyledTabButton {
+-                text: qsTrc("project", "My online scores")
++                StyledTabButton {
++                    text: qsTrc("project", "My online scores")
+ 
+-                navigation.name: "MyOnlineScores"
+-                navigation.panel: navTabPanel
+-                navigation.column: 2
++                    navigation.name: "MyOnlineScores"
++                    navigation.panel: navTabPanel
++                    navigation.column: 2
++                }
+             }
+-        }
+ 
+-        NavigationPanel {
+-            id: viewButtonsNavPanel
+-            name: "ViewButtons"
+-            enabled: tabBar.enabled && tabBar.visible
+-            section: navSec
+-            order: 3
+-            direction: NavigationPanel.Horizontal
+-            accessible.name: qsTrc("project", "View buttons")
++            Item {
++                Layout.fillWidth: true
++            }
+         }
+ 
+-        FlatButton {
+-            id: refreshButton
++        RowLayout {
++            id: actionsRow
+ 
+-            visible: tabBar.currentIndex === 1
++            Layout.fillWidth: true
+ 
+-            navigation.panel: viewButtonsNavPanel
+-            navigation.order: 1
++            spacing: 12
+ 
+-            icon: IconCode.UPDATE
+-            text: qsTrc("project", "Refresh")
+-            orientation: Qt.Horizontal
+-        }
++            NavigationPanel {
++                id: viewButtonsNavPanel
++                name: "ViewButtons"
++                enabled: tabBar.enabled && tabBar.visible
++                section: navSec
++                order: 3
++                direction: NavigationPanel.Horizontal
++                accessible.name: qsTrc("project", "View buttons")
++            }
++
++            Item {
++                Layout.fillWidth: true
++            }
++
++            FlatButton {
++                id: refreshButton
++
++                visible: tabBar.currentIndex === 1
++
++                navigation.panel: viewButtonsNavPanel
++                navigation.order: 1
+ 
+-        RadioButtonGroup {
+-            id: viewTypeRadioButtons
++                icon: IconCode.UPDATE
++                text: qsTrc("project", "Refresh")
++                orientation: Qt.Horizontal
++            }
+ 
+-            property int navigationOrderStart: refreshButton.navigation.order + 1
++            RadioButtonGroup {
++                id: viewTypeRadioButtons
+ 
+-            implicitHeight: ui.theme.defaultButtonSize
++                property int navigationOrderStart: refreshButton.navigation.order + 1
+ 
+-            model: [
+-                { "icon": IconCode.GRID, "title": qsTrc("project", "Grid view"), "value": ScoresPageModel.Grid },
+-                { "icon": IconCode.LIST, "title": qsTrc("project", "List view"), "value": ScoresPageModel.List }
+-            ]
++                // A horizontal ListView reports contentWidth only after the
++                // delegates exist, so the row layout saw no width of its own here
++                // and let the tab bar take the whole line; the delegates then
++                // painted outside the clipped-to-nothing view. Ask the layout for
++                // the width of the two buttons explicitly. The model below has two
++                // entries.
++                Layout.preferredWidth: 2 * ui.theme.defaultButtonSize + spacing
+ 
+-            delegate: FlatRadioButton {
+-                implicitWidth: ui.theme.defaultButtonSize
+                 implicitHeight: ui.theme.defaultButtonSize
+ 
+-                checked: scoresPageModel.viewType === modelData.value
++                model: [
++                    { "icon": IconCode.GRID, "title": qsTrc("project", "Grid view"), "value": ScoresPageModel.Grid },
++                    { "icon": IconCode.LIST, "title": qsTrc("project", "List view"), "value": ScoresPageModel.List }
++                ]
+ 
+-                iconCode: modelData.icon
+-                transparent: true
+-                checkedColor: ui.theme.buttonColor
++                delegate: FlatRadioButton {
++                    implicitWidth: ui.theme.defaultButtonSize
++                    implicitHeight: ui.theme.defaultButtonSize
+ 
+-                navigation.name: "ViewType_" + modelData.title
+-                navigation.panel: viewButtonsNavPanel
+-                navigation.order: viewTypeRadioButtons.navigationOrderStart + model.index
+-                navigation.accessible.name: modelData.title
++                    // The button is only as large as its icon; the default control
++                    // padding leaves a couple of pixels for the content and the
++                    // icon gets clipped away.
++                    padding: 0
++
++                    checked: scoresPageModel.viewType === modelData.value
++
++                    iconCode: modelData.icon
++                    transparent: true
++                    checkedColor: ui.theme.buttonColor
+ 
+-                onToggled: {
+-                    scoresPageModel.viewType = modelData.value
++                    navigation.name: "ViewType_" + modelData.title
++                    navigation.panel: viewButtonsNavPanel
++                    navigation.order: viewTypeRadioButtons.navigationOrderStart + model.index
++                    navigation.accessible.name: modelData.title
++
++                    onToggled: {
++                        scoresPageModel.viewType = modelData.value
++                    }
+                 }
+             }
+         }
+@@ -245,8 +307,8 @@ FocusScope {
+     Loader {
          id: contentLoader
  
-         anchors.top: controlsRow.bottom
+-        anchors.top: controlsRow.bottom
 -        anchors.topMargin: 24
++        anchors.top: controlsColumn.bottom
 +        anchors.topMargin: root.contentTopMargin
          anchors.left: parent.left
          anchors.right: parent.right
          anchors.bottom: buttonsPanel.top
-@@ -266,6 +283,7 @@ FocusScope {
+@@ -266,6 +328,7 @@ FocusScope {
          RecentScoresView {
              anchors.fill: parent
  
@@ -6629,7 +6887,7 @@ index 7dbeaac..6418754 100644
              viewType: scoresPageModel.viewType
              searchText: searchField.searchText
  
-@@ -304,6 +322,7 @@ FocusScope {
+@@ -304,6 +367,7 @@ FocusScope {
              id: cloudScoresView
              anchors.fill: parent
  
@@ -6637,7 +6895,7 @@ index 7dbeaac..6418754 100644
              viewType: scoresPageModel.viewType
              searchText: searchField.searchText
  
-@@ -348,7 +367,7 @@ FocusScope {
+@@ -348,7 +412,7 @@ FocusScope {
  
          anchors.bottom: parent.bottom
  
@@ -6646,7 +6904,7 @@ index 7dbeaac..6418754 100644
          width: parent.width
  
          color: ui.theme.backgroundSecondaryColor
-@@ -364,29 +383,30 @@ FocusScope {
+@@ -364,29 +428,30 @@ FocusScope {
              accessible.name: qsTrc("project", "Scores actions")
          }
  
@@ -6695,7 +6953,7 @@ index 7dbeaac..6418754 100644
              FlatButton {
                  navigation.name: "NewScore"
 diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
-index dac7299..02c52d2 100644
+index dac7299ba8..02c52d24f8 100644
 --- a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
 @@ -25,7 +25,7 @@ import Muse.Ui
@@ -6783,7 +7041,7 @@ index dac7299..02c52d2 100644
          spacing: 10
  
 diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
-index 0f1ffeb..0ce4105 100644
+index 0f1ffebb54..0ce41057aa 100644
 --- a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
 +++ b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
 @@ -74,7 +74,10 @@ Item {
@@ -6799,7 +7057,7 @@ index 0f1ffeb..0ce4105 100644
  
              popupsAnchorItem: root.popupsAnchorItem
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
-index 806423f..a7d48dc 100644
+index 806423f747..a7d48dcfad 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
 @@ -30,6 +30,9 @@ import MuseScore.Project
@@ -6822,7 +7080,7 @@ index 806423f..a7d48dc 100644
  
      Component {
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
-index 24e389a..d857ae0 100644
+index 24e389ad51..d857ae0e7f 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
 @@ -29,6 +29,10 @@ import MuseScore.Project
@@ -6858,7 +7116,7 @@ index 24e389a..d857ae0 100644
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrder
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
-index f5ff146..c0aaada 100644
+index f5ff146564..c0aaadab1c 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
 @@ -114,8 +114,10 @@ FocusScope {
@@ -6875,7 +7133,7 @@ index f5ff146..c0aaada 100644
              Item {
                  id: thumbnail
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
-index 46cd3cd..bac16b3 100644
+index 46cd3cd07b..bac16b37f6 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
 @@ -83,14 +83,15 @@ ListItemBlank {
@@ -6903,7 +7161,7 @@ index 46cd3cd..bac16b3 100644
      }
  
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
-index 88944a7..4249668 100644
+index 88944a7d16..42496682ae 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
 @@ -114,16 +114,36 @@ Item {
@@ -6951,7 +7209,7 @@ index 88944a7..4249668 100644
  
          flickableDirection: Flickable.VerticalFlick
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
-index 449e0c0..fc7ef55 100644
+index 449e0c0489..fc7ef55474 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
 @@ -33,6 +33,9 @@ Item {
