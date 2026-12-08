@@ -1250,6 +1250,64 @@ index 506e0ca..d369a1f 100644
      QFileDialog::Options options;
      options.setFlag(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
      QString result = QFileDialog::getSaveFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
+diff --git a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
+index 7bd307f..082cc7a 100644
+--- a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
++++ b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
+@@ -61,6 +61,12 @@ StyledDialogView {
+ 
+     margins: 16
+ 
++    //! NOTE The panel lets its text grow up to 420dp. That is wider than a phone
++    //! in portrait, and DialogView can only clip the window to the screen, so the
++    //! sentence was cut at the right edge and the last button ended up outside
++    //! the window. Cap the panel to the room the screen actually gives it.
++    readonly property real maxContentWidth: Math.max(240, Screen.width - margins * 2)
++
+     onDetailedTextChanged: {
+         if (root.detailedText.length <= 0) {
+             return
+@@ -92,6 +98,8 @@ StyledDialogView {
+         StandardDialogPanel {
+             id: mainPanel
+ 
++            maxWidth: root.maxContentWidth
++
+             navigation.section: root.navigationSection
+             navigation.order: 1
+ 
+diff --git a/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml b/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
+index 5e36fce..953d821 100644
+--- a/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
++++ b/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
+@@ -43,6 +43,14 @@ Row {
+     property var customButtons: []
+     property int defaultButtonId: 0
+ 
++    //! NOTE The text column is bounded by 420dp, which is wider than a phone in
++    //! portrait: the dialog window gets clipped to the screen but the labels are
++    //! still laid out at 420dp, so a long warning runs off the right edge and the
++    //! last button (usually the accent one) stays outside the window. The caller
++    //! passes the width the screen can actually show; the icon takes its share
++    //! and the text wraps into the rest.
++    property real maxWidth: Infinity
++
+     property alias navigation: navPanel
+ 
+     signal clicked(int buttonId, bool showAgain)
+@@ -170,8 +178,11 @@ Row {
+         // Allow the text to make the dialog wider, but not too much wider
+         readonly property real textsImplicitWidthBounded: Math.min(420, textsImplicitWidth)
+ 
++        readonly property real iconAreaWidth: icon.visible ? icon.width + root.spacing : 0
++        readonly property real availableWidth: Math.max(0, root.maxWidth - iconAreaWidth)
++
+         // But if the buttons need more space, then the dialog becomes as wide as necessary
+-        width: Math.max(buttons.implicitWidth, textsImplicitWidthBounded)
++        width: Math.min(Math.max(buttons.implicitWidth, textsImplicitWidthBounded), availableWidth)
+ 
+         spacing: 18
+ 
 diff --git a/framework/languages/internal/languagesconfiguration.cpp b/framework/languages/internal/languagesconfiguration.cpp
 index 67a3278..de3f76a 100644
 --- a/framework/languages/internal/languagesconfiguration.cpp
@@ -2767,6 +2825,36 @@ index bbd6e60..48a9058 100644
  muse::io::path_t MuseSamplerConfiguration::defaultLibraryPath() const
  {
      return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
+diff --git a/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml b/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
+index 21c3b98..b64cdab 100644
+--- a/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
++++ b/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
+@@ -62,7 +62,11 @@ Item {
+ 
+     QtObject {
+         id: prv
+-        readonly property int buttonMinWidth: 104
++        //! NOTE The shortcut page carries two toolbars of fixed-width buttons.
++        //! At the desktop minimum they come to about 400dp, which does not fit
++        //! the roughly 360dp a phone gives the page, so the last button was cut
++        //! off the right edge.
++        readonly property int buttonMinWidth: Qt.platform.os === "android" ? 76 : 104
+     }
+ 
+     StandardEditShortcutDialog {
+diff --git a/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml b/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
+index a257ed9..d33efdb 100644
+--- a/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
++++ b/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
+@@ -164,7 +164,7 @@ ColumnLayout {
+         SearchField {
+             id: searchField
+ 
+-            Layout.preferredWidth: 160
++            Layout.preferredWidth: Qt.platform.os === "android" ? 130 : 160
+ 
+             hint: qsTrc("shortcuts", "Search shortcut")
+ 
 diff --git a/framework/stubs/extensions/CMakeLists.txt b/framework/stubs/extensions/CMakeLists.txt
 index 73b033b..121bf74 100644
 --- a/framework/stubs/extensions/CMakeLists.txt
@@ -3182,6 +3270,69 @@ index c477b09..aa9ba5d 100644
          property real rowHeight: 34
  
          readonly property bool sectionsEnabled: root.sectionRoleName !== ""
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
+index fa8f1ad..db62da4 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
++++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
+@@ -51,6 +51,32 @@ void DialogView::initView()
+     m_view->setFlags(Qt::Dialog);
+     m_view->setIcon(QIcon(uiConfiguration()->appIconPath().toString()));
+ 
++#ifdef Q_OS_ANDROID
++    //! NOTE A rotation resizes the activity surface, and the window with it, but
++    //! the dialog content keeps the size it was laid out with when it opened: a
++    //! dialog opened in portrait then covers more than a landscape screen and
++    //! its buttons end up below the visible area. Re-run the geometry pass on
++    //! every screen shape change, which clamps the content to the new screen.
++    auto watchScreen = [this](QScreen* screen) {
++        if (m_screenConnection) {
++            QObject::disconnect(m_screenConnection);
++        }
++
++        if (!screen) {
++            return;
++        }
++
++        m_screenConnection = QObject::connect(screen, &QScreen::geometryChanged, this, [this]() {
++            if (m_view && m_view->isVisible()) {
++                updateGeometry();
++            }
++        });
++    };
++
++    watchScreen(m_view->screen());
++    QObject::connect(m_view, &QWindow::screenChanged, this, watchScreen);
++#endif
++
+     if (m_frameless) {
+         m_view->setColor(QColor(Qt::transparent));
+     } else {
+diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
+index 5d81639..c0f2a17 100644
+--- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
++++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
+@@ -24,6 +24,8 @@
+ 
+ #include <qqmlintegration.h>
+ 
++#include <QMetaObject>
++
+ #include "types/ret.h"
+ 
+ #include "modularity/ioc.h"
+@@ -100,6 +102,12 @@ private:
+     void updateGeometry() override;
+     QRect viewGeometry() const override;
+ 
++#ifdef Q_OS_ANDROID
++    //! NOTE Connection to the screen geometry, kept so a rotation re-runs the
++    //! geometry pass exactly once per screen.
++    QMetaObject::Connection m_screenConnection;
++#endif
++
+     QString m_objectId;
+     QString m_title;
+     bool m_modal = true;
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
 index 86f0410..e901fb6 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
@@ -3222,12 +3373,27 @@ index 47c89c0..2038de2 100644
      onAboutToClose: function(closeEvent) {
          closeSubMenu()
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
-index e6d4dd9..39af6ce 100644
+index e6d4dd9..06d1bf0 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
-@@ -120,7 +120,9 @@ ListItemBlank {
+@@ -118,9 +118,23 @@ ListItemBlank {
+         property string id: root.modelData?.id ?? ""
+ 
          property string title: root.modelData?.title ?? ""
-         property string titleWithMnemonicUnderline: root.modelData?.titleWithMnemonicUnderline ?? title
+-        property string titleWithMnemonicUnderline: root.modelData?.titleWithMnemonicUnderline ?? title
++        property string titleWithMnemonicUnderline: {
++            const text = root.modelData?.titleWithMnemonicUnderline ?? title
++
++            //! NOTE Chinese translations keep the desktop mnemonic as a trailing
++            //! "(T)" after the word ("剪切 (<u>T</u>)"). Nothing can be underlined
++            //! with a finger, so on a phone the tail is just noise in an already
++            //! narrow menu.
++            if (Qt.platform.os !== "android") {
++                return text
++            }
++
++            return text.replace(/\s*\((?:<u>)?[A-Za-z0-9](?:<\/u>)?\)\s*$/, "")
++        }
  
 -        property bool hasShortcuts: Boolean(root.modelData?.shortcuts)
 +        //! NOTE Phones have no hardware keyboard: showing Ctrl+... shortcuts only

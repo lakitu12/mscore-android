@@ -5368,7 +5368,7 @@ index ea659d9..09f4db1 100644
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrderStart + 1
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
-index 2df7704..673de2c 100644
+index 2df7704..597fbd7 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 @@ -21,6 +21,7 @@
@@ -5379,7 +5379,7 @@ index 2df7704..673de2c 100644
  
  import Muse.Ui
  import Muse.UiComponents
-@@ -33,10 +34,23 @@ StyledDialogView {
+@@ -33,13 +34,76 @@ StyledDialogView {
  
      title: qsTrc("preferences", "Preferences")
  
@@ -5394,26 +5394,195 @@ index 2df7704..673de2c 100644
 +    contentHeight: compactDialog ? Screen.height - 64 : 640
      resizable: true
  
-+    //! NOTE A phone gives the dialog about 393dp. The 220dp page menu then
-+    //! leaves too little for the page itself, and every control in the page is
-+    //! laid out for a desktop width. Narrow the menu down to what the page
-+    //! names need and let the page take the rest.
-+    readonly property bool narrow: root.width > 0 && root.width < 700
++    //! NOTE DialogView::updateGeometry writes the geometry it settled on back
++    //! into contentWidth / contentHeight, which cuts the bindings above. A
++    //! rotation then leaves the dialog at the size of the previous orientation,
++    //! which on a landscape screen is taller than the screen and pushes the
++    //! button row out of sight. Re-apply the size whenever the screen turns.
++    function applyScreenSize() {
++        root.contentWidth = root.compactDialog ? Screen.width - 8 : 880
++        root.contentHeight = root.compactDialog ? Screen.height - 64 : 640
++    }
 +
-+    property real menuWidth: narrow ? 150 : 220
++    Connections {
++        target: Screen
++
++        function onWidthChanged() {
++            root.applyScreenSize()
++        }
++
++        function onHeightChanged() {
++            root.applyScreenSize()
++        }
++    }
++
++    //! NOTE The page list is a sidebar only while there is room for one. A
++    //! portrait phone is about 393dp wide; a 150dp list of page names leaves
++    //! 240dp for the page, and no preference page fits in that. There the list
++    //! becomes the first screen of the dialog and a page is opened on top of it,
++    //! the way the system settings work on the same device.
++    readonly property real paneWidth: root.width > 0 ? root.width : Screen.width
++    readonly property bool singlePane: root.compactDialog && root.paneWidth < 700
++
++    //! Whether a page is showing in single-pane mode. Ignored while the list and
++    //! the page are side by side, where both are always on screen.
++    property bool pageOpened: false
++
++    property real menuWidth: root.singlePane ? 0 : (root.paneWidth < 700 ? 150 : 220)
 +
      property string currentPageId: ""
      property var params: null
  
-@@ -96,7 +110,7 @@ StyledDialogView {
++    //! The title of the page screen's header: the name of the entry that was
++    //! picked out of the list.
++    readonly property string currentPageTitle: {
++        for (let i = 0; i < root.prv.pages.length; ++i) {
++            if (root.prv.pages[i].id === preferencesModel.currentPageId) {
++                return root.prv.pages[i].title || ""
++            }
++        }
++
++        return ""
++    }
++
++    //! Opening the dialog always starts at the list; a page only opens straight
++    //! away when the caller asked for one through params.
++    Connections {
++        target: root
++
++        function onOpened() {
++            root.pageOpened = Boolean(root.params && root.params.pageId)
++        }
++    }
++
+     property QtObject prv: QtObject {
+         property var pages: []
+ 
+@@ -86,6 +150,63 @@ StyledDialogView {
+ 
+         spacing: 0
+ 
++        //! NOTE Single pane only: while the list is showing this titles the
++        //! dialog, and once a page is open it becomes that page's header. The
++        //! desktop dialog gets its title from the window frame instead.
++        Rectangle {
++            id: headerBar
++
++            visible: root.singlePane
++
++            Layout.fillWidth: true
++            Layout.preferredHeight: 48
++
++            color: ui.theme.backgroundPrimaryColor
++
++            Rectangle {
++                anchors.left: parent.left
++                anchors.right: parent.right
++                anchors.bottom: parent.bottom
++
++                height: 1
++
++                color: ui.theme.strokeColor
++            }
++
++            RowLayout {
++                anchors.fill: parent
++                anchors.leftMargin: 4
++                anchors.rightMargin: 8
++
++                spacing: 0
++
++                FlatButton {
++                    Layout.preferredWidth: 42
++                    Layout.preferredHeight: 42
++
++                    visible: root.pageOpened
++
++                    icon: IconCode.ARROW_LEFT
++                    iconFont: ui.theme.toolbarIconsFont
++                    transparent: true
++
++                    onClicked: root.pageOpened = false
++                }
++
++                StyledTextLabel {
++                    Layout.fillWidth: true
++                    Layout.leftMargin: 6
++                    Layout.rightMargin: 6
++
++                    text: root.pageOpened ? root.currentPageTitle : qsTrc("preferences", "Preferences")
++
++                    font: ui.theme.bodyBoldFont
++                    horizontalAlignment: Text.AlignLeft
++                    elide: Text.ElideRight
++                }
++            }
++        }
++
+         RowLayout {
+             Layout.fillWidth: true
+             Layout.fillHeight: true
+@@ -96,19 +217,36 @@ StyledDialogView {
                  id: menu
  
                  Layout.fillHeight: true
 -                Layout.preferredWidth: 220
++                //! NOTE Side by side the list keeps its fixed width; on its own
++                //! it takes the whole dialog.
++                Layout.fillWidth: root.singlePane
 +                Layout.preferredWidth: root.menuWidth
++
++                visible: !root.singlePane || !root.pageOpened
++
++                touchMode: root.singlePane
  
                  navigation.section: root.navigationSection
                  navigation.order: 1
+ 
+                 model: preferencesModel
++
++                onPageSelected: root.pageOpened = true
+             }
+ 
+-            SeparatorLine { orientation: Qt.Vertical }
++            SeparatorLine {
++                visible: !root.singlePane
++                orientation: Qt.Vertical
++            }
+ 
+             StackLayout {
+                 id: stack
+ 
++                visible: !root.singlePane || root.pageOpened
++
++                Layout.fillWidth: true
++                Layout.fillHeight: true
++
+                 currentIndex: root.prv.pageIndex(preferencesModel.currentPageId)
+ 
+                 Repeater {
+@@ -198,4 +336,4 @@ StyledDialogView {
+             }
+         }
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
+index eb1c693..e720341 100644
+--- a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
++++ b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
+@@ -38,7 +38,9 @@ Rectangle {
+     property bool contentFillsAvailableHeight: false
+ 
+     readonly property int sectionsSpacing: 24
+-    readonly property int sideMargin: 30
++    //! NOTE 30dp of margin on each side is a desktop amount: a 393dp phone page
++    //! would spend a sixth of its width on it.
++    readonly property int sideMargin: Qt.platform.os === "android" ? 16 : 30
+ 
+     property NavigationSection navigationSection: null
+     property int navigationOrderStart: 0
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
 index d45366c..c13f5ab 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
@@ -5454,10 +5623,28 @@ index d45366c..c13f5ab 100644
              //: Search advanced preferences
              hint: qsTrc("preferences", "Search advanced")
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
-index 086051a..c46ca8b 100644
+index 086051a..bd92e4f 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
-@@ -53,7 +53,10 @@ Column {
+@@ -37,6 +37,17 @@ Column {
+     property int columnSpacing: 12
+     property int rowSpacing: 12
+ 
++    //! NOTE Control columns are 208dp wide, which only fits side by side where
++    //! the page is a desktop width. A phone page is about 360dp, so the same
++    //! sections go to one column there and their controls take the full width.
++    readonly property bool narrowPage: Qt.platform.os === "android"
++
++    //! Controls that carry their own fixed width keep it; the label next to
++    //! them takes whatever is left of the page.
++    readonly property int controlWidth: narrowPage ? root.width : root.columnWidth
++    readonly property int labelWidth: narrowPage ? Math.max(0, root.width - 84 - root.columnSpacing)
++                                                 : root.columnWidth
++
+     property int navigationOrderStart: 0
+     property NavigationPanel navigation: NavigationPanel {
+         name: root.title
+@@ -53,7 +64,10 @@ Column {
  
      StyledTextLabel {
          id: titleLabel
@@ -5468,6 +5655,28 @@ index 086051a..c46ca8b 100644
      }
  
      Column {
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
+index 01090da..5337f05 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
+@@ -51,14 +51,15 @@ BaseSection {
+         id: gridSection
+ 
+         rows: 2
+-        columns: 2
++        columns: root.narrowPage ? 1 : 2
++        width: parent.width
+ 
+         rowSpacing: root.rowSpacing
+         columnSpacing: root.columnSpacing
+ 
+         RoundedRadioButton {
+             id: colorButton
+-            implicitWidth: root.columnWidth
++            implicitWidth: root.controlWidth
+ 
+             checked: root.useColor
+             text: root.colorLabel
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 index dcfc6dc..20e799f 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
@@ -5538,6 +5747,35 @@ index 30d25a0..60138c8 100644
              currentIndex: indexOfValue(audioDriverModel.bufferSize)
              model: audioDriverModel.bufferSizeList
  
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
+index a67cdbe..cc70d66 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
+@@ -37,13 +37,13 @@ BaseSection {
+ 
+     GridLayout {
+         width: parent.width
+-        columns: 2
++        columns: root.narrowPage ? 1 : 2
+         columnSpacing: root.columnSpacing
+         rowSpacing: 4
+ 
+         StyledTextLabel {
+             id: styleLabel
+-            Layout.preferredWidth: root.columnWidth
++            Layout.preferredWidth: root.controlWidth
+             text: qsTrc("preferences/score", "Style for full score")
+             horizontalAlignment: Text.AlignLeft
+         }
+@@ -69,7 +69,7 @@ BaseSection {
+ 
+         StyledTextLabel {
+             id: partStyleLabel
+-            Layout.preferredWidth: root.columnWidth
++            Layout.preferredWidth: root.controlWidth
+             text: qsTrc("preferences", "Style for parts")
+             horizontalAlignment: Text.AlignLeft
+         }
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
 index 56ffdc6..ea0326d 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
@@ -5569,6 +5807,294 @@ index 56ffdc6..ea0326d 100644
  
                  navigation.panel: root.navigation
                  navigation.row: ffmpegDirPicker.navigationRowOrderStart
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
+index 7fbac7d..f8d39bc 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
+@@ -40,24 +40,33 @@ BaseSection {
+         width: parent.width
+         height: contentHeight
+ 
+-        spacing: 4
++        //! NOTE Each entry is two lines on a phone; without a gap the label of
++        //! the next folder sits right under the field of the previous one.
++        spacing: root.narrowPage ? 12 : 4
+         interactive: false
+ 
+-        delegate: RowLayout {
++        //! NOTE Label and picker share a row on a desktop; a phone page is
++        //! about 360dp, and a 208dp label there leaves the path field too
++        //! narrow to read the path it holds, so the picker goes underneath.
++        delegate: Flow {
++            id: folderRow
++
+             width: ListView.view.width
+-            height: 30
++            height: childrenRect.height
+ 
+             spacing: root.columnSpacing
+ 
+             StyledTextLabel {
+                 id: titleLabel
+-                Layout.preferredWidth: root.columnWidth
++                width: root.narrowPage ? folderRow.width : root.columnWidth
+                 text: model.title
+                 horizontalAlignment: Text.AlignLeft
++                elide: Text.ElideRight
+             }
+ 
+             FilePicker {
+-                Layout.fillWidth: true
++                width: root.narrowPage ? folderRow.width
++                                       : folderRow.width - root.columnWidth - root.columnSpacing
+ 
+                 pickerType: model.isMultiDirectories ? FilePicker.PickerType.MultipleDirectories : FilePicker.PickerType.Directory
+                 dialogTitle: qsTrc("preferences", "Choose %1 folder").arg(model.title)
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
+index 0f5572a..d0b8a9f 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
+@@ -67,15 +67,18 @@ BaseSection {
+         }
+     }
+ 
+-    Row {
++    //! NOTE Radio button and picker share a row on a desktop. On a phone the
++    //! 208dp button plus the picker is wider than the page, so the picker drops
++    //! under the button and takes the full width.
++    Flow {
+         width: parent.width
++        height: childrenRect.height
+         spacing: root.columnSpacing
+ 
+         RoundedRadioButton {
+             id: useStyleFileButton
+ 
+-            width: root.columnWidth
+-            anchors.verticalCenter: parent.verticalCenter
++            width: root.narrowPage ? parent.width : root.columnWidth
+ 
+             text: qsTrc("preferences", "Use style file")
+             checked: prv.useStyleFile
+@@ -93,8 +96,9 @@ BaseSection {
+         FilePicker {
+             id: styleFilePicker
+ 
+-            pathFieldWidth: root.columnWidth
+-            anchors.verticalCenter: parent.verticalCenter
++            //! NOTE The picker is as wide as the page on a phone, minus nothing:
++            //! the button of the picker sits inside that width.
++            pathFieldWidth: root.narrowPage ? root.width - 72 : root.columnWidth
+ 
+             dialogTitle: root.fileChooseTitle
+             filter: root.filePathFilter
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
+index 0565496..5fc0441 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
+@@ -38,9 +38,9 @@ BaseSection {
+ 
+         title: qsTrc("preferences", "Proximity for selecting elements")
+ 
+-        columnWidth: root.columnWidth
++        columnWidth: root.labelWidth
+         spacing: root.columnSpacing
+-        control.width: 60
++        control.width: Qt.platform.os === "android" ? 84 : 60
+ 
+         minValue: 1
+         maxValue: 99
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
+index c260013..62b79ab 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
+@@ -44,14 +44,16 @@ BaseSection {
+     GridLayout {
+         id: gridSection
+ 
+-        columns: 2
++        //! NOTE Two 208dp columns do not fit a 393dp phone page.
++        columns: root.narrowPage ? 1 : 2
++        width: parent.width
+ 
+         rowSpacing: root.rowSpacing
+         columnSpacing: root.columnSpacing
+ 
+         ToggleButton {
+             id: scoreInversionEnable
+-            implicitWidth: root.columnWidth
++            implicitWidth: root.controlWidth
+ 
+             text: qsTrc("preferences", "Invert score colors")
+ 
+@@ -67,7 +69,7 @@ BaseSection {
+ 
+         CheckBox {
+             id: isOnlyInvertInDarkTheme
+-            width: root.columnWidth
++            width: root.controlWidth
+ 
+             enabled: root.scoreInversionEnabled
+ 
+@@ -87,7 +89,7 @@ BaseSection {
+             id: engravingColorLabel
+ 
+             text: qsTrc("preferences", "Engraving color")
+-            width: root.columnWidth
++            width: root.controlWidth
+             horizontalAlignment: Qt.AlignLeft
+         }
+ 
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
+index d19807d..16f61df 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
+@@ -32,6 +32,14 @@ Item {
+ 
+     property PreferencesModel model: null
+ 
++    //! NOTE On a phone the page list is not a sidebar: a 150dp column of page
++    //! names leaves about 240dp for the page itself, which no preference page
++    //! fits into. The list takes the whole dialog instead and picking a page
++    //! opens that page as a screen of its own.
++    property bool touchMode: false
++
++    signal pageSelected(int index)
++
+     property NavigationPanel navigation: NavigationPanel {
+         name: "PreferencesMenuPanel"
+         enabled: root.enabled && root.visible
+@@ -79,6 +87,8 @@ Item {
+         anchors.fill: parent
+         anchors.topMargin: 12
+ 
++        visible: !root.touchMode
++
+         model: root.model
+ 
+         delegate: PageTabButton {
+@@ -138,4 +148,87 @@ Item {
+             }
+         }
+     }
+-}
++
++    //! NOTE The touch list is a screen rather than a selector, so it is laid out
++    //! like the Android settings list: finger-sized rows, an icon, a chevron and
++    //! separators. It deliberately stays out of the navigation panel: the
++    //! desktop list is alive at the same time, and two panels claiming the same
++    //! rows would fight over the keyboard focus.
++    StyledListView {
++        id: touchList
++
++        anchors.fill: parent
++
++        visible: root.touchMode
++
++        model: root.model
++
++        delegate: Item {
++            id: touchRow
++
++            required property PreferencePageItem item
++            required property int index
++
++            width: touchList.width
++            height: 48
++
++            Rectangle {
++                anchors.left: parent.left
++                anchors.right: parent.right
++                anchors.bottom: parent.bottom
++                anchors.leftMargin: 56
++
++                height: 1
++
++                color: ui.theme.strokeColor
++            }
++
++            StyledIconLabel {
++                anchors.left: parent.left
++                anchors.leftMargin: 16
++                anchors.verticalCenter: parent.verticalCenter
++
++                width: 24
++                height: 24
++
++                iconCode: touchRow.item ? touchRow.item.icon : IconCode.NONE
++            }
++
++            StyledTextLabel {
++                anchors.left: parent.left
++                anchors.leftMargin: 56
++                anchors.right: chevron.left
++                anchors.rightMargin: 8
++                anchors.verticalCenter: parent.verticalCenter
++
++                text: touchRow.item ? touchRow.item.title : ""
++
++                font: ui.theme.bodyFont
++                horizontalAlignment: Text.AlignLeft
++                elide: Text.ElideRight
++            }
++
++            StyledIconLabel {
++                id: chevron
++
++                anchors.right: parent.right
++                anchors.rightMargin: 16
++                anchors.verticalCenter: parent.verticalCenter
++
++                width: 16
++                height: 16
++
++                iconCode: IconCode.CHEVRON_RIGHT
++            }
++
++            MouseArea {
++                anchors.fill: parent
++
++                onClicked: {
++                    root.model.selectRow(touchRow.index)
++                    root.pageSelected(touchRow.index)
++                }
++            }
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
+index 9e125b3..1ca3b10 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
+@@ -49,14 +49,16 @@ BaseSection {
+ 
+         model: root.model.startupModes
+ 
+-        delegate: Row {
++        //! NOTE A row, not a grid: the picker of "start with a score" sits beside
++        //! its radio button on a desktop, where the page is 820dp wide, and drops
++        //! below it on a phone, where 208dp of button plus 250dp of picker does
++        //! not fit and the picker used to run off the right edge.
++        delegate: Flow {
+             width: parent.width
+-            height: radioButton.implicitHeight
+             spacing: root.columnSpacing
+ 
+             RoundedRadioButton {
+                 id: radioButton
+-                anchors.verticalCenter: parent.verticalCenter
+ 
+                 width: filePickerLoader.active ? Math.max(implicitWidth, root.columnWidth)
+                                                : parent.width
+@@ -77,7 +79,6 @@ BaseSection {
+             Loader {
+                 id: filePickerLoader
+                 active: modelData.isStartWithScore ?? false
+-                anchors.verticalCenter: parent.verticalCenter
+ 
+                 sourceComponent: FilePicker {
+                     enabled: radioButton.checked
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
 index 41fc62c..b1bf41c 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
@@ -5581,8 +6107,40 @@ index 41fc62c..b1bf41c 100644
      }
  
      AudioGenerationSettings {
+diff --git a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
+index 95e6b60..bef8d3a 100644
+--- a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
++++ b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
+@@ -40,7 +40,7 @@ BaseSection {
+ 
+         columnSpacing: root.columnSpacing
+         rowSpacing: root.rowSpacing
+-        columns: 2
++        columns: root.narrowPage ? 1 : 2
+ 
+         Repeater {
+             model: [
+@@ -51,14 +51,16 @@ BaseSection {
+             ]
+ 
+             delegate: Row {
+-                Layout.preferredWidth: (grid.width - grid.columnSpacing) / 2
++                Layout.preferredWidth: grid.columns === 1 ? grid.width
++                                                          : (grid.width - grid.columnSpacing) / 2
+                 spacing: root.columnSpacing
+ 
+                 StyledTextLabel {
+                     id: titleLabel
+                     anchors.verticalCenter: parent.verticalCenter
+                     text: modelData["textRole"]
+-                    width: root.columnWidth / 2
++                    width: grid.columns === 1 ? root.width - 112 - root.columnSpacing
++                                              : root.columnWidth / 2
+                     horizontalAlignment: Text.AlignLeft
+                 }
+ 
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
-index 70e499c..0fcbda6 100644
+index 70e499c..d2d66cb 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 @@ -40,6 +40,7 @@ BaseSection {
@@ -5593,6 +6151,32 @@ index 70e499c..0fcbda6 100644
          spacing: root.columnSpacing
  
          ComboBoxWithTitle {
+@@ -93,8 +94,8 @@ BaseSection {
+ 
+         title: qsTrc("preferences", "Mouse zoom precision")
+ 
+-        columnWidth: root.columnWidth
+-        control.width: 60
++        columnWidth: root.labelWidth
++        control.width: Qt.platform.os === "android" ? 84 : 60
+ 
+         minValue: 1
+         maxValue: 16
+diff --git a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
+index 398acba..7090986 100644
+--- a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
++++ b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
+@@ -205,6 +205,10 @@ QVariantList PreferencesModel::availablePages() const
+     for (const PreferencePageItem* item : m_items) {
+         QVariantMap page;
+         page["id"] = item->id();
++        //! NOTE The touch shell turns the page list into a screen of its own and
++        //! titles the page screen after the entry that was picked.
++        page["title"] = item->title();
++        page["icon"] = item->icon();
+         page["path"] = item->path();
+         result << page;
+     }
 diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
 index 9b0477c..04ffb6f 100644
 --- a/src/project/internal/projectactionscontroller.cpp
