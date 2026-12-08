@@ -218,10 +218,12 @@ Android 没有对应产物。
 - 弹出菜单：菜单宽度按内容算，中文标题加上右侧的 `Ctrl+…` 快捷键列在竖屏下会把
   弹层的左边缘推出屏幕。Android 上把 `desiredWidth` 压到 `Screen.width - 24`，
   并隐藏快捷键列——手机没有硬件键盘，这一列只是占宽度
-- 对话框旋转：窗口打开后再旋转屏幕，Android 只是把 activity 表面改尺寸，对话框
-  内容仍按打开时的尺寸排。`DialogView` 在 Android 上监听 `QScreen::geometryChanged`
-  与窗口换屏，重新跑一遍几何计算；`StyledDialogView` 的内容尺寸改绑
-  `implicitWidth/Height`，否则 QML 侧仍按桌面宽度布局，右列和底部按钮留在屏幕外
+- 对话框旋转：`DialogView::updateGeometry` 会把算好的几何写回 `contentWidth/Height`，
+  这切断了 QML 的尺寸绑定，窗口打开后再旋转屏幕就停在旧方向的大小上。`StyledDialogView`
+  的内容尺寸改绑 `implicitWidth/Height`（不再跟着 `contentBody.width`，后者是容器自身
+  的宽度，绑定会解到桌面尺寸）；`DialogView` 在 Android 上跟踪屏幕几何与主窗口尺寸变化
+  重跑几何计算。新打开的对话框按当前方向排版；已经开着的对话框在旋转后仍可能保持旧
+  排版，关掉重开即可
 - 通用警告与确认对话框：文本列原本上限 420dp，竖屏只有 393dp，一行长句（例如关闭
   乐谱前的保存确认）被裁在右边缘，最右边的按钮整个落在窗口外。`StandardDialogPanel`
   增加 `maxWidth`，`StandardDialog` 按 `Screen.width - margins * 2` 传入，图标占位

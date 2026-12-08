@@ -1251,10 +1251,18 @@ index 506e0ca..d369a1f 100644
      options.setFlag(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
      QString result = QFileDialog::getSaveFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
 diff --git a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
-index 7bd307f..082cc7a 100644
+index 7bd307f..e07447e 100644
 --- a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
 +++ b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
-@@ -61,6 +61,12 @@ StyledDialogView {
+@@ -21,6 +21,7 @@
+  */
+ import QtQuick
+ import QtQuick.Layouts
++import QtQuick.Window
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -61,6 +62,34 @@ StyledDialogView {
  
      margins: 16
  
@@ -1264,10 +1272,32 @@ index 7bd307f..082cc7a 100644
 +    //! the window. Cap the panel to the room the screen actually gives it.
 +    readonly property real maxContentWidth: Math.max(240, Screen.width - margins * 2)
 +
++    //! NOTE DialogView::updateGeometry writes the geometry it settled on back
++    //! into contentWidth / contentHeight, which cuts the bindings above. A dialog
++    //! that is already open then keeps the size of the previous orientation after
++    //! a rotation, and its content runs off the screen edge. Re-apply the size
++    //! whenever the screen turns.
++    function applyContentSize() {
++        root.contentWidth = mainPanel.implicitWidth
++        root.contentHeight = content.implicitHeight
++    }
++
++    Connections {
++        target: Screen
++
++        function onWidthChanged() {
++            root.applyContentSize()
++        }
++
++        function onHeightChanged() {
++            root.applyContentSize()
++        }
++    }
++
      onDetailedTextChanged: {
          if (root.detailedText.length <= 0) {
              return
-@@ -92,6 +98,8 @@ StyledDialogView {
+@@ -92,6 +121,8 @@ StyledDialogView {
          StandardDialogPanel {
              id: mainPanel
  
@@ -3271,7 +3301,7 @@ index c477b09..aa9ba5d 100644
  
          readonly property bool sectionsEnabled: root.sectionRoleName !== ""
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
-index fa8f1ad..db62da4 100644
+index fa8f1ad..7ca9560 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
 +++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
 @@ -51,6 +51,32 @@ void DialogView::initView()
@@ -3307,8 +3337,35 @@ index fa8f1ad..db62da4 100644
      if (m_frameless) {
          m_view->setColor(QColor(Qt::transparent));
      } else {
+@@ -93,6 +119,26 @@ void DialogView::beforeOpen()
+     setRetCode(Ret::Code::Cancel);
+ 
+     windowsController()->regWindow(m_view->winId());
++
++#ifdef Q_OS_ANDROID
++    //! NOTE A rotation does not necessarily change the screen geometry — the
++    //! activity surface is what changes, and the app window with it. A dialog
++    //! that is already open only follows the screen signal, so it keeps the
++    //! layout of the old orientation and the right part of its content ends up
++    //! outside the window. Follow the window it is centred on as well.
++    if (QWindow* mainWnd = mainWindow()->qWindow()) {
++        auto relayout = [this]() {
++            if (m_view && m_view->isVisible()) {
++                updateGeometry();
++            }
++        };
++
++        QObject::disconnect(m_mainWindowWidthConnection);
++        QObject::disconnect(m_mainWindowHeightConnection);
++        m_mainWindowWidthConnection = QObject::connect(mainWnd, &QWindow::widthChanged, this, relayout);
++        m_mainWindowHeightConnection = QObject::connect(mainWnd, &QWindow::heightChanged, this, relayout);
++    }
++#endif
+ }
+ 
+ void DialogView::onHidden()
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
-index 5d81639..c0f2a17 100644
+index 5d81639..8995668 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
 +++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
 @@ -24,6 +24,8 @@
@@ -3320,14 +3377,17 @@ index 5d81639..c0f2a17 100644
  #include "types/ret.h"
  
  #include "modularity/ioc.h"
-@@ -100,6 +102,12 @@ private:
+@@ -100,6 +102,15 @@ private:
      void updateGeometry() override;
      QRect viewGeometry() const override;
  
 +#ifdef Q_OS_ANDROID
-+    //! NOTE Connection to the screen geometry, kept so a rotation re-runs the
-+    //! geometry pass exactly once per screen.
++    //! NOTE Connections that tell when the shape the dialog is aligned to has
++    //! changed: the screen geometry, and the app window it is centered on (a
++    //! rotation can keep the screen and resize the window only).
 +    QMetaObject::Connection m_screenConnection;
++    QMetaObject::Connection m_mainWindowWidthConnection;
++    QMetaObject::Connection m_mainWindowHeightConnection;
 +#endif
 +
      QString m_objectId;
