@@ -83,15 +83,29 @@ Item {
     }
 
     function scheduleRefit() {
-        if (!root.zoomFitted || root.refitPending) {
+        if (!root.zoomFitted) {
             return
         }
 
         root.refitPending = true
-        Qt.callLater(function() {
+        refitTimer.restart()
+    }
+
+    //! NOTE A rotation resizes the window in one frame while the
+    //! NotationView's own layout follows in the next. Dispatching the fit
+    //! from the same frame fits the page to the old viewport, which leaves
+    //! a portrait page wider than the screen after turning from landscape.
+    //! Wait a beat so the view has its new size when the fit is measured.
+    Timer {
+        id: refitTimer
+
+        interval: 300
+        repeat: false
+
+        onTriggered: {
             root.refitPending = false
             root.fitZoom()
-        })
+        }
     }
 
     onWidthChanged: root.scheduleRefit()
@@ -110,6 +124,24 @@ Item {
 
     Component.onCompleted: {
         root.noteInputItem = root.findNoteInputItem()
+        root.notifyNativeTitle()
+        root.notifyNativeState()
+    }
+
+    onScoreTitleChanged: root.notifyNativeTitle()
+
+    onNoteInputActiveChanged: root.notifyNativeState()
+
+    function notifyNativeTitle() {
+        if (shell.nativeShellMode) {
+            shell.notifyNativeTitle(root.scoreTitle)
+        }
+    }
+
+    function notifyNativeState() {
+        if (shell.nativeShellMode) {
+            shell.notifyNativeNoteInput(root.noteInputActive)
+        }
     }
 
     // The desktop zoom is a percentage, which on a phone page shows a page
@@ -156,6 +188,10 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
 
+        //! NOTE The native Android shell draws its own top bar over this
+        //! region; the bar keeps its height so the score view stays below it.
+        visible: !shell.nativeShellMode
+
         title: root.scoreTitle
 
         onBackRequested: shell.openUri("musescore://home")
@@ -170,9 +206,13 @@ Item {
         id: notationView
 
         anchors.top: topBar.bottom
+        anchors.topMargin: shell.nativeShellMode ? shell.nativeTopInset : 0
         anchors.left: parent.left
+        anchors.leftMargin: shell.nativeShellMode ? shell.nativeLeftInset : 0
         anchors.right: parent.right
-        anchors.bottom: bottomArea.top
+        anchors.rightMargin: shell.nativeShellMode ? shell.nativeRightInset : 0
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: shell.nativeShellMode ? shell.nativeBottomInset : bottomArea.height
 
         name: "MainNotationView"
         isMainView: true
@@ -256,6 +296,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
+        visible: !shell.nativeShellMode
+
         MobilePianoKeyboard {
             width: parent.width
 
@@ -286,8 +328,11 @@ Item {
         id: panelSheet
 
         anchors.fill: parent
+        anchors.leftMargin: shell.nativeShellMode ? shell.nativeLeftInset : 0
+        anchors.rightMargin: shell.nativeShellMode ? shell.nativeRightInset : 0
 
         notationView: root.paintView
+        bottomInset: shell.nativeShellMode ? Math.round(shell.nativeBottomInset) : 0
     }
 
     MobileMainMenu {
@@ -300,5 +345,33 @@ Item {
 
     AndroidCommandBar {
         id: shell
+    }
+
+    // The native ScoreActivity drives the panel sheet from its menu and the
+    // back key, and hides its bottom bars while the sheet is open.
+    Connections {
+        target: shell
+
+        function onPanelRequested(tab) {
+            panelSheet.open(tab)
+        }
+
+        function onPanelCloseRequested() {
+            panelSheet.close()
+        }
+
+        function onViewRefitRequested() {
+            root.zoomFitted = false
+        }
+    }
+
+    Connections {
+        target: panelSheet
+
+        function onOpenedChanged() {
+            if (shell.nativeShellMode) {
+                shell.notifyNativePanelOpened(panelSheet.opened)
+            }
+        }
     }
 }

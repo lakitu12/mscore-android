@@ -77,6 +77,12 @@ step_patch() {
     # Java sources the native MIDI and file bridges call into
     install -d "$MUSESCORE_SRC/android/src"
     cp -a "$ROOT/patches/android/src/." "$MUSESCORE_SRC/android/src/"
+    # Native Android shell: Gradle file with AndroidX/Kotlin dependencies and
+    # the instrument catalog the native picker reads from assets.
+    install -Dm644 "$ROOT/patches/android/build.gradle" \
+        "$MUSESCORE_SRC/android/build.gradle"
+    install -d "$MUSESCORE_SRC/android/assets"
+    cp -a "$ROOT/patches/android/assets/." "$MUSESCORE_SRC/android/assets/"
 }
 
 #

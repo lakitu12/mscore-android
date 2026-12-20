@@ -50,6 +50,11 @@ Item {
     //! is dragged up while looking for a symbol and pushed back after.
     property real heightRatio: 0.64
 
+    //! NOTE The engine's QML runs edge to edge on Android 15: while this
+    //! sheet is open the native bottom bars are hidden and nativeBottomInset
+    //! is the navigation bar alone, so the sheet keeps clear of it.
+    property int bottomInset: 0
+
     // Set once the sheet has been opened, so the panels load lazily and stay
     // loaded afterwards.
     property bool everOpened: false
@@ -95,6 +100,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: root.bottomInset
 
         height: Math.round(parent.height * root.heightRatio)
 
