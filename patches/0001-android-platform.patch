@@ -121,7 +121,7 @@ index 428061d792f2158521ead736765ec72a5845027e..ec81bf80bd4b63ece3e02ab8a14cc73b
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..782e7647dc6a87b3f1763bcbc58832ae37c9844a
+index 0000000000000000000000000000000000000000..ee86bdb9d16a63ec1119ad9b0898b9e3c7b3658a
 --- /dev/null
 +++ b/android/AndroidManifest.xml
 @@ -0,0 +1,109 @@
@@ -129,8 +129,8 @@ index 0000000000000000000000000000000000000000..782e7647dc6a87b3f1763bcbc58832ae
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +    package="me.lakitu.musescore"
 +    android:installLocation="auto"
-+    android:versionCode="40708"
-+    android:versionName="4.7.8">
++    android:versionCode="40709"
++    android:versionName="4.7.8-v2">
 +    <!-- %%INSERT_PERMISSIONS -->
 +    <!-- %%INSERT_FEATURES -->
 +    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
