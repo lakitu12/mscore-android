@@ -24,6 +24,13 @@ GLYPHS = [
     (0xE1DB, "ic_note_32nd"),
 ]
 
+# Rests sit mid-staff, not on the note baseline, so they get their own
+# ink-tight viewport centred on both axes instead of the shared baseline.
+RESTS = [
+    (0xE4E5, "ic_rest_quarter"),
+]
+REST_PAD = 40
+
 font = TTFont(FONT)
 cmap = font.getBestCmap()
 gs = font.getGlyphSet()
@@ -49,6 +56,21 @@ def path_for(codepoint):
     glyph.draw(tpen)
     return pen.getCommands()
 
+def centered_path_for(codepoint):
+    name = cmap[codepoint]
+    glyph = gs[name]
+    bp = BoundsPen(gs)
+    glyph.draw(bp)
+    x0, y0, x1, y1 = bp.bounds
+    vw = int(x1 - x0) + 2 * REST_PAD
+    vh = int(y1 - y0) + 2 * REST_PAD
+    pen = SVGPathPen(gs)
+    # output_y = (REST_PAD + y1) - glyph_y puts the ink top at REST_PAD.
+    tpen = TransformPen(pen, (1, 0, 0, -1, REST_PAD - x0, REST_PAD + y1))
+    glyph.draw(tpen)
+    return pen.getCommands(), vw, vh
+
+
 for cp, res in GLYPHS:
     d = path_for(cp)
     xml = f'''<?xml version="1.0" encoding="utf-8"?>
@@ -66,3 +88,24 @@ for cp, res in GLYPHS:
     with open(f"{OUT}/{res}.xml", "w") as f:
         f.write(xml)
     print("wrote", res, len(d))
+
+for cp, res in RESTS:
+    d, vw, vh = centered_path_for(cp)
+    # Keep the on-screen scale of the note glyphs: same 41dp height, width
+    # follows the ink aspect ratio.
+    w_dp = max(1, round(41 * vw / vh))
+    xml = f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+{cp:04X}. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="{w_dp}dp"
+    android:height="41dp"
+    android:viewportWidth="{vw}"
+    android:viewportHeight="{vh}">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="{d}" />
+</vector>
+'''
+    with open(f"{OUT}/{res}.xml", "w") as f:
+        f.write(xml)
+    print("wrote", res, len(d), f"{w_dp}x41dp")

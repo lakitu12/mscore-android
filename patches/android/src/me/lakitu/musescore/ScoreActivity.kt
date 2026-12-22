@@ -452,7 +452,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
             PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
             PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
             PadButton("·", "·", "command://notation/toggle-dots/1"),
-            PadButton("R", "R", "command://notation/toggle-rest"),
+            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter),
             PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
             PadButton("♭", "♭", "command://notation/toggle-flat"),
             PadButton("♮", "♮", "command://notation/toggle-natural"),
