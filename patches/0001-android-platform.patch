@@ -121,10 +121,10 @@ index 428061d792f2158521ead736765ec72a5845027e..ec81bf80bd4b63ece3e02ab8a14cc73b
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..95e1961ae6c4d5ff4c39f35f478831cd255efe10
+index 0000000000000000000000000000000000000000..782e7647dc6a87b3f1763bcbc58832ae37c9844a
 --- /dev/null
 +++ b/android/AndroidManifest.xml
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,109 @@
 +<?xml version="1.0"?>
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +    package="me.lakitu.musescore"
@@ -148,7 +148,8 @@ index 0000000000000000000000000000000000000000..95e1961ae6c4d5ff4c39f35f478831cd
 +        android:theme="@style/Theme.MuseScore"
 +        android:enableOnBackInvokedCallback="false"
 +        android:allowBackup="true"
-+        android:fullBackupOnly="false">
++        android:fullBackupOnly="false"
++        android:networkSecurityConfig="@xml/network_security_config">
 +        <!-- Native launcher: home, settings and instrument picker run without
 +             the Qt runtime; ScoreActivity is the only Activity that starts it. -->
 +        <activity
@@ -176,6 +177,7 @@ index 0000000000000000000000000000000000000000..95e1961ae6c4d5ff4c39f35f478831cd
 +            android:name="me.lakitu.musescore.CloudScoresActivity"
 +            android:exported="false"
 +            android:label="@string/cloud_scores"
++            android:theme="@style/Theme.MuseScore.Form"
 +            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 +
 +        <activity
@@ -577,6 +579,23 @@ index 0000000000000000000000000000000000000000..903be458db275f36035061f31bce05ba
 +        ndk.abiFilters = qtTargetAbiList.split(",")
 +    }
 +}
+diff --git a/android/res/drawable/ic_account.xml b/android/res/drawable/ic_account.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a06387db7021fec7e44d99df6098a5851020e810
+--- /dev/null
++++ b/android/res/drawable/ic_account.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FF000000"
++        android:pathData="M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" />
++</vector>
+\ No newline at end of file
 diff --git a/android/res/drawable/ic_add.xml b/android/res/drawable/ic_add.xml
 new file mode 100644
 index 0000000000000000000000000000000000000000..be14c4ee3a2e5e1b9d9a41bc7112a20c0a6e0a64
@@ -838,6 +857,23 @@ index 0000000000000000000000000000000000000000..aece3398db239d19a091efe4ce4d040e
 +    <path
 +        android:fillColor="#FF000000"
 +        android:pathData="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4z" />
++</vector>
+diff --git a/android/res/drawable/ic_rest_quarter.xml b/android/res/drawable/ic_rest_quarter.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a630b611d7c9c167f29190fce2cbd8d25507064d
+--- /dev/null
++++ b/android/res/drawable/ic_rest_quarter.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E4E5. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="17dp"
++    android:height="41dp"
++    android:viewportWidth="349"
++    android:viewportHeight="828">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M117 451C133 471 147 490 160 511C162 515 166 523 166 525C166 526 166 528 165 529C163 533 159 534 154 534C150 534 142 532 138 531C133 531 127 528 122 528C79 528 40 571 40 624C40 674 83 723 156 779C164 785 174 788 182 788C189 788 196 786 197 782C198 779 199 777 199 775C199 766 191 758 183 751C170 751 159 724 157 715C154 707 153 698 153 689C153 658 168 623 200 617C205 616 210 616 216 616C245 616 278 627 294 633C295 633 296 634 297 634C300 635 302 635 304 635C307 635 309 634 309 631C309 619 283 586 272 574C234 528 203 491 203 435C203 431 204 426 204 422C208 364 244 316 270 275C273 270 274 265 274 260C274 250 270 241 270 241C270 241 122 65 105 48C100 43 93 40 87 40C77 40 67 47 67 61C67 66 68 71 71 77C75 88 132 139 132 211C132 248 117 291 72 338C62 348 58 359 58 367C58 381 68 391 68 391Z" />
 +</vector>
 diff --git a/android/res/drawable/ic_search.xml b/android/res/drawable/ic_search.xml
 new file mode 100644
@@ -1685,10 +1721,10 @@ index 0000000000000000000000000000000000000000..6c4a24e7d4452b9194a3d4be7d7c89af
 +</resources>
 diff --git a/android/res/values-night/colors.xml b/android/res/values-night/colors.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..3ec867dd8a338a994f6a3c0808ddf5a58d2d1d1b
+index 0000000000000000000000000000000000000000..e8d00d511f92a7df3bfdb32ff127622ba7963f31
 --- /dev/null
 +++ b/android/res/values-night/colors.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,13 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <color name="surface">#FF1E1E24</color>
@@ -1698,15 +1734,16 @@ index 0000000000000000000000000000000000000000..3ec867dd8a338a994f6a3c0808ddf5a5
 +    <color name="stroke">#FF3A3A44</color>
 +    <color name="accent">#FF4C8FD6</color>
 +    <color name="on_accent">#FF0B1F33</color>
++    <color name="primary">#FF8ABBEA</color>
 +    <color name="selected_bg">#FF2F4B6B</color>
 +    <color name="ripple">#33FFFFFF</color>
 +</resources>
 diff --git a/android/res/values-zh-rCN/strings.xml b/android/res/values-zh-rCN/strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..0c4135b899218a8b41c23a8f06495b69176dbdb5
+index 0000000000000000000000000000000000000000..6d857028ef12005bed4f8ae5d1bec3008a23b0fe
 --- /dev/null
 +++ b/android/res/values-zh-rCN/strings.xml
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,126 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="back">返回</string>
@@ -1720,8 +1757,11 @@ index 0000000000000000000000000000000000000000..0c4135b899218a8b41c23a8f06495b69
 +    <string name="no_recent_scores">还没有最近乐谱</string>
 +    <string name="remove_score_title">从最近列表移除？</string>
 +    <string name="remove_score_message">不会删除文件本身。</string>
++    <string name="delete_score_title">删除乐谱？</string>
++    <string name="delete_score_message">文件将被永久删除。</string>
 +    <string name="cancel">取消</string>
 +    <string name="remove">移除</string>
++    <string name="delete">删除</string>
 +    <string name="choose_instruments">选择乐器</string>
 +    <string name="search_instruments">搜索乐器</string>
 +    <string name="all_instruments">全部</string>
@@ -1754,11 +1794,12 @@ index 0000000000000000000000000000000000000000..0c4135b899218a8b41c23a8f06495b69
 +    <string name="import_failed">无法导入文件</string>
 +    <string name="instrument_title">选择乐器</string>
 +    <string name="loading_instruments">加载中…</string>
-+    <string name="settings_restart_note">主题改动立即生效；语言改动在下次启动应用后生效。</string>
++    <string name="settings_restart_note">主题改动立即生效；其余改动在下次启动应用后生效。</string>
 +    <string name="rewind">回到开头</string>
 +    <string name="play">播放</string>
 +    <string name="pause">暂停</string>
 +    <string name="loop">循环</string>
++    <string name="transport_metronome">节拍器</string>
 +    <string name="rest">休止符</string>
 +    <string name="note_whole">全音符</string>
 +    <string name="note_half">二分音符</string>
@@ -1769,6 +1810,50 @@ index 0000000000000000000000000000000000000000..0c4135b899218a8b41c23a8f06495b69
 +    <string name="settings_language_follow_system">跟随系统</string>
 +    <string name="settings_clear_recent">清空最近乐谱</string>
 +    <string name="clear_recent_done">已清空最近乐谱</string>
++    <string name="settings_group_appearance">外观</string>
++    <string name="settings_group_canvas">画布</string>
++    <string name="settings_group_input">音符输入</string>
++    <string name="settings_group_audio">音频与 MIDI</string>
++    <string name="settings_group_save">保存</string>
++    <string name="settings_score_inversion">谱面颜色反转</string>
++    <string name="settings_score_inversion_summary">以反色绘制谱面</string>
++    <string name="settings_score_inversion_dark">仅深色主题反转</string>
++    <string name="settings_score_inversion_dark_summary">仅在深色主题下反转谱面颜色</string>
++    <string name="settings_scroll_vertical">垂直滚动</string>
++    <string name="settings_scroll_vertical_summary">谱面上下滚动；关闭后左右滚动</string>
++    <string name="settings_scroll_limit">限制滚动区域</string>
++    <string name="settings_scroll_limit_summary">把谱面限制在可见区域内</string>
++    <string name="settings_selection_proximity">选择灵敏度</string>
++    <string name="settings_selection_proximity_summary">点击元素时需要接近的程度</string>
++    <string name="settings_play_on_click">编辑时播放音符</string>
++    <string name="settings_play_on_click_summary">输入音符时立即播放</string>
++    <string name="settings_play_chord_on_add">编辑时播放和弦</string>
++    <string name="settings_play_chord_on_add_summary">添加音符时播放整个和弦</string>
++    <string name="settings_play_chord_symbols">播放和弦符号</string>
++    <string name="settings_play_chord_symbols_summary">播放时包含和弦符号</string>
++    <string name="settings_note_play_duration">音符播放时长</string>
++    <string name="settings_note_play_duration_summary">编辑时播放音符的时长</string>
++    <string name="settings_unit_ms">毫秒</string>
++    <string name="settings_warn_pitch_range">音域警告</string>
++    <string name="settings_warn_pitch_range_summary">标色超出乐器音域的音符</string>
++    <string name="settings_warn_guitar_bends">吉他推弦警告</string>
++    <string name="settings_warn_guitar_bends_summary">音符超出吉他推弦范围时警告</string>
++    <string name="settings_mute_hidden">静音隐藏乐器</string>
++    <string name="settings_mute_hidden_summary">不播放混音器中隐藏的乐器</string>
++    <string name="settings_play_repeats">播放反复</string>
++    <string name="settings_play_repeats_summary">播放时遵循反复记号</string>
++    <string name="settings_metronome">节拍器</string>
++    <string name="settings_metronome_summary">录音或播放时发出节拍声</string>
++    <string name="settings_count_in">起拍计数</string>
++    <string name="settings_count_in_summary">录音前先播放一小节节拍</string>
++    <string name="settings_lowpass_filter">音色低通滤波</string>
++    <string name="settings_lowpass_filter_summary">平滑音色输出</string>
++    <string name="settings_auto_save">自动保存</string>
++    <string name="settings_auto_save_summary">编辑时自动保存乐谱</string>
++    <string name="settings_auto_save_interval">自动保存间隔</string>
++    <string name="settings_auto_save_interval_summary">自动保存的间隔分钟数</string>
++    <string name="settings_unit_minutes">分钟</string>
++    <string name="settings_number_out_of_range">数值超出范围</string>
 +    <string name="page_settings_title">页面设置</string>
 +    <string name="staff_properties_title">谱表属性</string>
 +    <string name="edit_style_title">样式</string>
@@ -1797,10 +1882,10 @@ index 0000000000000000000000000000000000000000..f8373162c4a37106cad3813bfa3fcfaf
 +</resources>
 diff --git a/android/res/values/colors.xml b/android/res/values/colors.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..8adb2da1ae5c4829bbd8d55810c92892b54de4e3
+index 0000000000000000000000000000000000000000..452d8a9f2e5cb766edfd940fb20186c6cb2a9470
 --- /dev/null
 +++ b/android/res/values/colors.xml
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,15 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <color name="surface">#FFF7F7F9</color>
@@ -1810,15 +1895,18 @@ index 0000000000000000000000000000000000000000..8adb2da1ae5c4829bbd8d55810c92892
 +    <color name="stroke">#FFDADAE0</color>
 +    <color name="accent">#FFA3D2FF</color>
 +    <color name="on_accent">#FF0F2A44</color>
++    <!-- Saturated shade of the accent hue: dialog action buttons take
++         colorPrimary, and the pale accent reads as a disabled button. -->
++    <color name="primary">#FF2E7BB5</color>
 +    <color name="selected_bg">#FFCFE7FF</color>
 +    <color name="ripple">#22000000</color>
 +</resources>
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee312a37acd
+index 0000000000000000000000000000000000000000..0557c363f7b3efa694107d4ea77e50800c97d4e2
 --- /dev/null
 +++ b/android/res/values/strings.xml
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,127 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">MuseScore Studio</string>
@@ -1833,8 +1921,11 @@ index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee3
 +    <string name="no_recent_scores">No recent scores yet</string>
 +    <string name="remove_score_title">Remove from recent list?</string>
 +    <string name="remove_score_message">The file itself is not deleted.</string>
++    <string name="delete_score_title">Delete score?</string>
++    <string name="delete_score_message">The file is permanently deleted.</string>
 +    <string name="cancel">Cancel</string>
 +    <string name="remove">Remove</string>
++    <string name="delete">Delete</string>
 +    <string name="choose_instruments">Choose instruments</string>
 +    <string name="search_instruments">Search instruments</string>
 +    <string name="all_instruments">All</string>
@@ -1867,11 +1958,12 @@ index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee3
 +    <string name="import_failed">Could not import the file</string>
 +    <string name="instrument_title">Choose instruments</string>
 +    <string name="loading_instruments">Loading…</string>
-+    <string name="settings_restart_note">Theme changes apply immediately; language changes take effect the next time the app starts.</string>
++    <string name="settings_restart_note">Theme changes apply immediately; other changes take effect the next time the app starts.</string>
 +    <string name="rewind">Rewind</string>
 +    <string name="play">Play</string>
 +    <string name="pause">Pause</string>
 +    <string name="loop">Loop</string>
++    <string name="transport_metronome">Metronome</string>
 +    <string name="rest">Rest</string>
 +    <string name="note_whole">Whole note</string>
 +    <string name="note_half">Half note</string>
@@ -1882,6 +1974,50 @@ index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee3
 +    <string name="settings_language_follow_system">Follow system</string>
 +    <string name="settings_clear_recent">Clear recent scores</string>
 +    <string name="clear_recent_done">Recent scores cleared</string>
++    <string name="settings_group_appearance">Appearance</string>
++    <string name="settings_group_canvas">Canvas</string>
++    <string name="settings_group_input">Note input</string>
++    <string name="settings_group_audio">Audio &amp; MIDI</string>
++    <string name="settings_group_save">Save</string>
++    <string name="settings_score_inversion">Invert score colors</string>
++    <string name="settings_score_inversion_summary">Draw the score in inverted colors</string>
++    <string name="settings_score_inversion_dark">Invert only in dark theme</string>
++    <string name="settings_score_inversion_dark_summary">Invert the score colors only while the dark theme is active</string>
++    <string name="settings_scroll_vertical">Vertical scrolling</string>
++    <string name="settings_scroll_vertical_summary">Scroll the score up and down; off scrolls left and right</string>
++    <string name="settings_scroll_limit">Limit scroll area</string>
++    <string name="settings_scroll_limit_summary">Keep the score inside the visible area</string>
++    <string name="settings_selection_proximity">Selection proximity</string>
++    <string name="settings_selection_proximity_summary">How close a tap must be to select an element</string>
++    <string name="settings_play_on_click">Play notes when editing</string>
++    <string name="settings_play_on_click_summary">Play a note as soon as it is entered</string>
++    <string name="settings_play_chord_on_add">Play chords when editing</string>
++    <string name="settings_play_chord_on_add_summary">Play the whole chord as notes are added</string>
++    <string name="settings_play_chord_symbols">Play chord symbols</string>
++    <string name="settings_play_chord_symbols_summary">Include chord symbols when playing</string>
++    <string name="settings_note_play_duration">Note play duration</string>
++    <string name="settings_note_play_duration_summary">Duration of a note played while editing</string>
++    <string name="settings_unit_ms">ms</string>
++    <string name="settings_warn_pitch_range">Warn about pitch range</string>
++    <string name="settings_warn_pitch_range_summary">Color notes outside the instrument range</string>
++    <string name="settings_warn_guitar_bends">Warn about guitar bends</string>
++    <string name="settings_warn_guitar_bends_summary">Warn when a note exceeds the guitar bend range</string>
++    <string name="settings_mute_hidden">Mute hidden instruments</string>
++    <string name="settings_mute_hidden_summary">Do not play instruments hidden in the mixer</string>
++    <string name="settings_play_repeats">Play repeats</string>
++    <string name="settings_play_repeats_summary">Follow repeat markings while playing</string>
++    <string name="settings_metronome">Metronome</string>
++    <string name="settings_metronome_summary">Play a click while recording or playing</string>
++    <string name="settings_count_in">Count-in</string>
++    <string name="settings_count_in_summary">Play one bar of clicks before recording</string>
++    <string name="settings_lowpass_filter">Sound font low-pass filter</string>
++    <string name="settings_lowpass_filter_summary">Smooth the sound font output</string>
++    <string name="settings_auto_save">Auto save</string>
++    <string name="settings_auto_save_summary">Save the score automatically while editing</string>
++    <string name="settings_auto_save_interval">Auto save interval</string>
++    <string name="settings_auto_save_interval_summary">Minutes between automatic saves</string>
++    <string name="settings_unit_minutes">min</string>
++    <string name="settings_number_out_of_range">Value out of range</string>
 +    <string name="page_settings_title">Page settings</string>
 +    <string name="staff_properties_title">Staff properties</string>
 +    <string name="edit_style_title">Style</string>
@@ -1900,10 +2036,10 @@ index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee3
 +</resources>
 diff --git a/android/res/values/themes.xml b/android/res/values/themes.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..995f1630dcf8ca47b51a2bfa217d852ec7e380af
+index 0000000000000000000000000000000000000000..4843c450b87f39441cbd83abf5c26eeb91a1ad96
 --- /dev/null
 +++ b/android/res/values/themes.xml
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,39 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <style name="Theme.MuseScore" parent="Theme.Material3.DayNight.NoActionBar">
@@ -1919,6 +2055,7 @@ index 0000000000000000000000000000000000000000..995f1630dcf8ca47b51a2bfa217d852e
 +        <item name="colorOnSurface">@color/on_surface</item>
 +        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
 +        <item name="colorOutline">@color/stroke</item>
++        <item name="alertDialogTheme">@style/ThemeOverlay.MuseScore.Dialog</item>
 +        <item name="android:windowBackground">@color/surface</item>
 +        <item name="android:statusBarColor">@color/surface</item>
 +        <item name="android:navigationBarColor">@color/surface</item>
@@ -1934,7 +2071,273 @@ index 0000000000000000000000000000000000000000..995f1630dcf8ca47b51a2bfa217d852e
 +        <item name="android:windowIsTranslucent">true</item>
 +        <item name="android:windowBackground">@android:color/transparent</item>
 +    </style>
++
++    <!-- The alert buttons take colorPrimary, which is the pale accent in the
++         main theme; dialogs get the saturated primary so they read as
++         tappable. -->
++    <style name="ThemeOverlay.MuseScore.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
++        <item name="colorPrimary">@color/primary</item>
++    </style>
 +</resources>
+diff --git a/android/res/xml/network_security_config.xml b/android/res/xml/network_security_config.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..59ddad413d25a8753b6b5ac64718323430a02c4b
+--- /dev/null
++++ b/android/res/xml/network_security_config.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- The OAuth callback is the Qt reply handler's plain-http localhost
++     server inside the app; every other host is https. -->
++<network-security-config>
++    <domain-config cleartextTrafficPermitted="true">
++        <domain includeSubdomains="false">127.0.0.1</domain>
++        <domain includeSubdomains="false">localhost</domain>
++    </domain-config>
++</network-security-config>
+\ No newline at end of file
+diff --git a/android/src/me/lakitu/musescore/CloudScoresActivity.kt b/android/src/me/lakitu/musescore/CloudScoresActivity.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f4165b0521cc465570fb358d32b2919c126cd28
+--- /dev/null
++++ b/android/src/me/lakitu/musescore/CloudScoresActivity.kt
+@@ -0,0 +1,237 @@
++package me.lakitu.musescore
++
++import android.content.Intent
++import android.os.Bundle
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.widget.FrameLayout
++import android.widget.LinearLayout
++import android.widget.TextView
++import androidx.appcompat.app.AppCompatActivity
++import androidx.activity.addCallback
++import androidx.recyclerview.widget.LinearLayoutManager
++import androidx.recyclerview.widget.RecyclerView
++import org.json.JSONArray
++import org.json.JSONObject
++import org.qtproject.qt.android.QtAndroidContext
++
++/**
++ * Lists the scores stored on the signed-in MuseScore.com account. Opening an
++ * entry hands its id to the engine, which downloads the score and opens it
++ * (the same open-score scenario the desktop cloud tab uses).
++ */
++class CloudScoresActivity : AppCompatActivity(), EngineBridge.Listener {
++    private data class CloudScore(val id: Int, val title: String, val modified: String, val size: Long)
++
++    private lateinit var list: RecyclerView
++    private lateinit var empty: TextView
++    private val scores = ArrayList<CloudScore>()
++    private val adapter = CloudAdapter()
++    //! NOTE The account-info push that accompanies engine startup arrives
++    //! empty while the token is still being read; remember the first real
++    //! user name so an empty push afterwards means an actual sign-out.
++    private var signedInUser = ""
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        QtAndroidContext.set(this)
++        NativeSettings.applyNightMode(this)
++        super.onCreate(savedInstanceState)
++
++        val context = this
++        val root = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            setBackgroundColor(Ui.color(context, R.color.surface))
++        }
++        root.addView(
++            Ui.header(
++                context,
++                getString(R.string.cloud_scores),
++                onBack = { goHomeAndFinish() },
++            ),
++        )
++
++        val content = FrameLayout(context)
++        content.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
++        list = RecyclerView(context).apply {
++            layoutManager = LinearLayoutManager(context)
++            adapter = this@CloudScoresActivity.adapter
++        }
++        content.addView(
++            list,
++            FrameLayout.LayoutParams(
++                FrameLayout.LayoutParams.MATCH_PARENT,
++                FrameLayout.LayoutParams.MATCH_PARENT,
++            ),
++        )
++        empty = TextView(context).apply {
++            text = getString(R.string.cloud_empty)
++            gravity = Gravity.CENTER
++            setTextColor(Ui.color(context, R.color.on_surface_variant))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
++        }
++        content.addView(
++            empty,
++            FrameLayout.LayoutParams(
++                FrameLayout.LayoutParams.MATCH_PARENT,
++                FrameLayout.LayoutParams.MATCH_PARENT,
++            ),
++        )
++        root.addView(content)
++
++        setContentView(root)
++        Ui.applySystemBarInsets(root)
++        Ui.applySystemBarIcons(window, root, NativeSettings.isDark(this))
++
++        // The list is reached from the home account dialog; leaving it must
++        // land back on the native home, not on the engine session parked
++        // underneath (its QML home page would read as the old shell).
++        onBackPressedDispatcher.addCallback(this) {
++            goHomeAndFinish()
++        }
++    }
++
++    /** Returns to the native home and closes the list; the engine session
++     *  stays parked in the task for the next score open. */
++    private fun goHomeAndFinish() {
++        startActivity(Intent(this, HomeActivity::class.java)
++            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
++        finish()
++    }
++
++    override fun onResume() {
++        super.onResume()
++        EngineBridge.setListener(this)
++        EngineBridge.loadLibraries()
++        // The list load is queued onto the engine's Qt loop and needs the
++        // engine fully started; poll for it (HomeActivity keeps a live engine
++        // session right below this translucent Activity).
++        Ui.postWhenEngineReady(this) { EngineBridge.cloudLoadScores() }
++    }
++
++    override fun onDestroy() {
++        EngineBridge.clearListener(this)
++        super.onDestroy()
++    }
++
++    private fun openScore(score: CloudScore) {
++        // Reuse the live engine session when there is one (the download and
++        // open happen inside it); otherwise start a fresh one with the cloud
++        // URL extra.
++        val active = ScoreActivity.current
++        if (active != null && !active.isDestroyed) {
++            active.loadCloudScore(score.id, score.title)
++            startActivity(Intent(this, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
++        } else {
++            startActivity(
++                Intent(this, ScoreActivity::class.java)
++                    .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1")
++                    .putExtra(ScoreActivity.EXTRA_OPEN_CLOUD_URL, "musescore://open-score/${score.id}"),
++            )
++        }
++        finish()
++    }
++
++    private fun updateEmpty() {
++        empty.visibility = if (scores.isEmpty()) View.VISIBLE else View.GONE
++        list.visibility = if (scores.isEmpty()) View.GONE else View.VISIBLE
++    }
++
++    // ---- EngineBridge.Listener ----
++    override fun onCloudScores(scoresJson: String) {
++        runOnUiThread {
++            val parsed = ArrayList<CloudScore>()
++            try {
++                val array = JSONArray(scoresJson)
++                for (i in 0 until array.length()) {
++                    val obj = array.optJSONObject(i) ?: continue
++                    parsed.add(
++                        CloudScore(
++                            obj.optInt("id"),
++                            obj.optString("title"),
++                            obj.optString("modified"),
++                            obj.optLong("size"),
++                        ),
++                    )
++                }
++            } catch (e: org.json.JSONException) {
++                // Leave the list as it was; the engine already logged the failure.
++            }
++            scores.clear()
++            scores.addAll(parsed)
++            adapter.notifyDataSetChanged()
++            updateEmpty()
++        }
++    }
++
++    override fun onUserAuthorized(userName: String) {
++        if (userName.isNotEmpty()) {
++            signedInUser = userName
++        } else if (signedInUser.isNotEmpty()) {
++            // Was signed in and is now signed out: nothing left to list.
++            finish()
++        }
++        // An empty push before the first real name is just the startup state
++        // arriving before the account info finished loading; stay open.
++    }
++
++    override fun onTitleChanged(title: String) = Unit
++    override fun onNoteInputChanged(active: Boolean) = Unit
++    override fun onScoreSaved(path: String) = Unit
++    override fun onBackgroundScoreSaved(path: String) = Unit
++    override fun onPanelOpened(opened: Boolean) = Unit
++    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) = Unit
++
++    private inner class CloudAdapter : RecyclerView.Adapter<CloudAdapter.Holder>() {
++        inner class Holder(row: LinearLayout) : RecyclerView.ViewHolder(row) {
++            val title = TextView(row.context)
++            val subtitle = TextView(row.context)
++
++            init {
++                row.orientation = LinearLayout.VERTICAL
++                row.setPadding(Ui.dp(row.context, 16), Ui.dp(row.context, 10), Ui.dp(row.context, 16), Ui.dp(row.context, 10))
++                row.setBackgroundColor(Ui.color(row.context, R.color.surface))
++                title.setTextColor(Ui.color(row.context, R.color.on_surface))
++                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++                row.addView(
++                    title,
++                    LinearLayout.LayoutParams(
++                        LinearLayout.LayoutParams.MATCH_PARENT,
++                        LinearLayout.LayoutParams.WRAP_CONTENT,
++                    ),
++                )
++                subtitle.setTextColor(Ui.color(row.context, R.color.on_surface_variant))
++                subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++                row.addView(
++                    subtitle,
++                    LinearLayout.LayoutParams(
++                        LinearLayout.LayoutParams.MATCH_PARENT,
++                        LinearLayout.LayoutParams.WRAP_CONTENT,
++                    ),
++                )
++            }
++        }
++
++        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
++            val row = LinearLayout(parent.context).apply {
++                layoutParams = RecyclerView.LayoutParams(
++                    RecyclerView.LayoutParams.MATCH_PARENT,
++                    RecyclerView.LayoutParams.WRAP_CONTENT,
++                )
++                isClickable = true
++            }
++            return Holder(row)
++        }
++
++        override fun onBindViewHolder(holder: Holder, position: Int) {
++            val score = scores[position]
++            holder.title.text = score.title
++            val sizeKb = score.size / 1024
++            holder.subtitle.text = "${score.modified.take(10)} · ${sizeKb} KB"
++            holder.itemView.setOnClickListener { openScore(score) }
++        }
++
++        override fun getItemCount(): Int = scores.size
++    }
++}
 diff --git a/android/src/me/lakitu/musescore/EditStyleActivity.kt b/android/src/me/lakitu/musescore/EditStyleActivity.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..d429457f89bd622e9a441991440c3fbe21ea67bd
@@ -1949,11 +2352,16 @@ index 0000000000000000000000000000000000000000..d429457f89bd622e9a441991440c3fbe
 +}
 diff --git a/android/src/me/lakitu/musescore/EngineBridge.java b/android/src/me/lakitu/musescore/EngineBridge.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a1554d14f49
+index 0000000000000000000000000000000000000000..7df64dc93ebab76e7a60a4416d3c376aced37890
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/EngineBridge.java
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,252 @@
 +package me.lakitu.musescore;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.net.Uri;
++import org.qtproject.qt.android.QtAndroidContext;
 +
 +/**
 + * Small Java facade between the native Android front end and the MuseScore
@@ -1964,6 +2372,34 @@ index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a15
 + */
 +public final class EngineBridge {
 +    private EngineBridge() {
++    }
++
++    private static volatile boolean sLibrariesLoaded;
++
++    /** Whether the engine library is loaded in this process. */
++    public static boolean librariesLoaded() {
++        return sLibrariesLoaded;
++    }
++
++    /**
++     * Load the engine library. Qt captures the Android context once, at
++     * library-load time, so load from a QtActivity bootstrap (after
++     * QtActivityDelegateBase registered the Activity) whenever possible;
++     * non-Qt Activities call it only when a cloud command needs the engine.
++     *
++     * Qt6Core goes first on purpose: its JNI_OnLoad stores the JavaVM,
++     * and libQt6Quick's JNI_OnLoad dereferences it when ART runs the
++     * dependency initialisers in linker order.
++     */
++    public static synchronized boolean loadLibraries() {
++        if (sLibrariesLoaded) {
++            return true;
++        }
++        final String suffix = "_" + android.os.Build.SUPPORTED_ABIS[0];
++        System.loadLibrary("Qt6Core" + suffix);
++        System.loadLibrary("mscore" + suffix);
++        sLibrariesLoaded = true;
++        return true;
 +    }
 +
 +    public interface Listener {
@@ -1982,6 +2418,16 @@ index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a15
 +        void onUserAuthorized(String userName);
 +
 +        void onCloudScores(String scoresJson);
++
++        /**
++         * Called from C++ when something wants to open a URL (the OAuth
++         * authorization page). Return true when the listener consumed it
++         * (e.g. the login web view); otherwise the engine falls back to a
++         * view intent.
++         */
++        default boolean onCloudOpenUrl(String url) {
++            return false;
++        }
 +    }
 +
 +    private static volatile Listener sListener;
@@ -2018,6 +2464,24 @@ index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a15
 +        if (listener != null) {
 +            listener.onCloudScores(scoresJson);
 +        }
++    }
++
++    /** Called from C++ (ShellPlatformInteractive::openUrl) with a URL to open. */
++    public static void onCloudOpenUrl(String url) {
++        Listener listener = sListener;
++        if (listener != null && listener.onCloudOpenUrl(url)) {
++            return;
++        }
++        Activity activity = QtAndroidContext.activity();
++        if (activity != null) {
++            try {
++                activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
++                return;
++            } catch (android.content.ActivityNotFoundException e) {
++                // No browser on this device (e.g. the waydroid image).
++            }
++        }
++        android.util.Log.w("EngineBridge", "no handler for URL: " + url);
 +    }
 +
 +    /** Called from C++ when note input starts or stops. */
@@ -2114,6 +2578,12 @@ index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a15
 +    public static native void dialogClose(String kind, boolean accept);
 +
 +    /** Start the MuseScore.com OAuth sign-in; opens the system browser. */
++    /** JSON snapshot of the playback state for the native transport bar. */
++    public static native String playbackStateJson();
++
++    /** JSON snapshot of the note input state for the native note pad. */
++    public static native String noteInputStateJson();
++
 +    public static native void cloudSignIn();
 +
 +    /** End the OAuth session. */
@@ -2130,13 +2600,20 @@ index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a15
 +
 +    /** The signed-in account name, or empty when signed out. */
 +    public static native String cloudUserName();
++
++    /**
++     * Whether the engine has fully started (modules registered, QML scene
++     * created). The cloud commands are queued onto the Qt loop, so callers
++     * issued from a non-Qt context poll this first.
++     */
++    public static native boolean cloudEngineReady();
 +}
 diff --git a/android/src/me/lakitu/musescore/HomeActivity.kt b/android/src/me/lakitu/musescore/HomeActivity.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57ccbf5f5c5
+index 0000000000000000000000000000000000000000..85ca841a2215825c40942ed75d5a7bb8382b205e
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/HomeActivity.kt
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,355 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
@@ -2160,6 +2637,7 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +import com.google.android.material.button.MaterialButton
 +import java.io.File
 +import java.io.FileOutputStream
++import org.qtproject.qt.android.QtAndroidContext
 +
 +class HomeActivity : AppCompatActivity(), EngineBridge.Listener {
 +    private lateinit var list: RecyclerView
@@ -2186,6 +2664,7 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +    }
 +
 +    override fun onCreate(savedInstanceState: Bundle?) {
++        QtAndroidContext.set(this)
 +        NativeSettings.applyNightMode(this)
 +        super.onCreate(savedInstanceState)
 +
@@ -2261,8 +2740,13 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +    override fun onResume() {
 +        super.onResume()
 +        EngineBridge.setListener(this)
-+        EngineBridge.cloudRefreshAccount()
-+        cloudUser = EngineBridge.cloudUserName()
++        if (EngineBridge.librariesLoaded()) {
++            EngineBridge.cloudRefreshAccount()
++            cloudUser = EngineBridge.cloudUserName() ?: ""
++        } else {
++            cloudUser = getSharedPreferences("cloud", MODE_PRIVATE)
++                .getString("userName", "").orEmpty()
++        }
 +        refresh()
 +    }
 +
@@ -2318,14 +2802,47 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +                .setTitle(R.string.cloud_account)
 +                .setMessage(R.string.cloud_sign_in_prompt)
 +                .setNegativeButton(R.string.cancel, null)
-+                .setPositiveButton(R.string.cloud_sign_in) { _, _ -> EngineBridge.cloudSignIn() }
++                .setPositiveButton(R.string.cloud_sign_in) { _, _ ->
++                    // The OAuth page needs the engine's Qt loop: reuse a live
++                    // engine session (its web view renders the page) or start
++                    // one with the sign-in extra.
++                    val active = ScoreActivity.current
++                    if (active != null && !active.isDestroyed) {
++                        active.beginCloudSignIn()
++                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
++                    } else {
++                        startActivity(Intent(context, ScoreActivity::class.java)
++                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1")
++                            .putExtra(ScoreActivity.EXTRA_CLOUD_SIGNIN, true))
++                    }
++                }
 +                .show()
 +        } else {
 +            AlertDialog.Builder(context)
 +                .setTitle(R.string.cloud_account)
 +                .setMessage(getString(R.string.cloud_signed_in_as, cloudUser))
-+                .setNegativeButton(R.string.cloud_sign_out) { _, _ -> EngineBridge.cloudSignOut() }
++                .setNegativeButton(R.string.cloud_sign_out) { _, _ ->
++                    val active = ScoreActivity.current
++                    if (active != null && !active.isDestroyed) {
++                        active.beginCloudSignOut()
++                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
++                    } else {
++                        startActivity(Intent(context, ScoreActivity::class.java)
++                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1")
++                            .putExtra(ScoreActivity.EXTRA_CLOUD_SIGNOUT, true))
++                    }
++                }
 +                .setPositiveButton(R.string.cloud_scores) { _, _ ->
++                    // The list load is queued onto the engine's Qt loop, so
++                    // keep a live engine session right below the (translucent)
++                    // list: reorder it to the front, or start one.
++                    val active = ScoreActivity.current
++                    if (active != null && !active.isDestroyed) {
++                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
++                    } else {
++                        startActivity(Intent(context, ScoreActivity::class.java)
++                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1"))
++                    }
 +                    startActivity(Intent(context, CloudScoresActivity::class.java))
 +                }
 +                .show()
@@ -2343,6 +2860,7 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) = Unit
 +    override fun onUserAuthorized(userName: String) {
 +        cloudUser = userName
++        getSharedPreferences("cloud", MODE_PRIVATE).edit().putString("userName", userName).apply()
 +    }
 +    override fun onCloudScores(scoresJson: String) = Unit
 +
@@ -2436,11 +2954,11 @@ index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57c
 +            }
 +            holder.root.setOnLongClickListener {
 +                AlertDialog.Builder(this@HomeActivity)
-+                    .setTitle(R.string.remove_score_title)
-+                    .setMessage(R.string.remove_score_message)
++                    .setTitle(R.string.delete_score_title)
++                    .setMessage(R.string.delete_score_message)
 +                    .setNegativeButton(R.string.cancel, null)
-+                    .setPositiveButton(R.string.remove) { _, _ ->
-+                        RecentScores.remove(this@HomeActivity, item.path)
++                    .setPositiveButton(R.string.delete) { _, _ ->
++                        RecentScores.delete(this@HomeActivity, item.path)
 +                        refresh()
 +                    }
 +                    .show()
@@ -2777,10 +3295,10 @@ index 0000000000000000000000000000000000000000..1b9985a82a4bcb4f3c8197bfeb5ef94f
 +}
 diff --git a/android/src/me/lakitu/musescore/NativeFormActivity.kt b/android/src/me/lakitu/musescore/NativeFormActivity.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..67acda3eac8be38530b2553a3727b905641fbd0a
+index 0000000000000000000000000000000000000000..32f32598ccf55f88c4f99887190725667f5b4dfd
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/NativeFormActivity.kt
-@@ -0,0 +1,639 @@
+@@ -0,0 +1,641 @@
 +package me.lakitu.musescore
 +
 +import android.content.res.ColorStateList
@@ -2809,6 +3327,7 @@ index 0000000000000000000000000000000000000000..67acda3eac8be38530b2553a3727b905
 +import org.json.JSONObject
 +import java.util.Locale
 +import java.util.concurrent.Executors
++import org.qtproject.qt.android.QtAndroidContext
 +
 +/**
 + * Generic renderer for the engine's page settings, staff properties and style
@@ -2850,6 +3369,7 @@ index 0000000000000000000000000000000000000000..67acda3eac8be38530b2553a3727b905
 +    private data class PageData(val title: String, val rows: JSONArray)
 +
 +    override fun onCreate(savedInstanceState: Bundle?) {
++        QtAndroidContext.set(this)
 +        NativeSettings.applyNightMode(this)
 +        super.onCreate(savedInstanceState)
 +        ctxId = intent.getIntExtra(EXTRA_CTX, 0)
@@ -3422,10 +3942,10 @@ index 0000000000000000000000000000000000000000..67acda3eac8be38530b2553a3727b905
 +}
 diff --git a/android/src/me/lakitu/musescore/NativeSettings.kt b/android/src/me/lakitu/musescore/NativeSettings.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..a1ad5d80767ae6fff18e219c9e645117e6c36d64
+index 0000000000000000000000000000000000000000..8a6b3f1216a27e27ad9ffa61b5dcc0745b69a91a
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/NativeSettings.kt
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,128 @@
 +package me.lakitu.musescore
 +
 +import android.content.Context
@@ -3468,6 +3988,22 @@ index 0000000000000000000000000000000000000000..a1ad5d80767ae6fff18e219c9e645117
 +        AppCompatDelegate.setDefaultNightMode(
 +            if (isDark(context)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO,
 +        )
++    }
++
++    // Generic INI access for settings migrated from the QML preferences
++    // dialog. The engine reads the same keys on its next start.
++    fun readBool(context: Context, section: String, key: String, default: Boolean): Boolean =
++        readValue(context, section, key)?.let { it.equals("true", ignoreCase = true) } ?: default
++
++    fun writeBool(context: Context, section: String, key: String, value: Boolean) {
++        writeValue(context, section, key, if (value) "true" else "false")
++    }
++
++    fun readInt(context: Context, section: String, key: String, default: Int): Int =
++        readValue(context, section, key)?.toIntOrNull() ?: default
++
++    fun writeInt(context: Context, section: String, key: String, value: Int) {
++        writeValue(context, section, key, value.toString())
 +    }
 +
 +    private fun readValue(context: Context, section: String, key: String): String? {
@@ -3552,10 +4088,10 @@ index 0000000000000000000000000000000000000000..0dd480f0b69beab7fb744305a354d159
 +}
 diff --git a/android/src/me/lakitu/musescore/RecentScores.kt b/android/src/me/lakitu/musescore/RecentScores.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..19d5e709eb2f7226ab8d4869fab6d99c916a4f8a
+index 0000000000000000000000000000000000000000..8df9d2e1d6b80bc26e3386f17679bb79eab919be
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/RecentScores.kt
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,81 @@
 +package me.lakitu.musescore
 +
 +import android.content.Context
@@ -3609,6 +4145,21 @@ index 0000000000000000000000000000000000000000..19d5e709eb2f7226ab8d4869fab6d99c
 +        save(context, emptyList())
 +    }
 +
++    /**
++     * Deletes the score file and drops the entry from the recent list.
++     * A .mscz is a single file; a .mscx is a directory container that also
++     * holds META-INF/Thumbnails/etc., so delete it recursively.
++     */
++    fun delete(context: Context, path: String) {
++        val file = File(path)
++        if (file.isDirectory) {
++            file.walkBottomUp().forEach { it.delete() }
++        } else {
++            file.delete()
++        }
++        remove(context, path)
++    }
++
 +    fun remove(context: Context, path: String) {
 +        val items = list(context).filter { it.path != path }
 +        save(context, items)
@@ -3624,14 +4175,18 @@ index 0000000000000000000000000000000000000000..19d5e709eb2f7226ab8d4869fab6d99c
 +}
 diff --git a/android/src/me/lakitu/musescore/ScoreActivity.kt b/android/src/me/lakitu/musescore/ScoreActivity.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992baa8927e
+index 0000000000000000000000000000000000000000..fa4fe4a374177c71cc2d1cb27b34ace5ee394041
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/ScoreActivity.kt
-@@ -0,0 +1,578 @@
+@@ -0,0 +1,1043 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
++import android.content.res.ColorStateList
++import android.graphics.Color
 +import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.graphics.drawable.RippleDrawable
 +import android.os.Bundle
 +import android.text.TextUtils
 +import android.view.KeyEvent
@@ -3646,9 +4201,13 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +import android.widget.LinearLayout
 +import android.widget.PopupMenu
 +import android.widget.TextView
++import android.webkit.WebView
++import android.webkit.WebViewClient
 +import androidx.core.view.ViewCompat
 +import androidx.core.view.WindowInsetsCompat
++import org.json.JSONObject
 +import org.qtproject.qt.android.bindings.QtActivity
++import org.qtproject.qt.android.QtAndroidContext
 +import java.io.File
 +
 +/**
@@ -3662,7 +4221,9 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        const val EXTRA_OPEN_PATH = "mscore_open_path"
 +        const val EXTRA_OPEN_CLOUD_URL = "mscore_open_cloud_url"
 +        const val EXTRA_NEW_INSTRUMENTS = "mscore_new_instruments"
-+        const val TRANSPORT_HEIGHT_DP = 44
++        const val EXTRA_CLOUD_SIGNIN = "mscore_cloud_signin"
++        const val EXTRA_CLOUD_SIGNOUT = "mscore_cloud_signout"
++        const val TRANSPORT_HEIGHT_DP = 52
 +        const val NOTE_PAD_HEIGHT_DP = 88
 +
 +        @Volatile
@@ -3678,15 +4239,50 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +    private var notePad: LinearLayout? = null
 +    private var bottomBar: LinearLayout? = null
 +    private var playButton: ImageButton? = null
++    private var loopButton: ImageButton? = null
++    private var metronomeButton: ImageButton? = null
++    private var measureView: TextView? = null
++    private var timeView: TextView? = null
++    private var tempoView: TextView? = null
++    private var tempoGroup: LinearLayout? = null
 +    private var noteInputButton: ImageButton? = null
 +    private var noteInputActive = false
++    private var loopHighlighted: Boolean? = null
++    private var metronomeHighlighted: Boolean? = null
 +    private var playing = false
++    private val padStateViews = LinkedHashMap<String, View>()
++    private var padStateKey: String? = null
++
++    // The native transport bar shows measure/time/tempo and the metronome and
++    // loop state, which live in the engine. There is no cheap push channel for
++    // the play position, so the bar polls a JSON snapshot while resumed.
++    private val transportHandler = android.os.Handler(android.os.Looper.getMainLooper())
++    private var transportPolling = false
++    private val transportPoll = object : Runnable {
++        override fun run() {
++            if (!transportPolling) {
++                return
++            }
++            updateTransportState()
++            if (noteInputActive) {
++                updateNoteInputState()
++            }
++            transportHandler.postDelayed(this, 400)
++        }
++    }
++    private val noteInputRefresh = Runnable { updateNoteInputState() }
 +    private var panelOpen = false
 +    private var insetTopPx = 0
 +    private var insetBottomPx = 0
++    private var cloudLoginOverlay: FrameLayout? = null
++    private var loginWeb: WebView? = null
++    private var cloudSigninPending = false
++    private var cloudSignOutPending = false
 +
 +    override fun onCreate(savedInstanceState: Bundle?) {
++        QtAndroidContext.set(this)
 +        super.onCreate(savedInstanceState)
++        EngineBridge.loadLibraries()
 +        openPath = intent.getStringExtra(EXTRA_OPEN_PATH)
 +        currentTitle = openPath?.let { File(it).nameWithoutExtension }.orEmpty()
 +        chromeDark = NativeSettings.isDark(this)
@@ -3696,10 +4292,19 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        addNativeChrome()
 +        updateBottomInset()
 +        applySystemBarIcons()
++        if (intent.getBooleanExtra(EXTRA_CLOUD_SIGNIN, false)) {
++            beginCloudSignIn()
++        } else if (intent.getBooleanExtra(EXTRA_CLOUD_SIGNOUT, false)) {
++            beginCloudSignOut()
++        }
 +    }
 +
 +    override fun onResume() {
 +        super.onResume()
++        // The engine callbacks belong to whichever Activity is in front;
++        // taking the slot here keeps them ours while the score (or the
++        // login web view over it) is the visible one.
++        EngineBridge.setListener(this)
 +        applySystemBarIcons()
 +        val dark = NativeSettings.isDark(this)
 +        if (dark != chromeDark) {
@@ -3707,6 +4312,12 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +            palette = Ui.scorePalette(this)
 +            rebuildChrome()
 +        }
++        startTransportPolling()
++    }
++
++    override fun onPause() {
++        stopTransportPolling()
++        super.onPause()
 +    }
 +
 +    private fun rebuildChrome() {
@@ -3730,6 +4341,10 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +
 +    @Deprecated("Deprecated in Java")
 +    override fun onBackPressed() {
++        if (cloudLoginOverlay?.parent != null) {
++            dismissCloudLoginAndReturn()
++            return
++        }
 +        if (panelOpen) {
 +            EngineBridge.closePanel()
 +            return
@@ -3741,6 +4356,10 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        // The Qt Activity forwards back to Qt before onBackPressed, so the
 +        // native shell has to take the key first (unless the IME is open).
 +        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
++            if (cloudLoginOverlay?.parent != null) {
++                dismissCloudLoginAndReturn()
++                return true
++            }
 +            if (panelOpen) {
 +                EngineBridge.closePanel()
 +                return true
@@ -3774,7 +4393,38 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +            notePad?.visibility = if (active) View.VISIBLE else View.GONE
 +            updateNoteInputButton()
 +            updateBottomInset()
++            if (active) {
++                padStateKey = null
++                scheduleNoteInputRefresh(0)
++            }
 +        }
++    }
++
++    // ---- EngineBridge.Listener: the account state matters on the home
++    // ---- screen, in the cloud score list, and while the login web view is
++    // ---- open over the score screen.
++    override fun onUserAuthorized(userName: String) {
++        runOnUiThread {
++            getSharedPreferences("cloud", MODE_PRIVATE).edit().putString("userName", userName).apply()
++            // The flow finishes when the account state reaches what it asked
++            // for. The state pushes that accompany a cloud command (the
++            // subscription's initial push) carry the pre-flow state and must
++            // not close the login web view.
++            val finished = (cloudSigninPending && userName.isNotEmpty()) ||
++                           (cloudSignOutPending && userName.isEmpty())
++            if (finished) {
++                dismissCloudLogin()
++                goHome()
++            }
++        }
++    }
++
++    override fun onCloudScores(scoresJson: String) = Unit
++
++    override fun onCloudOpenUrl(url: String): Boolean {
++        val web = loginWeb ?: return false
++        runOnUiThread { web.loadUrl(url) }
++        return true
 +    }
 +
 +    override fun onPanelOpened(opened: Boolean) {
@@ -3839,6 +4489,108 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        }
 +    }
 +
++    /** Starts the OAuth sign-in: the web view over the score canvas renders
++     *  the authorization page (the device may have no browser to receive it).
++     *  Called from the home account dialog and from the cold-start extra. */
++    fun beginCloudSignIn() {
++        EngineBridge.setListener(this)
++        cloudSigninPending = true
++        cloudSignOutPending = false
++        showCloudLoginOverlay()
++        postCloudCommandWhenReady { EngineBridge.cloudSignIn() }
++    }
++
++    /** Ends the OAuth session without any web view involved. */
++    fun beginCloudSignOut() {
++        EngineBridge.setListener(this)
++        cloudSignOutPending = true
++        cloudSigninPending = false
++        postCloudCommandWhenReady { EngineBridge.cloudSignOut() }
++    }
++
++    /** Called by CloudScoresActivity when the engine session is reused. */
++    fun loadCloudScore(scoreId: Int, displayName: String) {
++        EngineBridge.cloudOpenScore(scoreId, displayName)
++    }
++
++    /**
++     * The cloud commands are queued onto the Qt loop, which only runs once
++     * the engine has fully started (the native entry runs after the first
++     * layout pass). Poll until the engine reports ready, then issue the
++     * command.
++     */
++    private fun postCloudCommandWhenReady(block: () -> Unit) {
++        var attempt = 0
++        fun tryPost() {
++            if (EngineBridge.cloudEngineReady()) {
++                block()
++            } else if (attempt++ < 200) {
++                window.decorView.postDelayed({ tryPost() }, 50)
++            } else {
++                android.util.Log.w("ScoreActivity", "engine never became ready; cloud command dropped")
++            }
++        }
++        tryPost()
++    }
++
++    /** The full-screen web view that renders the OAuth authorization page
++     *  over the score canvas. */
++    private fun showCloudLoginOverlay() {
++        val content = findViewById<ViewGroup>(android.R.id.content) ?: return
++        if (cloudLoginOverlay?.parent != null) {
++            return // already showing
++        }
++        val context = this
++        val ov = FrameLayout(context).apply {
++            setBackgroundColor(Ui.color(context, R.color.surface))
++        }
++        cloudLoginOverlay = ov
++
++        val header = Ui.header(context, getString(R.string.cloud_sign_in), onBack = { dismissCloudLoginAndReturn() })
++        ov.addView(header, FrameLayout.LayoutParams(
++            FrameLayout.LayoutParams.MATCH_PARENT,
++            FrameLayout.LayoutParams.WRAP_CONTENT,
++            Gravity.TOP,
++        ))
++
++        val web = WebView(context).apply {
++            settings.javaScriptEnabled = true
++            settings.domStorageEnabled = true
++            webViewClient = WebViewClient()
++        }
++        loginWeb = web
++        ov.addView(web, FrameLayout.LayoutParams(
++            FrameLayout.LayoutParams.MATCH_PARENT,
++            FrameLayout.LayoutParams.MATCH_PARENT,
++        ).apply { topMargin = dp(56) })
++
++        content.addView(ov, FrameLayout.LayoutParams(
++            FrameLayout.LayoutParams.MATCH_PARENT,
++            FrameLayout.LayoutParams.MATCH_PARENT,
++        ))
++        Ui.applySystemBarInsets(ov)
++    }
++
++    private fun dismissCloudLogin() {
++        cloudSigninPending = false
++        cloudSignOutPending = false
++        (cloudLoginOverlay?.parent as? ViewGroup)?.removeView(cloudLoginOverlay)
++        cloudLoginOverlay = null
++        loginWeb?.destroy()
++        loginWeb = null
++    }
++
++    /** Closes the login overlay and returns to the home screen it was
++     *  started from. A score session open behind the overlay stays on
++     *  screen; without one the QML home page would be exposed, which is
++     *  not where sign-in was initiated. */
++    private fun dismissCloudLoginAndReturn() {
++        dismissCloudLogin()
++        if (openPath.isNullOrEmpty()) {
++            goHome()
++        }
++    }
++
 +    /**
 +     * The engine lives as long as this Activity. Going home reorders the
 +     * task instead of finishing here, so the Qt runtime is not torn down
@@ -3872,14 +4624,7 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 +
 +    private fun updateNoteInputButton() {
-+        val button = noteInputButton ?: return
-+        if (noteInputActive) {
-+            button.setBackgroundColor(palette.selectedBg)
-+            button.imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
-+        } else {
-+            button.background = null
-+            button.imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
-+        }
++        setToggleStyle(noteInputButton, noteInputActive)
 +    }
 +
 +    private fun addNativeChrome() {
@@ -4005,16 +4750,18 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        description: String,
 +        onClick: () -> Unit,
 +    ): ImageButton {
-+        val pad = dp(10)
++        val pad = dp(8)
 +        return ImageButton(context).apply {
 +            setImageResource(iconRes)
-+            imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
++            imageTintList = ColorStateList.valueOf(palette.onSurfaceVariant)
 +            background = null
 +            contentDescription = description
 +            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
 +            setPadding(pad, pad, pad, pad)
 +            setOnClickListener { onClick() }
-+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(42))
++            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
++                marginEnd = dp(2)
++            }
 +        }
 +    }
 +
@@ -4025,24 +4772,96 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        val row = LinearLayout(context).apply {
 +            orientation = LinearLayout.HORIZONTAL
 +            gravity = Gravity.CENTER_VERTICAL
-+            setPadding(dp(2), 0, dp(4), 0)
++            setPadding(dp(6), 0, dp(6), 0)
 +        }
 +        row.addView(transportButton(context, R.drawable.ic_skip_previous, getString(R.string.rewind)) {
 +            EngineBridge.dispatchCommand("command://playback/rewind")
 +        })
 +        playButton = transportButton(context, R.drawable.ic_play_arrow, getString(R.string.play)) {
 +            togglePlayback()
++        }.apply {
++            background = RippleDrawable(
++                ColorStateList.valueOf(palette.ripple),
++                GradientDrawable().apply {
++                    shape = GradientDrawable.OVAL
++                    setColor(palette.accent)
++                },
++                GradientDrawable().apply {
++                    shape = GradientDrawable.OVAL
++                    setColor(Color.WHITE)
++                },
++            )
++            imageTintList = ColorStateList.valueOf(palette.onAccent)
 +        }
 +        row.addView(playButton)
-+        row.addView(transportButton(context, R.drawable.ic_repeat, getString(R.string.loop)) {
++        loopButton = transportButton(context, R.drawable.ic_repeat, getString(R.string.loop)) {
 +            EngineBridge.dispatchCommand("command://playback/loop-toggle")
++        }
++        row.addView(loopButton)
++        metronomeButton = transportButton(context, R.drawable.ic_metronome, getString(R.string.transport_metronome)) {
++            EngineBridge.dispatchCommand("command://playback/metronome-toggle")
++        }
++        row.addView(metronomeButton)
++
++        // Measure / position / tempo readouts in pills, like the desktop
++        // transport bar's measure-and-beat, time and tempo fields. They take
++        // the spare width between the playback controls and the note-input
++        // switch, so a narrow phone still fits all three.
++        val readouts = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
++            setPadding(dp(2), 0, dp(2), 0)
++        }
++        measureView = transportChip(context).apply { minimumWidth = dp(46) }
++        readouts.addView(measureView)
++        timeView = transportChip(context).apply {
++            minimumWidth = dp(40)
++            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28)).apply {
++                leftMargin = dp(3)
++            }
++        }
++        readouts.addView(timeView)
++        val tempo = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            background = chipBackground()
++            setPadding(dp(6), 0, dp(6), 0)
++            minimumWidth = dp(46)
++            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28)).apply {
++                leftMargin = dp(3)
++            }
++        }
++        tempo.addView(ImageView(context).apply {
++            setImageResource(R.drawable.ic_note_quarter)
++            imageTintList = ColorStateList.valueOf(palette.onSurfaceVariant)
++            scaleType = ImageView.ScaleType.FIT_CENTER
++            layoutParams = LinearLayout.LayoutParams(dp(10), dp(16))
 +        })
-+        row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
++        tempoView = TextView(context).apply {
++            setTextColor(palette.onSurface)
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
++            includeFontPadding = false
++            fontFeatureSettings = "tnum"
++            gravity = Gravity.CENTER
++            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++                leftMargin = dp(2)
++            }
++        }
++        tempo.addView(tempoView)
++        tempoGroup = tempo
++        readouts.addView(tempo)
++        row.addView(readouts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
++
 +        noteInputButton = transportButton(context, R.drawable.ic_edit, getString(R.string.note_input)) {
 +            EngineBridge.dispatchCommand("command://notation/toggle-note-input/default")
 +        }
 +        row.addView(noteInputButton)
 +        outer.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(TRANSPORT_HEIGHT_DP - 1)))
++        loopHighlighted = null
++        metronomeHighlighted = null
++        setToggleStyle(loopButton, false)
++        setToggleStyle(metronomeButton, false)
 +        updateNoteInputButton()
 +        return outer
 +    }
@@ -4054,10 +4873,195 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        EngineBridge.dispatchCommand("command://playback/play-toggle")
 +    }
 +
++    private fun chipBackground(): GradientDrawable =
++        GradientDrawable().apply {
++            shape = GradientDrawable.RECTANGLE
++            cornerRadius = dp(14).toFloat()
++            setColor(palette.surfaceVariant)
++        }
++
++    private fun transportChip(context: ScoreActivity): TextView =
++        TextView(context).apply {
++            setTextColor(palette.onSurface)
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
++            includeFontPadding = false
++            fontFeatureSettings = "tnum"
++            gravity = Gravity.CENTER
++            setPadding(dp(6), 0, dp(6), 0)
++            background = chipBackground()
++            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28))
++            visibility = View.GONE
++        }
++
++    private fun setToggleStyle(button: ImageButton?, active: Boolean) {
++        if (button == null) {
++            return
++        }
++        button.background = RippleDrawable(
++            ColorStateList.valueOf(palette.ripple),
++            GradientDrawable().apply {
++                shape = GradientDrawable.OVAL
++                setColor(if (active) palette.selectedBg else Color.TRANSPARENT)
++            },
++            GradientDrawable().apply {
++                shape = GradientDrawable.OVAL
++                setColor(Color.WHITE)
++            },
++        )
++        button.imageTintList = ColorStateList.valueOf(if (active) palette.primary else palette.onSurfaceVariant)
++    }
++
++    private fun startTransportPolling() {
++        if (transportPolling) {
++            return
++        }
++        transportPolling = true
++        transportHandler.post(transportPoll)
++    }
++
++    private fun scheduleNoteInputRefresh(delayMs: Long = 120) {
++        transportHandler.removeCallbacks(noteInputRefresh)
++        transportHandler.postDelayed(noteInputRefresh, delayMs)
++    }
++
++    private fun stopTransportPolling() {
++        transportPolling = false
++        transportHandler.removeCallbacks(transportPoll)
++        transportHandler.removeCallbacks(noteInputRefresh)
++    }
++
++    private fun updateTransportState() {
++        if (!EngineBridge.librariesLoaded()) {
++            return
++        }
++        val json = try {
++            EngineBridge.playbackStateJson()
++        } catch (_: Throwable) {
++            return
++        }
++        if (json.isNullOrBlank() || json == "{}") {
++            return
++        }
++        val obj = try {
++            JSONObject(json)
++        } catch (_: Throwable) {
++            return
++        }
++        val measure = obj.optInt("measure", 0)
++        val maxMeasure = obj.optInt("maxMeasure", 0)
++        val measureText = if (measure > 0 && maxMeasure > 0) "$measure/$maxMeasure" else ""
++        measureView?.apply {
++            text = measureText
++            visibility = if (measureText.isEmpty()) View.GONE else View.VISIBLE
++        }
++        timeView?.apply {
++            text = formatTime(obj.optLong("timeSecs", 0))
++            visibility = View.VISIBLE
++        }
++        val bpm = obj.optInt("bpm", 0)
++        tempoView?.text = if (bpm > 0) bpm.toString() else ""
++        tempoGroup?.visibility = if (bpm > 0) View.VISIBLE else View.GONE
++
++        val metronome = obj.optBoolean("metronome")
++        if (metronome != metronomeHighlighted) {
++            metronomeHighlighted = metronome
++            setToggleStyle(metronomeButton, metronome)
++        }
++        val loop = obj.optBoolean("loop")
++        if (loop != loopHighlighted) {
++            loopHighlighted = loop
++            setToggleStyle(loopButton, loop)
++        }
++
++        val enginePlaying = obj.optBoolean("playing")
++        if (enginePlaying != playing) {
++            playing = enginePlaying
++            playButton?.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow)
++            playButton?.contentDescription = getString(if (playing) R.string.pause else R.string.play)
++        }
++    }
++
++    private fun formatTime(secs: Long): String {
++        val minutes = secs / 60
++        val seconds = secs % 60
++        return "%d:%02d".format(minutes, seconds)
++    }
++
++    private fun setPadSelected(view: View, selected: Boolean) {
++        val radius = dp(10).toFloat()
++        view.background = RippleDrawable(
++            ColorStateList.valueOf(palette.ripple),
++            GradientDrawable().apply {
++                shape = GradientDrawable.RECTANGLE
++                cornerRadius = radius
++                setColor(if (selected) palette.selectedBg else Color.TRANSPARENT)
++            },
++            GradientDrawable().apply {
++                shape = GradientDrawable.RECTANGLE
++                cornerRadius = radius
++                setColor(Color.WHITE)
++            },
++        )
++        if (view is TextView) {
++            view.setTextColor(if (selected) palette.primary else palette.onSurface)
++        } else if (view is ImageView) {
++            view.imageTintList = ColorStateList.valueOf(if (selected) palette.primary else palette.onSurface)
++        }
++    }
++
++    private fun updateNoteInputState() {
++        if (!noteInputActive || !EngineBridge.librariesLoaded()) {
++            return
++        }
++        val json = try {
++            EngineBridge.noteInputStateJson()
++        } catch (_: Throwable) {
++            return
++        }
++        if (json.isNullOrBlank() || json == "{}") {
++            return
++        }
++        val obj = try {
++            JSONObject(json)
++        } catch (_: Throwable) {
++            return
++        }
++        val duration = obj.optString("duration")
++        val dots = obj.optInt("dots", 0)
++        val rest = obj.optBoolean("rest")
++        val accidental = obj.optString("accidental")
++        val tie = obj.optBoolean("tie")
++        val slur = obj.optBoolean("slur")
++        val key = "$duration|$dots|$rest|$accidental|$tie|$slur"
++        if (key == padStateKey) {
++            return
++        }
++        padStateKey = key
++        for ((stateKey, view) in padStateViews) {
++            val selected = when {
++                stateKey.startsWith("duration:") -> stateKey.substringAfter(':') == duration
++                stateKey.startsWith("accidental:") -> stateKey.substringAfter(':') == accidental
++                stateKey == "dots" -> dots == 1
++                stateKey == "rest" -> rest
++                stateKey == "tie" -> tie
++                stateKey == "slur" -> slur
++                else -> false
++            }
++            setPadSelected(view, selected)
++        }
++    }
++
 +    private fun buildNotePad(context: ScoreActivity): LinearLayout {
++        padStateViews.clear()
++        padStateKey = null
 +        val outer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 +        outer.addView(View(context).apply { setBackgroundColor(palette.stroke) },
 +            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
++        fun send(command: String) {
++            EngineBridge.dispatchCommand(command)
++            scheduleNoteInputRefresh()
++        }
 +        val content = LinearLayout(context).apply {
 +            orientation = LinearLayout.VERTICAL
 +            setPadding(dp(4), dp(2), dp(4), dp(2))
@@ -4065,42 +5069,46 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        val pitchRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 +        for (letter in listOf("c", "d", "e", "f", "g", "a", "b")) {
 +            pitchRow.addView(padButton(context, letter.uppercase(), dp(36), dp(40), letter.uppercase()) {
-+                EngineBridge.dispatchCommand("command://notation/add-note/next-chord/$letter")
++                send("command://notation/add-note/next-chord/$letter")
 +            })
 +        }
 +        pitchRow.addView(padButton(context, "R", dp(36), dp(40), getString(R.string.rest)) {
-+            EngineBridge.dispatchCommand("command://notation/enter-rest")
++            send("command://notation/enter-rest")
 +        })
 +        content.addView(pitchRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
 +
 +        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
 +        val commandRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 +        val commands = listOf(
-+            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole),
-+            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half),
-+            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter),
-+            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth),
-+            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
-+            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
-+            PadButton("·", "·", "command://notation/toggle-dots/1"),
-+            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter),
-+            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
-+            PadButton("♭", "♭", "command://notation/toggle-flat"),
-+            PadButton("♮", "♮", "command://notation/toggle-natural"),
-+            PadButton("♯", "♯", "command://notation/toggle-sharp"),
-+            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2"),
-+            PadButton("‿", "‿", "command://notation/toggle-tie"),
-+            PadButton("⌒", "⌒", "command://notation/add-slur"),
++            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole, "duration:whole"),
++            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half, "duration:half"),
++            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter, "duration:quarter"),
++            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth, "duration:eighth"),
++            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th, "duration:16th"),
++            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd, "duration:32nd"),
++            PadButton("·", "·", "command://notation/toggle-dots/1", stateKey = "dots"),
++            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter, "rest"),
++            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2", stateKey = "accidental:flat2"),
++            PadButton("♭", "♭", "command://notation/toggle-flat", stateKey = "accidental:flat"),
++            PadButton("♮", "♮", "command://notation/toggle-natural", stateKey = "accidental:natural"),
++            PadButton("♯", "♯", "command://notation/toggle-sharp", stateKey = "accidental:sharp"),
++            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2", stateKey = "accidental:sharp2"),
++            PadButton("‿", "‿", "command://notation/toggle-tie", stateKey = "tie"),
++            PadButton("⌒", "⌒", "command://notation/add-slur", stateKey = "slur"),
 +        )
 +        for (cmd in commands) {
 +            val view: View = if (cmd.iconRes != 0) {
 +                padIcon(context, cmd.iconRes, dp(40), dp(40), cmd.description) {
-+                    EngineBridge.dispatchCommand(cmd.command)
++                    send(cmd.command)
 +                }
 +            } else {
 +                padButton(context, cmd.label, dp(40), dp(40), cmd.description) {
-+                    EngineBridge.dispatchCommand(cmd.command)
++                    send(cmd.command)
 +                }
++            }
++            if (cmd.stateKey != null) {
++                padStateViews[cmd.stateKey] = view
++                setPadSelected(view, false)
 +            }
 +            commandRow.addView(view)
 +        }
@@ -4110,6 +5118,9 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        })
 +        outer.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(NOTE_PAD_HEIGHT_DP - 1)))
 +        outer.visibility = if (noteInputActive) View.VISIBLE else View.GONE
++        if (noteInputActive) {
++            scheduleNoteInputRefresh(0)
++        }
 +        return outer
 +    }
 +
@@ -4118,6 +5129,7 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +        val description: String,
 +        val command: String,
 +        val iconRes: Int = 0,
++        val stateKey: String? = null,
 +    )
 +
 +    private fun padIcon(
@@ -4141,7 +5153,9 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +                setBackgroundResource(tv.resourceId)
 +            }
 +            setOnClickListener { onClick() }
-+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
++            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
++                marginEnd = dp(2)
++            }
 +        }
 +    }
 +
@@ -4166,7 +5180,9 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +                setBackgroundResource(tv.resourceId)
 +            }
 +            setOnClickListener { onClick() }
-+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
++            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
++                marginEnd = dp(2)
++            }
 +        }
 +    }
 +
@@ -4208,32 +5224,110 @@ index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992
 +}
 diff --git a/android/src/me/lakitu/musescore/SettingsActivity.kt b/android/src/me/lakitu/musescore/SettingsActivity.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cce0625f64
+index 0000000000000000000000000000000000000000..9b0ebc2d17ca7c94cf44e40a63b04d58312a781c
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/SettingsActivity.kt
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,422 @@
 +package me.lakitu.musescore
 +
 +import android.os.Bundle
++import android.text.InputType
 +import android.util.TypedValue
 +import android.view.Gravity
++import android.widget.EditText
 +import android.widget.LinearLayout
++import android.widget.ScrollView
 +import android.widget.TextView
 +import android.widget.Toast
 +import androidx.appcompat.app.AlertDialog
 +import androidx.appcompat.app.AppCompatActivity
 +import androidx.appcompat.app.AppCompatDelegate
 +import androidx.core.os.LocaleListCompat
++import com.google.android.material.materialswitch.MaterialSwitch
 +import org.json.JSONObject
++import org.qtproject.qt.android.QtAndroidContext
 +
 +class SettingsActivity : AppCompatActivity() {
 +    private data class Language(val code: String, val name: String)
++
++    // A setting migrated from the QML preferences dialog. `section`/`key`
++    // address the engine's INI file directly (QSettings layout: the first
++    // "/" of the key becomes the section, the rest becomes the key name with
++    // "\" separators), so the engine picks the change up on its next start.
++    private enum class Kind { SWITCH, NUMBER }
++
++    private data class Setting(
++        val titleRes: Int,
++        val summaryRes: Int,
++        val kind: Kind,
++        val section: String,
++        val key: String,
++        val boolDefault: Boolean,
++        val intDefault: Int = 0,
++        val min: Int = 0,
++        val max: Int = 0,
++        val unitRes: Int = 0,
++    )
 +
 +    private lateinit var themeSummary: TextView
 +    private lateinit var languageSummary: TextView
 +    private var languages: List<Language> = emptyList()
 +
++    private val appearanceSettings = listOf(
++        Setting(R.string.settings_score_inversion, R.string.settings_score_inversion_summary, Kind.SWITCH,
++            "engraving", "scoreColorInversion", false),
++        Setting(R.string.settings_score_inversion_dark, R.string.settings_score_inversion_dark_summary, Kind.SWITCH,
++            "ui", "canvas\\onlyInvertInDarkTheme", false),
++    )
++
++    private val canvasSettings = listOf(
++        Setting(R.string.settings_scroll_vertical, R.string.settings_scroll_vertical_summary, Kind.SWITCH,
++            "ui", "canvas\\scroll\\verticalOrientation", false),
++        Setting(R.string.settings_scroll_limit, R.string.settings_scroll_limit_summary, Kind.SWITCH,
++            "ui", "canvas\\scroll\\limitScrollArea", false),
++        Setting(R.string.settings_selection_proximity, R.string.settings_selection_proximity_summary, Kind.NUMBER,
++            "ui", "canvas\\misc\\selectionProximity", false, intDefault = 2, min = 1, max = 10),
++    )
++
++    private val inputSettings = listOf(
++        Setting(R.string.settings_play_on_click, R.string.settings_play_on_click_summary, Kind.SWITCH,
++            "score", "note\\playOnClick", true),
++        Setting(R.string.settings_play_chord_on_add, R.string.settings_play_chord_on_add_summary, Kind.SWITCH,
++            "score", "chord\\playOnAddNote", true),
++        Setting(R.string.settings_play_chord_symbols, R.string.settings_play_chord_symbols_summary, Kind.SWITCH,
++            "application", "playback\\playChordSymbols", true),
++        Setting(R.string.settings_note_play_duration, R.string.settings_note_play_duration_summary, Kind.NUMBER,
++            "score", "note\\defaultPlayDuration", false, intDefault = 500, min = 100, max = 2000,
++            unitRes = R.string.settings_unit_ms),
++        Setting(R.string.settings_warn_pitch_range, R.string.settings_warn_pitch_range_summary, Kind.SWITCH,
++            "score", "note\\warnPitchRange", true),
++        Setting(R.string.settings_warn_guitar_bends, R.string.settings_warn_guitar_bends_summary, Kind.SWITCH,
++            "score", "note\\warnGuitarBends", true),
++    )
++
++    private val audioSettings = listOf(
++        Setting(R.string.settings_mute_hidden, R.string.settings_mute_hidden_summary, Kind.SWITCH,
++            "playback", "mixer\\muteHiddenInstruments", true),
++        Setting(R.string.settings_play_repeats, R.string.settings_play_repeats_summary, Kind.SWITCH,
++            "application", "playback\\playRepeats", true),
++        Setting(R.string.settings_metronome, R.string.settings_metronome_summary, Kind.SWITCH,
++            "application", "playback\\metronomeEnabled", false),
++        Setting(R.string.settings_count_in, R.string.settings_count_in_summary, Kind.SWITCH,
++            "application", "playback\\countInEnabled", false),
++        Setting(R.string.settings_lowpass_filter, R.string.settings_lowpass_filter_summary, Kind.SWITCH,
++            "synthesizer", "useSoundFontLowPassFilter", true),
++    )
++
++    private val saveSettings = listOf(
++        Setting(R.string.settings_auto_save, R.string.settings_auto_save_summary, Kind.SWITCH,
++            "project", "autoSaveEnabled", true),
++        Setting(R.string.settings_auto_save_interval, R.string.settings_auto_save_interval_summary, Kind.NUMBER,
++            "project", "autoSaveInterval", false, intDefault = 5, min = 1, max = 60,
++            unitRes = R.string.settings_unit_minutes),
++    )
++
 +    override fun onCreate(savedInstanceState: Bundle?) {
++        QtAndroidContext.set(this)
 +        NativeSettings.applyNightMode(this)
 +        super.onCreate(savedInstanceState)
 +        languages = loadLanguages()
@@ -4245,24 +5339,43 @@ index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cc
 +        }
 +        root.addView(Ui.header(context, getString(R.string.settings_title), onBack = { finish() }))
 +
++        val scroll = ScrollView(context).apply {
++            layoutParams = LinearLayout.LayoutParams(
++                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f,
++            )
++            isFillViewport = true
++        }
 +        val body = LinearLayout(context).apply {
 +            orientation = LinearLayout.VERTICAL
-+            setPadding(Ui.dp(context, 16), Ui.dp(context, 12), Ui.dp(context, 16), Ui.dp(context, 12))
++            setPadding(Ui.dp(context, 16), Ui.dp(context, 8), Ui.dp(context, 16), Ui.dp(context, 12))
 +        }
 +
 +        themeSummary = TextView(context)
-+        body.addView(makeRow(context, R.string.settings_theme, themeSummary) { showThemeDialog() })
-+        body.addView(Ui.divider(context))
-+
 +        languageSummary = TextView(context)
-+        body.addView(makeRow(context, R.string.settings_language, languageSummary) { showLanguageDialog() })
++        addGroupHeader(body, R.string.settings_group_appearance)
++        body.addView(makeDialogRow(context, R.string.settings_theme, themeSummary) { showThemeDialog() })
 +        body.addView(Ui.divider(context))
++        body.addView(makeDialogRow(context, R.string.settings_language, languageSummary) { showLanguageDialog() })
++        body.addView(Ui.divider(context))
++        addSettingRows(body, appearanceSettings)
 +
-+        body.addView(makeRow(context, R.string.settings_clear_recent, TextView(context)) {
++        addGroupHeader(body, R.string.settings_group_canvas)
++        addSettingRows(body, canvasSettings)
++
++        addGroupHeader(body, R.string.settings_group_input)
++        addSettingRows(body, inputSettings)
++
++        addGroupHeader(body, R.string.settings_group_audio)
++        addSettingRows(body, audioSettings)
++
++        addGroupHeader(body, R.string.settings_group_save)
++        addSettingRows(body, saveSettings)
++
++        body.addView(Ui.divider(context))
++        body.addView(makeActionRow(context, R.string.settings_clear_recent) {
 +            RecentScores.clear(this)
 +            Toast.makeText(this, R.string.clear_recent_done, Toast.LENGTH_SHORT).show()
 +        })
-+        body.addView(Ui.divider(context))
 +
 +        val note = TextView(context).apply {
 +            text = getString(R.string.settings_restart_note)
@@ -4271,11 +5384,186 @@ index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cc
 +            setPadding(0, Ui.dp(context, 12), 0, 0)
 +        }
 +        body.addView(note)
-+        root.addView(body)
++
++        scroll.addView(body)
++        root.addView(scroll)
 +        setContentView(root)
 +        Ui.applySystemBarInsets(root)
 +        Ui.applySystemBarIcons(window, root, NativeSettings.isDark(this))
 +        refreshSummaries()
++    }
++
++    private fun addGroupHeader(body: LinearLayout, titleRes: Int) {
++        val header = TextView(this).apply {
++            text = getString(titleRes)
++            setTextColor(Ui.color(this@SettingsActivity, R.color.primary))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++            typeface = android.graphics.Typeface.DEFAULT_BOLD
++            setPadding(0, Ui.dp(this@SettingsActivity, 16), 0, Ui.dp(this@SettingsActivity, 4))
++        }
++        body.addView(header)
++    }
++
++    private fun addSettingRows(body: LinearLayout, settings: List<Setting>) {
++        for (setting in settings) {
++            when (setting.kind) {
++                Kind.SWITCH -> body.addView(makeSwitchRow(setting))
++                Kind.NUMBER -> body.addView(makeNumberRow(setting))
++            }
++            body.addView(Ui.divider(this))
++        }
++    }
++
++    private fun makeSwitchRow(setting: Setting): LinearLayout {
++        val row = LinearLayout(this).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(0, Ui.dp(this@SettingsActivity, 12), 0, Ui.dp(this@SettingsActivity, 12))
++        }
++        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        texts.addView(makeTitle(setting.titleRes))
++        texts.addView(makeSummary(setting.summaryRes))
++        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        val switch = MaterialSwitch(this@SettingsActivity).apply {
++            isChecked = NativeSettings.readBool(this@SettingsActivity, setting.section, setting.key, setting.boolDefault)
++            isClickable = false
++            setOnCheckedChangeListener { _, checked ->
++                NativeSettings.writeBool(this@SettingsActivity, setting.section, setting.key, checked)
++            }
++        }
++        row.addView(switch)
++        row.setOnClickListener { switch.toggle() }
++        return row
++    }
++
++    private fun makeNumberRow(setting: Setting): LinearLayout {
++        val row = LinearLayout(this).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(0, Ui.dp(this@SettingsActivity, 12), 0, Ui.dp(this@SettingsActivity, 12))
++            isClickable = true
++            isFocusable = true
++            val tv = TypedValue()
++            if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
++                setBackgroundResource(tv.resourceId)
++            }
++            setOnClickListener { showNumberDialog(setting) }
++        }
++        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        texts.addView(makeTitle(setting.titleRes))
++        texts.addView(makeSummary(setting.summaryRes))
++        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        val value = TextView(this).apply {
++            text = numberLabel(setting)
++            setTextColor(Ui.color(this@SettingsActivity, R.color.on_surface))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
++        }
++        row.addView(value)
++        return row
++    }
++
++    private fun numberLabel(setting: Setting): String {
++        val current = NativeSettings.readInt(this, setting.section, setting.key, setting.intDefault)
++        return if (setting.unitRes != 0) "$current ${getString(setting.unitRes)}" else "$current"
++    }
++
++    private fun showNumberDialog(setting: Setting) {
++        val current = NativeSettings.readInt(this, setting.section, setting.key, setting.intDefault)
++        val input = EditText(this).apply {
++            inputType = InputType.TYPE_CLASS_NUMBER
++            setText(current.toString())
++            setSelection(text.length)
++            setPadding(Ui.dp(this@SettingsActivity, 16), Ui.dp(this@SettingsActivity, 12), Ui.dp(this@SettingsActivity, 16), Ui.dp(this@SettingsActivity, 12))
++        }
++        val container = LinearLayout(this@SettingsActivity).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(Ui.dp(this@SettingsActivity, 24), Ui.dp(this@SettingsActivity, 8), Ui.dp(this@SettingsActivity, 24), 0)
++            addView(input)
++        }
++        AlertDialog.Builder(this)
++            .setTitle(setting.titleRes)
++            .setView(container)
++            .setPositiveButton(R.string.dialog_ok) { _, _ ->
++                val value = input.text.toString().toIntOrNull()
++                if (value == null || value < setting.min || value > setting.max) {
++                    Toast.makeText(this, R.string.settings_number_out_of_range, Toast.LENGTH_SHORT).show()
++                    return@setPositiveButton
++                }
++                NativeSettings.writeInt(this, setting.section, setting.key, value)
++                // Refresh the row summary in place.
++                refreshNumberRow(setting)
++            }
++            .setNegativeButton(R.string.cancel, null)
++            .show()
++    }
++
++    private fun refreshNumberRow(setting: Setting) {
++        // The number rows are rebuilt on the next open; simplest correct refresh
++        // is to rebuild the whole list, which is cheap for this screen.
++        recreate()
++    }
++
++    private fun makeTitle(titleRes: Int): TextView = TextView(this).apply {
++        text = getString(titleRes)
++        setTextColor(Ui.color(this@SettingsActivity, R.color.on_surface))
++        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++    }
++
++    private fun makeSummary(summaryRes: Int): TextView = TextView(this).apply {
++        text = getString(summaryRes)
++        setTextColor(Ui.color(this@SettingsActivity, R.color.on_surface_variant))
++        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++    }
++
++    private fun makeDialogRow(context: SettingsActivity, titleRes: Int, summary: TextView, onClick: () -> Unit): LinearLayout {
++        val row = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 14))
++            isClickable = true
++            isFocusable = true
++            val tv = TypedValue()
++            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
++                setBackgroundResource(tv.resourceId)
++            }
++            setOnClickListener { onClick() }
++        }
++        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
++        val title = TextView(context).apply {
++            text = getString(titleRes)
++            setTextColor(Ui.color(context, R.color.on_surface))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++        }
++        summary.apply {
++            setTextColor(Ui.color(context, R.color.on_surface_variant))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++        }
++        texts.addView(title)
++        texts.addView(summary)
++        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        return row
++    }
++
++    private fun makeActionRow(context: SettingsActivity, titleRes: Int, onClick: () -> Unit): LinearLayout {
++        val row = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 14))
++            isClickable = true
++            isFocusable = true
++            val tv = TypedValue()
++            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
++                setBackgroundResource(tv.resourceId)
++            }
++            setOnClickListener { onClick() }
++        }
++        val title = TextView(context).apply {
++            text = getString(titleRes)
++            setTextColor(Ui.color(context, R.color.on_surface))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
++        }
++        row.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        return row
 +    }
 +
 +    private fun refreshSummaries() {
@@ -4318,7 +5606,9 @@ index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cc
 +                dialog.dismiss()
 +                NativeSettings.setDark(this, which == 1)
 +                NativeSettings.applyNightMode(this)
-+                EngineBridge.applyTheme(if (which == 1) "dark" else "light")
++                if (EngineBridge.librariesLoaded()) {
++                    EngineBridge.applyTheme(if (which == 1) "dark" else "light")
++                }
 +                themeSummary.text = themeLabel()
 +                recreate()
 +            }
@@ -4359,35 +5649,6 @@ index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cc
 +        }
 +        AppCompatDelegate.setApplicationLocales(locales)
 +    }
-+
-+    private fun makeRow(context: SettingsActivity, titleRes: Int, summary: TextView, onClick: () -> Unit): LinearLayout {
-+        val row = LinearLayout(context).apply {
-+            orientation = LinearLayout.HORIZONTAL
-+            gravity = Gravity.CENTER_VERTICAL
-+            setPadding(0, Ui.dp(context, 14), 0, Ui.dp(context, 14))
-+            isClickable = true
-+            isFocusable = true
-+            val tv = TypedValue()
-+            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
-+                setBackgroundResource(tv.resourceId)
-+            }
-+            setOnClickListener { onClick() }
-+        }
-+        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-+        val title = TextView(context).apply {
-+            text = getString(titleRes)
-+            setTextColor(Ui.color(context, R.color.on_surface))
-+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-+        }
-+        summary.apply {
-+            setTextColor(Ui.color(context, R.color.on_surface_variant))
-+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-+        }
-+        texts.addView(title)
-+        texts.addView(summary)
-+        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-+        return row
-+    }
 +}
 diff --git a/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt b/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt
 new file mode 100644
@@ -4403,12 +5664,13 @@ index 0000000000000000000000000000000000000000..afe2122dbc6bf375bb8f6886810421b8
 +}
 diff --git a/android/src/me/lakitu/musescore/Ui.kt b/android/src/me/lakitu/musescore/Ui.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..eab55255bff1fe9985047999a785a493e2286315
+index 0000000000000000000000000000000000000000..688f1164efc382145e53d2c9f3f09175bf270154
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/Ui.kt
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,180 @@
 +package me.lakitu.musescore
 +
++import android.app.Activity
 +import android.content.Context
 +import android.content.res.ColorStateList
 +import android.content.res.Configuration
@@ -4434,6 +5696,24 @@ index 0000000000000000000000000000000000000000..eab55255bff1fe9985047999a785a493
 +        (value * context.resources.displayMetrics.density + 0.5f).toInt()
 +
 +    fun color(context: Context, res: Int): Int = ContextCompat.getColor(context, res)
++
++    /** The cloud commands are queued onto the engine's Qt loop, which only
++     *  runs once the engine has fully started (the native entry runs after
++     *  the first layout pass). Poll until the engine reports ready, then run
++     *  the command. */
++    fun postWhenEngineReady(activity: Activity, block: () -> Unit) {
++        var attempt = 0
++        fun tryPost() {
++            if (EngineBridge.cloudEngineReady()) {
++                block()
++            } else if (attempt++ < 200) {
++                activity.window.decorView.postDelayed({ tryPost() }, 50)
++            } else {
++                android.util.Log.w("Ui", "engine never became ready; cloud command dropped")
++            }
++        }
++        tryPost()
++    }
 +
 +    fun isNight(context: Context): Boolean =
 +        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -4469,13 +5749,32 @@ index 0000000000000000000000000000000000000000..eab55255bff1fe9985047999a785a493
 +    }
 +
 +    /** Colours for the engine window, which is not an AppCompat Activity. */
-+    data class ScorePalette(val surface: Int, val onSurface: Int, val stroke: Int, val selectedBg: Int)
++    data class ScorePalette(
++        val surface: Int,
++        val onSurface: Int,
++        val stroke: Int,
++        val selectedBg: Int,
++        val surfaceVariant: Int = surface,
++        val onSurfaceVariant: Int = onSurface,
++        val accent: Int = surface,
++        val onAccent: Int = onSurface,
++        val primary: Int = onSurface,
++        val ripple: Int = 0,
++    )
 +
 +    fun scorePalette(context: Context): ScorePalette {
 +        return if (NativeSettings.isDark(context)) {
-+            ScorePalette(0xFF1E1E24.toInt(), 0xFFF2F2F5.toInt(), 0xFF3A3A44.toInt(), 0xFF2F4B6B.toInt())
++            ScorePalette(
++                0xFF1E1E24.toInt(), 0xFFF2F2F5.toInt(), 0xFF3A3A44.toInt(), 0xFF2F4B6B.toInt(),
++                0xFF26262E.toInt(), 0xFFB9B9C6.toInt(), 0xFF4C8FD6.toInt(), 0xFF0B1F33.toInt(),
++                0xFF8ABBEA.toInt(), 0x33FFFFFF,
++            )
 +        } else {
-+            ScorePalette(0xFFF7F7F9.toInt(), 0xFF16172E.toInt(), 0xFFDADAE0.toInt(), 0xFFCFE7FF.toInt())
++            ScorePalette(
++                0xFFF7F7F9.toInt(), 0xFF16172E.toInt(), 0xFFDADAE0.toInt(), 0xFFCFE7FF.toInt(),
++                0xFFEDEDF2.toInt(), 0xFF5A5A6E.toInt(), 0xFFA3D2FF.toInt(), 0xFF0F2A44.toInt(),
++                0xFF2E7BB5.toInt(), 0x22000000,
++            )
 +        }
 +    }
 +
@@ -4820,6 +6119,46 @@ index 0000000000000000000000000000000000000000..abf7e688fcb2ad570ceb58bd05dd7d14
 +            builder.setContentIntent(contentIntent);
 +        }
 +        return builder.build();
++    }
++}
+diff --git a/android/src/org/qtproject/qt/android/QtAndroidContext.java b/android/src/org/qtproject/qt/android/QtAndroidContext.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4af9eb71bf4c3520aa113c2cd11acabfe7abbd05
+--- /dev/null
++++ b/android/src/org/qtproject/qt/android/QtAndroidContext.java
+@@ -0,0 +1,34 @@
++package org.qtproject.qt.android;
++
++import android.app.Activity;
++
++/**
++ * Shim exposing QtNative.setActivity (package-private) to the native
++ * shell Activities.
++ *
++ * Qt captures the Android context once, at library-load time. The shell
++ * loads the engine library from EngineBridge's static initializer, which
++ * can run before any QtActivity exists (the home screen); without a
++ * context already registered here, that capture is null and the later
++ * Qt bootstrap dies in QtApkFileEngine with
++ * "no Qt platform plugin could be initialized".
++ *
++ * Each Activity therefore calls set(this) as the first statement of
++ * onCreate, before anything can trigger the engine-library load.
++ */
++public final class QtAndroidContext {
++    private QtAndroidContext() {
++    }
++
++    private static Activity s_activity;
++
++    public static void set(Activity activity) {
++        s_activity = activity;
++        QtNative.setActivity(activity);
++    }
++
++    /** The most recently registered Activity, or null before the first one. */
++    public static Activity activity() {
++        return s_activity;
 +    }
 +}
 diff --git a/buildscripts/cmake/SetupAndroidDependencies.cmake b/buildscripts/cmake/SetupAndroidDependencies.cmake
@@ -5994,10 +7333,10 @@ index 0000000000000000000000000000000000000000..1c04c74ff56436bc7075ea6e1aa14540
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c2923482916
+index 0000000000000000000000000000000000000000..fd396ece9345b8f9eb0d5e8342aca314bec3a3fc
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
-@@ -0,0 +1,760 @@
+@@ -0,0 +1,963 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -6023,11 +7362,17 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +
 +#include "async/promise.h"
 +#include "cloud/musescorecom/imusescorecomservice.h"
++#include "engraving/dom/accidental.h"
 +#include "engraving/types/types.h"
 +#include "interactive/iinteractive.h"
++#include "interactive/iplatforminteractive.h"
 +#include "io/path.h"
 +#include "notation/iinstrumentsrepository.h"
 +#include "notation/types/instrumentstypes.h"
++#include "notation/inotationcommandscontroller.h"
++#include "notation/inotationconfiguration.h"
++#include "notation/types/tempo.h"
++#include "playback/iplaybackcontroller.h"
 +#include "project/icloseprojectscenario.h"
 +#include "project/inotationproject.h"
 +#include "project/iopenprojectscenario.h"
@@ -6050,6 +7395,7 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +
 +#if defined(Q_OS_ANDROID)
 +#include <QCoreApplication>
++#include <QJniEnvironment>
 +#include <QJniObject>
 +#include <QMetaObject>
 +#include <jni.h>
@@ -6227,9 +7573,18 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +    }
 +
 +#if defined(Q_OS_ANDROID)
++    //! NOTE Same as cloudUserName: QJniObject::fromString() on an empty
++    //! QString is invalid and yields a null jstring; send "" so the Kotlin
++    //! non-null parameter stays valid.
++    QJniObject nameObj = QJniObject::fromString(name);
++    jstring jname = nullptr;
++    if (nameObj.isValid()) {
++        jname = nameObj.object<jstring>();
++    } else {
++        jname = QJniEnvironment::getJniEnv()->NewStringUTF("");
++    }
 +    QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onUserAuthorized",
-+                                       "(Ljava/lang/String;)V",
-+                                       QJniObject::fromString(name).object<jstring>());
++                                       "(Ljava/lang/String;)V", jname);
 +#endif
 +}
 +
@@ -6251,11 +7606,82 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +    });
 +    pushCloudAccountState();
 +}
++
++#if defined(Q_OS_ANDROID)
++//! NOTE The native shell has no browser contract: the OAuth authorization
++//! page must render inside the app (the waydroid image has no browser), so
++//! openUrl is routed back to the shell. The score Activity loads it in the
++//! login web view, or falls back to a view intent on devices with a browser.
++class ShellPlatformInteractive final : public muse::IPlatformInteractive
++{
++public:
++    muse::Ret openUrl(const std::string& url) const override
++    {
++        return openUrl(QUrl(QString::fromStdString(url)));
++    }
++
++    muse::Ret openUrl(const QUrl& url) const override
++    {
++        QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudOpenUrl",
++                                           "(Ljava/lang/String;)V",
++                                           QJniObject::fromString(url.toString()).object<jstring>());
++        return muse::Ret(true);
++    }
++
++    muse::Ret isAppExists(const std::string& appIdentifier) const override
++    {
++        (void)appIdentifier;
++        return muse::Ret(false);
++    }
++
++    muse::Ret canOpenApp(const UriQuery& uri) const override
++    {
++        (void)uri;
++        return muse::Ret(false);
++    }
++
++    async::Promise<muse::Ret> openApp(const UriQuery& uri) const override
++    {
++        (void)uri;
++        return async::Promise<muse::Ret>([](auto, auto reject) {
++            const muse::Ret ret = make_ret(muse::Ret::Code::NotImplemented);
++            return reject(ret.code(), ret.text());
++        });
++    }
++
++    muse::Ret revealInFileBrowser(const io::path_t& filePath) const override
++    {
++        const io::path_t dirPath = io::dirpath(filePath);
++        return openUrl(QUrl::fromLocalFile(dirPath.toQString()));
++    }
++};
++
++//! NOTE Replace the desktop PlatformInteractive export with the shell one.
++//! The interactive module registers at app setup, before any openUrl call;
++//! the cloud service's injection re-resolves when the export changes, so
++//! installing this right before the first signIn is enough.
++void installShellPlatformInteractive()
++{
++    static bool s_installed = false;
++    if (s_installed) {
++        return;
++    }
++    s_installed = true;
++
++    auto ioc = muse::modularity::globalIoc();
++    ioc->unregister<muse::IPlatformInteractive>("");
++    ioc->registerExport<muse::IPlatformInteractive>("androidshell", new ShellPlatformInteractive());
++}
++#endif
 +}
 +
 +void AndroidCommandBar::cloudSignIn()
 +{
 +    ensureCloudStateSubscription();
++
++#if defined(Q_OS_ANDROID)
++    installShellPlatformInteractive();
++#endif
 +
 +    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
 +    IF_ASSERT_FAILED(service) {
@@ -6291,35 +7717,42 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +        return;
 +    }
 +
-+    service->downloadScoresList(30, 0).onResolve(&s_cloudStateOwner,
-+                                                 [](const muse::RetVal<muse::cloud::ScoresList>& result) {
-+        if (!result.ret) {
-+            LOGE() << "cloud score list failed: " << result.ret.toString();
-+            return;
-+        }
++    service->downloadScoresList(30, 0)
++        .onResolve(&s_cloudStateOwner, [](const muse::cloud::ScoresList& list) {
++            QJsonArray array;
++            for (const muse::cloud::ScoresList::Item& item : list.items) {
++                QJsonObject entry;
++                entry.insert(QStringLiteral("id"), item.id);
++                entry.insert(QStringLiteral("title"), item.title);
++                entry.insert(QStringLiteral("modified"), item.lastModified.toString(Qt::ISODate));
++                entry.insert(QStringLiteral("size"), static_cast<qint64>(item.fileSize));
++                array.append(entry);
++            }
 +
-+        QJsonArray array;
-+        for (const muse::cloud::ScoresList::Item& item : result.val.items) {
-+            QJsonObject entry;
-+            entry.insert(QStringLiteral("id"), item.id);
-+            entry.insert(QStringLiteral("title"), item.title);
-+            entry.insert(QStringLiteral("modified"), item.lastModified.toString(QDate::ISODate));
-+            entry.insert(QStringLiteral("size"), static_cast<qint64>(item.fileSize));
-+            array.append(entry);
-+        }
-+
-+        const QByteArray json = QJsonDocument(array).toJson(QJsonDocument::Compact);
++            const QByteArray json = QJsonDocument(array).toJson(QJsonDocument::Compact);
 +#if defined(Q_OS_ANDROID)
-+        QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudScores",
-+                                           "(Ljava/lang/String;)V",
-+                                           QJniObject::fromString(QString::fromUtf8(json)).object<jstring>());
++            QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudScores",
++                                               "(Ljava/lang/String;)V",
++                                               QJniObject::fromString(QString::fromUtf8(json)).object<jstring>());
 +#endif
-+    });
++        })
++        .onReject(&s_cloudStateOwner, [](int code, const std::string& msg) {
++            LOGE() << "cloud score list failed: " << code << " " << QString::fromStdString(msg).toStdString();
++        });
 +}
 +
 +void AndroidCommandBar::cloudOpenScore(int scoreId, const QString& displayName)
 +{
-+    auto scenario = muse::modularity::globalIoc()->resolve<project::IOpenProjectScenario>("");
++    //! NOTE IOpenProjectScenario is a context interface, not a global one:
++    //! resolve it through a live shell instance's context, like the instance
++    //! methods openScoreFromNative do.
++    AndroidCommandBar* bar = instance();
++    IF_ASSERT_FAILED(bar) {
++        return;
++    }
++
++    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
++    auto scenario = ctxIoc->resolve<project::IOpenProjectScenario>("");
 +    IF_ASSERT_FAILED(scenario) {
 +        return;
 +    }
@@ -6754,8 +8187,117 @@ index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c29
 +
 +extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_cloudUserName(JNIEnv* env, jclass)
 +{
++    const QString name = AndroidCommandBar::cloudUserName();
++    // QJniObject::fromString() on an empty QString is invalid and yields a
++    // null jstring, which Kotlin treats as a non-null String violation.
++    if (name.isEmpty()) {
++        return env->NewStringUTF("");
++    }
++    //! NOTE Return through NewStringUTF, not QJniObject::fromString(): the
++    //! latter would build a temporary QJniObject whose destructor drops the
++    //! local ref before the caller reads it, so Kotlin receives a dangling
++    //! (effectively empty) jstring and the home screen shows "not signed in"
++    //! even though the engine holds a valid session.
++    return env->NewStringUTF(name.toUtf8().constData());
++}
++
++extern "C" JNIEXPORT jboolean JNICALL Java_me_lakitu_musescore_EngineBridge_cloudEngineReady(JNIEnv* env, jclass)
++{
 +    Q_UNUSED(env);
-+    return QJniObject::fromString(AndroidCommandBar::cloudUserName()).object<jstring>();
++    //! NOTE The cloud commands are queued onto the Qt loop and only run once
++    //! the engine has fully started (modules registered, QML scene created).
++    //! The shell polls this before issuing a cloud command.
++    return AndroidCommandBar::instance() ? JNI_TRUE : JNI_FALSE;
++}
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_playbackStateJson(JNIEnv* env, jclass)
++{
++    //! NOTE Snapshot of the playback state for the native transport bar
++    //! (measure/beat, position, tempo, metronome, loop). The bar polls it on
++    //! the UI thread; the controller getters are plain state reads, same as
++    //! the QML toolbar model does.
++    AndroidCommandBar* bar = AndroidCommandBar::instance();
++    if (!bar) {
++        return env->NewStringUTF("{}");
++    }
++    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
++    auto playback = ctxIoc->resolve<mu::playback::IPlaybackController>("");
++    if (!playback) {
++        return env->NewStringUTF("{}");
++    }
++
++    QJsonObject obj;
++    const mu::engraving::MeasureBeat beat = playback->currentBeat();
++    obj.insert("measure", beat.measureIndex + 1);
++    obj.insert("maxMeasure", beat.maxMeasureIndex + 1);
++    obj.insert("beat", static_cast<int>(beat.beat) + 1);
++    obj.insert("maxBeat", beat.maxBeatIndex + 1);
++    obj.insert("timeSecs", static_cast<qint64>(playback->playbackPosition()));
++    const mu::notation::Tempo tempo = playback->currentTempo();
++    obj.insert("bpm", tempo.valueBpm);
++    obj.insert("playing", playback->isPlaying());
++    obj.insert("loop", playback->isLoopEnabled());
++    // INotationConfiguration is a global interface (GlobalInject everywhere),
++    // so it resolves from the global ioc, not the context one.
++    auto notationConfig = muse::modularity::globalIoc()->resolve<mu::notation::INotationConfiguration>("");
++    if (notationConfig) {
++        obj.insert("metronome", notationConfig->isMetronomeEnabled());
++    }
++    const QByteArray json = QJsonDocument(obj).toJson(QJsonDocument::Compact);
++    return env->NewStringUTF(json.constData());
++}
++
++namespace {
++const char* durationTypeName(mu::engraving::DurationType type)
++{
++    switch (type) {
++    case mu::engraving::DurationType::V_WHOLE: return "whole";
++    case mu::engraving::DurationType::V_HALF: return "half";
++    case mu::engraving::DurationType::V_QUARTER: return "quarter";
++    case mu::engraving::DurationType::V_EIGHTH: return "eighth";
++    case mu::engraving::DurationType::V_16TH: return "16th";
++    case mu::engraving::DurationType::V_32ND: return "32nd";
++    default: return "";
++    }
++}
++
++const char* accidentalTypeName(mu::engraving::AccidentalType type)
++{
++    switch (type) {
++    case mu::engraving::AccidentalType::FLAT2: return "flat2";
++    case mu::engraving::AccidentalType::FLAT: return "flat";
++    case mu::engraving::AccidentalType::NATURAL: return "natural";
++    case mu::engraving::AccidentalType::SHARP: return "sharp";
++    case mu::engraving::AccidentalType::SHARP2: return "sharp2";
++    default: return "";
++    }
++}
++}
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_noteInputStateJson(JNIEnv* env, jclass)
++{
++    //! NOTE Snapshot of the note input state for the native note pad
++    //! (duration, dots, rest, accidental, tie, slur). Same state the QML
++    //! NoteInputBar binds its checked items to.
++    AndroidCommandBar* bar = AndroidCommandBar::instance();
++    if (!bar) {
++        return env->NewStringUTF("{}");
++    }
++    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
++    auto commands = ctxIoc->resolve<mu::notation::INotationCommandsController>("");
++    if (!commands) {
++        return env->NewStringUTF("{}");
++    }
++
++    QJsonObject obj;
++    obj.insert("duration", durationTypeName(commands->currentDurationType()));
++    obj.insert("dots", commands->currentDotCount());
++    obj.insert("rest", commands->currentIsRest());
++    obj.insert("accidental", accidentalTypeName(commands->currentAccidentalType()));
++    obj.insert("tie", commands->selectionHasTie());
++    obj.insert("slur", commands->selectionHasSlur());
++    const QByteArray json = QJsonDocument(obj).toJson(QJsonDocument::Compact);
++    return env->NewStringUTF(json.constData());
 +}
 +#endif
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h

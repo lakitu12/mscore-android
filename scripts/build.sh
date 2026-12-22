@@ -168,6 +168,15 @@ step_configure() {
 }
 
 step_build() {
+    # The Qt OpenSSL backend on Android dlopens the suffixed names
+    # (libssl_3.so / libcrypto_3.so) and rejects the system BoringSSL with
+    # "runtime version is < 3.x", so ship OpenSSL 3 from patches/android/libs.
+    local jni="$BUILD_DIR/src/app/android-build/libs/$ABI"
+    if [ -d "$ROOT/patches/android/libs/$ABI" ]; then
+        mkdir -p "$jni"
+        cp -f "$ROOT/patches/android/libs/$ABI/"*.so "$jni/"
+    fi
+
     # The playback engine looks for a soundfont named "MS Basic" (the file name
     # must match exactly). Ship the one from the source tree inside the APK as
     # an asset; the app unpacks it into its private data dir on first start.

@@ -338,11 +338,11 @@ class HomeActivity : AppCompatActivity(), EngineBridge.Listener {
             }
             holder.root.setOnLongClickListener {
                 AlertDialog.Builder(this@HomeActivity)
-                    .setTitle(R.string.remove_score_title)
-                    .setMessage(R.string.remove_score_message)
+                    .setTitle(R.string.delete_score_title)
+                    .setMessage(R.string.delete_score_message)
                     .setNegativeButton(R.string.cancel, null)
-                    .setPositiveButton(R.string.remove) { _, _ ->
-                        RecentScores.remove(this@HomeActivity, item.path)
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        RecentScores.delete(this@HomeActivity, item.path)
                         refresh()
                     }
                     .show()

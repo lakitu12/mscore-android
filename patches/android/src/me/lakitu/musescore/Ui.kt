@@ -79,13 +79,32 @@ object Ui {
     }
 
     /** Colours for the engine window, which is not an AppCompat Activity. */
-    data class ScorePalette(val surface: Int, val onSurface: Int, val stroke: Int, val selectedBg: Int)
+    data class ScorePalette(
+        val surface: Int,
+        val onSurface: Int,
+        val stroke: Int,
+        val selectedBg: Int,
+        val surfaceVariant: Int = surface,
+        val onSurfaceVariant: Int = onSurface,
+        val accent: Int = surface,
+        val onAccent: Int = onSurface,
+        val primary: Int = onSurface,
+        val ripple: Int = 0,
+    )
 
     fun scorePalette(context: Context): ScorePalette {
         return if (NativeSettings.isDark(context)) {
-            ScorePalette(0xFF1E1E24.toInt(), 0xFFF2F2F5.toInt(), 0xFF3A3A44.toInt(), 0xFF2F4B6B.toInt())
+            ScorePalette(
+                0xFF1E1E24.toInt(), 0xFFF2F2F5.toInt(), 0xFF3A3A44.toInt(), 0xFF2F4B6B.toInt(),
+                0xFF26262E.toInt(), 0xFFB9B9C6.toInt(), 0xFF4C8FD6.toInt(), 0xFF0B1F33.toInt(),
+                0xFF8ABBEA.toInt(), 0x33FFFFFF,
+            )
         } else {
-            ScorePalette(0xFFF7F7F9.toInt(), 0xFF16172E.toInt(), 0xFFDADAE0.toInt(), 0xFFCFE7FF.toInt())
+            ScorePalette(
+                0xFFF7F7F9.toInt(), 0xFF16172E.toInt(), 0xFFDADAE0.toInt(), 0xFFCFE7FF.toInt(),
+                0xFFEDEDF2.toInt(), 0xFF5A5A6E.toInt(), 0xFFA3D2FF.toInt(), 0xFF0F2A44.toInt(),
+                0xFF2E7BB5.toInt(), 0x22000000,
+            )
         }
     }
 

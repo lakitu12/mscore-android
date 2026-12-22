@@ -23,12 +23,17 @@
 
 #include "async/promise.h"
 #include "cloud/musescorecom/imusescorecomservice.h"
+#include "engraving/dom/accidental.h"
 #include "engraving/types/types.h"
 #include "interactive/iinteractive.h"
 #include "interactive/iplatforminteractive.h"
 #include "io/path.h"
 #include "notation/iinstrumentsrepository.h"
 #include "notation/types/instrumentstypes.h"
+#include "notation/inotationcommandscontroller.h"
+#include "notation/inotationconfiguration.h"
+#include "notation/types/tempo.h"
+#include "playback/iplaybackcontroller.h"
 #include "project/icloseprojectscenario.h"
 #include "project/inotationproject.h"
 #include "project/iopenprojectscenario.h"
@@ -849,7 +854,12 @@ extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_cloud
     if (name.isEmpty()) {
         return env->NewStringUTF("");
     }
-    return QJniObject::fromString(name).object<jstring>();
+    //! NOTE Return through NewStringUTF, not QJniObject::fromString(): the
+    //! latter would build a temporary QJniObject whose destructor drops the
+    //! local ref before the caller reads it, so Kotlin receives a dangling
+    //! (effectively empty) jstring and the home screen shows "not signed in"
+    //! even though the engine holds a valid session.
+    return env->NewStringUTF(name.toUtf8().constData());
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_me_lakitu_musescore_EngineBridge_cloudEngineReady(JNIEnv* env, jclass)
@@ -859,5 +869,95 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_lakitu_musescore_EngineBridge_clou
     //! the engine has fully started (modules registered, QML scene created).
     //! The shell polls this before issuing a cloud command.
     return AndroidCommandBar::instance() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_playbackStateJson(JNIEnv* env, jclass)
+{
+    //! NOTE Snapshot of the playback state for the native transport bar
+    //! (measure/beat, position, tempo, metronome, loop). The bar polls it on
+    //! the UI thread; the controller getters are plain state reads, same as
+    //! the QML toolbar model does.
+    AndroidCommandBar* bar = AndroidCommandBar::instance();
+    if (!bar) {
+        return env->NewStringUTF("{}");
+    }
+    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
+    auto playback = ctxIoc->resolve<mu::playback::IPlaybackController>("");
+    if (!playback) {
+        return env->NewStringUTF("{}");
+    }
+
+    QJsonObject obj;
+    const mu::engraving::MeasureBeat beat = playback->currentBeat();
+    obj.insert("measure", beat.measureIndex + 1);
+    obj.insert("maxMeasure", beat.maxMeasureIndex + 1);
+    obj.insert("beat", static_cast<int>(beat.beat) + 1);
+    obj.insert("maxBeat", beat.maxBeatIndex + 1);
+    obj.insert("timeSecs", static_cast<qint64>(playback->playbackPosition()));
+    const mu::notation::Tempo tempo = playback->currentTempo();
+    obj.insert("bpm", tempo.valueBpm);
+    obj.insert("playing", playback->isPlaying());
+    obj.insert("loop", playback->isLoopEnabled());
+    // INotationConfiguration is a global interface (GlobalInject everywhere),
+    // so it resolves from the global ioc, not the context one.
+    auto notationConfig = muse::modularity::globalIoc()->resolve<mu::notation::INotationConfiguration>("");
+    if (notationConfig) {
+        obj.insert("metronome", notationConfig->isMetronomeEnabled());
+    }
+    const QByteArray json = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    return env->NewStringUTF(json.constData());
+}
+
+namespace {
+const char* durationTypeName(mu::engraving::DurationType type)
+{
+    switch (type) {
+    case mu::engraving::DurationType::V_WHOLE: return "whole";
+    case mu::engraving::DurationType::V_HALF: return "half";
+    case mu::engraving::DurationType::V_QUARTER: return "quarter";
+    case mu::engraving::DurationType::V_EIGHTH: return "eighth";
+    case mu::engraving::DurationType::V_16TH: return "16th";
+    case mu::engraving::DurationType::V_32ND: return "32nd";
+    default: return "";
+    }
+}
+
+const char* accidentalTypeName(mu::engraving::AccidentalType type)
+{
+    switch (type) {
+    case mu::engraving::AccidentalType::FLAT2: return "flat2";
+    case mu::engraving::AccidentalType::FLAT: return "flat";
+    case mu::engraving::AccidentalType::NATURAL: return "natural";
+    case mu::engraving::AccidentalType::SHARP: return "sharp";
+    case mu::engraving::AccidentalType::SHARP2: return "sharp2";
+    default: return "";
+    }
+}
+}
+
+extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_noteInputStateJson(JNIEnv* env, jclass)
+{
+    //! NOTE Snapshot of the note input state for the native note pad
+    //! (duration, dots, rest, accidental, tie, slur). Same state the QML
+    //! NoteInputBar binds its checked items to.
+    AndroidCommandBar* bar = AndroidCommandBar::instance();
+    if (!bar) {
+        return env->NewStringUTF("{}");
+    }
+    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
+    auto commands = ctxIoc->resolve<mu::notation::INotationCommandsController>("");
+    if (!commands) {
+        return env->NewStringUTF("{}");
+    }
+
+    QJsonObject obj;
+    obj.insert("duration", durationTypeName(commands->currentDurationType()));
+    obj.insert("dots", commands->currentDotCount());
+    obj.insert("rest", commands->currentIsRest());
+    obj.insert("accidental", accidentalTypeName(commands->currentAccidentalType()));
+    obj.insert("tie", commands->selectionHasTie());
+    obj.insert("slur", commands->selectionHasSlur());
+    const QByteArray json = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    return env->NewStringUTF(json.constData());
 }
 #endif

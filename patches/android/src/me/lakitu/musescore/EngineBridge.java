@@ -220,6 +220,12 @@ public final class EngineBridge {
     public static native void dialogClose(String kind, boolean accept);
 
     /** Start the MuseScore.com OAuth sign-in; opens the system browser. */
+    /** JSON snapshot of the playback state for the native transport bar. */
+    public static native String playbackStateJson();
+
+    /** JSON snapshot of the note input state for the native note pad. */
+    public static native String noteInputStateJson();
+
     public static native void cloudSignIn();
 
     /** End the OAuth session. */

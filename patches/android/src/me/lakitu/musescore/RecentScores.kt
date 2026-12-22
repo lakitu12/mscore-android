@@ -51,6 +51,21 @@ object RecentScores {
         save(context, emptyList())
     }
 
+    /**
+     * Deletes the score file and drops the entry from the recent list.
+     * A .mscz is a single file; a .mscx is a directory container that also
+     * holds META-INF/Thumbnails/etc., so delete it recursively.
+     */
+    fun delete(context: Context, path: String) {
+        val file = File(path)
+        if (file.isDirectory) {
+            file.walkBottomUp().forEach { it.delete() }
+        } else {
+            file.delete()
+        }
+        remove(context, path)
+    }
+
     fun remove(context: Context, path: String) {
         val items = list(context).filter { it.path != path }
         save(context, items)

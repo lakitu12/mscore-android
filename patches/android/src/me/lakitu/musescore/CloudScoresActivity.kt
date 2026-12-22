@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.addCallback
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.json.JSONArray
@@ -28,6 +29,10 @@ class CloudScoresActivity : AppCompatActivity(), EngineBridge.Listener {
     private lateinit var empty: TextView
     private val scores = ArrayList<CloudScore>()
     private val adapter = CloudAdapter()
+    //! NOTE The account-info push that accompanies engine startup arrives
+    //! empty while the token is still being read; remember the first real
+    //! user name so an empty push afterwards means an actual sign-out.
+    private var signedInUser = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         QtAndroidContext.set(this)
@@ -43,11 +48,7 @@ class CloudScoresActivity : AppCompatActivity(), EngineBridge.Listener {
             Ui.header(
                 context,
                 getString(R.string.cloud_scores),
-                trailing = listOf(
-                    Ui.iconButton(context, R.drawable.ic_arrow_back, getString(R.string.back)) {
-                        finish()
-                    },
-                ),
+                onBack = { goHomeAndFinish() },
             ),
         )
 
@@ -82,6 +83,21 @@ class CloudScoresActivity : AppCompatActivity(), EngineBridge.Listener {
         setContentView(root)
         Ui.applySystemBarInsets(root)
         Ui.applySystemBarIcons(window, root, NativeSettings.isDark(this))
+
+        // The list is reached from the home account dialog; leaving it must
+        // land back on the native home, not on the engine session parked
+        // underneath (its QML home page would read as the old shell).
+        onBackPressedDispatcher.addCallback(this) {
+            goHomeAndFinish()
+        }
+    }
+
+    /** Returns to the native home and closes the list; the engine session
+     *  stays parked in the task for the next score open. */
+    private fun goHomeAndFinish() {
+        startActivity(Intent(this, HomeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        finish()
     }
 
     override fun onResume() {
@@ -150,10 +166,14 @@ class CloudScoresActivity : AppCompatActivity(), EngineBridge.Listener {
     }
 
     override fun onUserAuthorized(userName: String) {
-        if (userName.isEmpty()) {
-            // Signed out elsewhere (e.g. from the home dialog): nothing to list.
+        if (userName.isNotEmpty()) {
+            signedInUser = userName
+        } else if (signedInUser.isNotEmpty()) {
+            // Was signed in and is now signed out: nothing left to list.
             finish()
         }
+        // An empty push before the first real name is just the startup state
+        // arriving before the account info finished loading; stay open.
     }
 
     override fun onTitleChanged(title: String) = Unit

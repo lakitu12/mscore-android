@@ -1,7 +1,11 @@
 package me.lakitu.musescore
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.KeyEvent
@@ -20,6 +24,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
 import org.qtproject.qt.android.bindings.QtActivity
 import org.qtproject.qt.android.QtAndroidContext
 import java.io.File
@@ -37,7 +42,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         const val EXTRA_NEW_INSTRUMENTS = "mscore_new_instruments"
         const val EXTRA_CLOUD_SIGNIN = "mscore_cloud_signin"
         const val EXTRA_CLOUD_SIGNOUT = "mscore_cloud_signout"
-        const val TRANSPORT_HEIGHT_DP = 44
+        const val TRANSPORT_HEIGHT_DP = 52
         const val NOTE_PAD_HEIGHT_DP = 88
 
         @Volatile
@@ -53,9 +58,38 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
     private var notePad: LinearLayout? = null
     private var bottomBar: LinearLayout? = null
     private var playButton: ImageButton? = null
+    private var loopButton: ImageButton? = null
+    private var metronomeButton: ImageButton? = null
+    private var measureView: TextView? = null
+    private var timeView: TextView? = null
+    private var tempoView: TextView? = null
+    private var tempoGroup: LinearLayout? = null
     private var noteInputButton: ImageButton? = null
     private var noteInputActive = false
+    private var loopHighlighted: Boolean? = null
+    private var metronomeHighlighted: Boolean? = null
     private var playing = false
+    private val padStateViews = LinkedHashMap<String, View>()
+    private var padStateKey: String? = null
+
+    // The native transport bar shows measure/time/tempo and the metronome and
+    // loop state, which live in the engine. There is no cheap push channel for
+    // the play position, so the bar polls a JSON snapshot while resumed.
+    private val transportHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var transportPolling = false
+    private val transportPoll = object : Runnable {
+        override fun run() {
+            if (!transportPolling) {
+                return
+            }
+            updateTransportState()
+            if (noteInputActive) {
+                updateNoteInputState()
+            }
+            transportHandler.postDelayed(this, 400)
+        }
+    }
+    private val noteInputRefresh = Runnable { updateNoteInputState() }
     private var panelOpen = false
     private var insetTopPx = 0
     private var insetBottomPx = 0
@@ -97,6 +131,12 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
             palette = Ui.scorePalette(this)
             rebuildChrome()
         }
+        startTransportPolling()
+    }
+
+    override fun onPause() {
+        stopTransportPolling()
+        super.onPause()
     }
 
     private fun rebuildChrome() {
@@ -172,6 +212,10 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
             notePad?.visibility = if (active) View.VISIBLE else View.GONE
             updateNoteInputButton()
             updateBottomInset()
+            if (active) {
+                padStateKey = null
+                scheduleNoteInputRefresh(0)
+            }
         }
     }
 
@@ -399,14 +443,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun updateNoteInputButton() {
-        val button = noteInputButton ?: return
-        if (noteInputActive) {
-            button.setBackgroundColor(palette.selectedBg)
-            button.imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
-        } else {
-            button.background = null
-            button.imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
-        }
+        setToggleStyle(noteInputButton, noteInputActive)
     }
 
     private fun addNativeChrome() {
@@ -532,16 +569,18 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         description: String,
         onClick: () -> Unit,
     ): ImageButton {
-        val pad = dp(10)
+        val pad = dp(8)
         return ImageButton(context).apply {
             setImageResource(iconRes)
-            imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
+            imageTintList = ColorStateList.valueOf(palette.onSurfaceVariant)
             background = null
             contentDescription = description
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             setPadding(pad, pad, pad, pad)
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(42))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                marginEnd = dp(2)
+            }
         }
     }
 
@@ -552,24 +591,96 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(4), 0)
+            setPadding(dp(6), 0, dp(6), 0)
         }
         row.addView(transportButton(context, R.drawable.ic_skip_previous, getString(R.string.rewind)) {
             EngineBridge.dispatchCommand("command://playback/rewind")
         })
         playButton = transportButton(context, R.drawable.ic_play_arrow, getString(R.string.play)) {
             togglePlayback()
+        }.apply {
+            background = RippleDrawable(
+                ColorStateList.valueOf(palette.ripple),
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(palette.accent)
+                },
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                },
+            )
+            imageTintList = ColorStateList.valueOf(palette.onAccent)
         }
         row.addView(playButton)
-        row.addView(transportButton(context, R.drawable.ic_repeat, getString(R.string.loop)) {
+        loopButton = transportButton(context, R.drawable.ic_repeat, getString(R.string.loop)) {
             EngineBridge.dispatchCommand("command://playback/loop-toggle")
+        }
+        row.addView(loopButton)
+        metronomeButton = transportButton(context, R.drawable.ic_metronome, getString(R.string.transport_metronome)) {
+            EngineBridge.dispatchCommand("command://playback/metronome-toggle")
+        }
+        row.addView(metronomeButton)
+
+        // Measure / position / tempo readouts in pills, like the desktop
+        // transport bar's measure-and-beat, time and tempo fields. They take
+        // the spare width between the playback controls and the note-input
+        // switch, so a narrow phone still fits all three.
+        val readouts = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
+            setPadding(dp(2), 0, dp(2), 0)
+        }
+        measureView = transportChip(context).apply { minimumWidth = dp(46) }
+        readouts.addView(measureView)
+        timeView = transportChip(context).apply {
+            minimumWidth = dp(40)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28)).apply {
+                leftMargin = dp(3)
+            }
+        }
+        readouts.addView(timeView)
+        val tempo = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = chipBackground()
+            setPadding(dp(6), 0, dp(6), 0)
+            minimumWidth = dp(46)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28)).apply {
+                leftMargin = dp(3)
+            }
+        }
+        tempo.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_note_quarter)
+            imageTintList = ColorStateList.valueOf(palette.onSurfaceVariant)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(10), dp(16))
         })
-        row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        tempoView = TextView(context).apply {
+            setTextColor(palette.onSurface)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(2)
+            }
+        }
+        tempo.addView(tempoView)
+        tempoGroup = tempo
+        readouts.addView(tempo)
+        row.addView(readouts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+
         noteInputButton = transportButton(context, R.drawable.ic_edit, getString(R.string.note_input)) {
             EngineBridge.dispatchCommand("command://notation/toggle-note-input/default")
         }
         row.addView(noteInputButton)
         outer.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(TRANSPORT_HEIGHT_DP - 1)))
+        loopHighlighted = null
+        metronomeHighlighted = null
+        setToggleStyle(loopButton, false)
+        setToggleStyle(metronomeButton, false)
         updateNoteInputButton()
         return outer
     }
@@ -581,10 +692,195 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         EngineBridge.dispatchCommand("command://playback/play-toggle")
     }
 
+    private fun chipBackground(): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(14).toFloat()
+            setColor(palette.surfaceVariant)
+        }
+
+    private fun transportChip(context: ScoreActivity): TextView =
+        TextView(context).apply {
+            setTextColor(palette.onSurface)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            setPadding(dp(6), 0, dp(6), 0)
+            background = chipBackground()
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(28))
+            visibility = View.GONE
+        }
+
+    private fun setToggleStyle(button: ImageButton?, active: Boolean) {
+        if (button == null) {
+            return
+        }
+        button.background = RippleDrawable(
+            ColorStateList.valueOf(palette.ripple),
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (active) palette.selectedBg else Color.TRANSPARENT)
+            },
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            },
+        )
+        button.imageTintList = ColorStateList.valueOf(if (active) palette.primary else palette.onSurfaceVariant)
+    }
+
+    private fun startTransportPolling() {
+        if (transportPolling) {
+            return
+        }
+        transportPolling = true
+        transportHandler.post(transportPoll)
+    }
+
+    private fun scheduleNoteInputRefresh(delayMs: Long = 120) {
+        transportHandler.removeCallbacks(noteInputRefresh)
+        transportHandler.postDelayed(noteInputRefresh, delayMs)
+    }
+
+    private fun stopTransportPolling() {
+        transportPolling = false
+        transportHandler.removeCallbacks(transportPoll)
+        transportHandler.removeCallbacks(noteInputRefresh)
+    }
+
+    private fun updateTransportState() {
+        if (!EngineBridge.librariesLoaded()) {
+            return
+        }
+        val json = try {
+            EngineBridge.playbackStateJson()
+        } catch (_: Throwable) {
+            return
+        }
+        if (json.isNullOrBlank() || json == "{}") {
+            return
+        }
+        val obj = try {
+            JSONObject(json)
+        } catch (_: Throwable) {
+            return
+        }
+        val measure = obj.optInt("measure", 0)
+        val maxMeasure = obj.optInt("maxMeasure", 0)
+        val measureText = if (measure > 0 && maxMeasure > 0) "$measure/$maxMeasure" else ""
+        measureView?.apply {
+            text = measureText
+            visibility = if (measureText.isEmpty()) View.GONE else View.VISIBLE
+        }
+        timeView?.apply {
+            text = formatTime(obj.optLong("timeSecs", 0))
+            visibility = View.VISIBLE
+        }
+        val bpm = obj.optInt("bpm", 0)
+        tempoView?.text = if (bpm > 0) bpm.toString() else ""
+        tempoGroup?.visibility = if (bpm > 0) View.VISIBLE else View.GONE
+
+        val metronome = obj.optBoolean("metronome")
+        if (metronome != metronomeHighlighted) {
+            metronomeHighlighted = metronome
+            setToggleStyle(metronomeButton, metronome)
+        }
+        val loop = obj.optBoolean("loop")
+        if (loop != loopHighlighted) {
+            loopHighlighted = loop
+            setToggleStyle(loopButton, loop)
+        }
+
+        val enginePlaying = obj.optBoolean("playing")
+        if (enginePlaying != playing) {
+            playing = enginePlaying
+            playButton?.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow)
+            playButton?.contentDescription = getString(if (playing) R.string.pause else R.string.play)
+        }
+    }
+
+    private fun formatTime(secs: Long): String {
+        val minutes = secs / 60
+        val seconds = secs % 60
+        return "%d:%02d".format(minutes, seconds)
+    }
+
+    private fun setPadSelected(view: View, selected: Boolean) {
+        val radius = dp(10).toFloat()
+        view.background = RippleDrawable(
+            ColorStateList.valueOf(palette.ripple),
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(if (selected) palette.selectedBg else Color.TRANSPARENT)
+            },
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(Color.WHITE)
+            },
+        )
+        if (view is TextView) {
+            view.setTextColor(if (selected) palette.primary else palette.onSurface)
+        } else if (view is ImageView) {
+            view.imageTintList = ColorStateList.valueOf(if (selected) palette.primary else palette.onSurface)
+        }
+    }
+
+    private fun updateNoteInputState() {
+        if (!noteInputActive || !EngineBridge.librariesLoaded()) {
+            return
+        }
+        val json = try {
+            EngineBridge.noteInputStateJson()
+        } catch (_: Throwable) {
+            return
+        }
+        if (json.isNullOrBlank() || json == "{}") {
+            return
+        }
+        val obj = try {
+            JSONObject(json)
+        } catch (_: Throwable) {
+            return
+        }
+        val duration = obj.optString("duration")
+        val dots = obj.optInt("dots", 0)
+        val rest = obj.optBoolean("rest")
+        val accidental = obj.optString("accidental")
+        val tie = obj.optBoolean("tie")
+        val slur = obj.optBoolean("slur")
+        val key = "$duration|$dots|$rest|$accidental|$tie|$slur"
+        if (key == padStateKey) {
+            return
+        }
+        padStateKey = key
+        for ((stateKey, view) in padStateViews) {
+            val selected = when {
+                stateKey.startsWith("duration:") -> stateKey.substringAfter(':') == duration
+                stateKey.startsWith("accidental:") -> stateKey.substringAfter(':') == accidental
+                stateKey == "dots" -> dots == 1
+                stateKey == "rest" -> rest
+                stateKey == "tie" -> tie
+                stateKey == "slur" -> slur
+                else -> false
+            }
+            setPadSelected(view, selected)
+        }
+    }
+
     private fun buildNotePad(context: ScoreActivity): LinearLayout {
+        padStateViews.clear()
+        padStateKey = null
         val outer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         outer.addView(View(context).apply { setBackgroundColor(palette.stroke) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+        fun send(command: String) {
+            EngineBridge.dispatchCommand(command)
+            scheduleNoteInputRefresh()
+        }
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(2))
@@ -592,42 +888,46 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         val pitchRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         for (letter in listOf("c", "d", "e", "f", "g", "a", "b")) {
             pitchRow.addView(padButton(context, letter.uppercase(), dp(36), dp(40), letter.uppercase()) {
-                EngineBridge.dispatchCommand("command://notation/add-note/next-chord/$letter")
+                send("command://notation/add-note/next-chord/$letter")
             })
         }
         pitchRow.addView(padButton(context, "R", dp(36), dp(40), getString(R.string.rest)) {
-            EngineBridge.dispatchCommand("command://notation/enter-rest")
+            send("command://notation/enter-rest")
         })
         content.addView(pitchRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)))
 
         val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
         val commandRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val commands = listOf(
-            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole),
-            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half),
-            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter),
-            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth),
-            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
-            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
-            PadButton("·", "·", "command://notation/toggle-dots/1"),
-            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter),
-            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
-            PadButton("♭", "♭", "command://notation/toggle-flat"),
-            PadButton("♮", "♮", "command://notation/toggle-natural"),
-            PadButton("♯", "♯", "command://notation/toggle-sharp"),
-            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2"),
-            PadButton("‿", "‿", "command://notation/toggle-tie"),
-            PadButton("⌒", "⌒", "command://notation/add-slur"),
+            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole, "duration:whole"),
+            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half, "duration:half"),
+            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter, "duration:quarter"),
+            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth, "duration:eighth"),
+            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th, "duration:16th"),
+            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd, "duration:32nd"),
+            PadButton("·", "·", "command://notation/toggle-dots/1", stateKey = "dots"),
+            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter, "rest"),
+            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2", stateKey = "accidental:flat2"),
+            PadButton("♭", "♭", "command://notation/toggle-flat", stateKey = "accidental:flat"),
+            PadButton("♮", "♮", "command://notation/toggle-natural", stateKey = "accidental:natural"),
+            PadButton("♯", "♯", "command://notation/toggle-sharp", stateKey = "accidental:sharp"),
+            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2", stateKey = "accidental:sharp2"),
+            PadButton("‿", "‿", "command://notation/toggle-tie", stateKey = "tie"),
+            PadButton("⌒", "⌒", "command://notation/add-slur", stateKey = "slur"),
         )
         for (cmd in commands) {
             val view: View = if (cmd.iconRes != 0) {
                 padIcon(context, cmd.iconRes, dp(40), dp(40), cmd.description) {
-                    EngineBridge.dispatchCommand(cmd.command)
+                    send(cmd.command)
                 }
             } else {
                 padButton(context, cmd.label, dp(40), dp(40), cmd.description) {
-                    EngineBridge.dispatchCommand(cmd.command)
+                    send(cmd.command)
                 }
+            }
+            if (cmd.stateKey != null) {
+                padStateViews[cmd.stateKey] = view
+                setPadSelected(view, false)
             }
             commandRow.addView(view)
         }
@@ -637,6 +937,9 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         })
         outer.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(NOTE_PAD_HEIGHT_DP - 1)))
         outer.visibility = if (noteInputActive) View.VISIBLE else View.GONE
+        if (noteInputActive) {
+            scheduleNoteInputRefresh(0)
+        }
         return outer
     }
 
@@ -645,6 +948,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         val description: String,
         val command: String,
         val iconRes: Int = 0,
+        val stateKey: String? = null,
     )
 
     private fun padIcon(
@@ -668,7 +972,9 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
                 setBackgroundResource(tv.resourceId)
             }
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
+                marginEnd = dp(2)
+            }
         }
     }
 
@@ -693,7 +999,9 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
                 setBackgroundResource(tv.resourceId)
             }
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
+                marginEnd = dp(2)
+            }
         }
     }
 

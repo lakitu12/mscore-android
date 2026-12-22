@@ -2856,10 +2856,10 @@ index bbd6e600f1aa4a39a8e984f45a72778b37968cab..48a90589209ef58ca0131450ea0a7cc0
  {
      return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
 diff --git a/framework/network/internal/networkmanager.cpp b/framework/network/internal/networkmanager.cpp
-index 704a3094eaba3fa7e6954a0d55a73175cd1fc4da..5a65683388f53c1befd201fe5790659dbbfb340f 100644
+index 704a3094eaba3fa7e6954a0d55a73175cd1fc4da..7417ed9b06687cf259554ea8151054b3ae9ae7be 100644
 --- a/framework/network/internal/networkmanager.cpp
 +++ b/framework/network/internal/networkmanager.cpp
-@@ -35,6 +35,17 @@ using namespace muse;
+@@ -35,6 +35,18 @@ using namespace muse;
  using namespace muse::network;
  using namespace muse::async;
  
@@ -2868,16 +2868,17 @@ index 704a3094eaba3fa7e6954a0d55a73175cd1fc4da..5a65683388f53c1befd201fe5790659d
 +    //! NOTE Offline mode exists so the update checks' DNS lookups cannot stall
 +    //! application teardown on offline devices. The native Android shell also
 +    //! drives sign-in and score sync from there, on user demand only; let the
-+    //! cloud host through so those requests are not blocked while the update
-+    //! checks (a different host) stay offline.
-+    static const QStringList kAllowedHosts = { QStringLiteral("musescore.com") };
-+    return kAllowedHosts.contains(url.host());
++    //! cloud host and its subdomains (desktop.musescore.com for the account
++    //! info, the api host for scores) through so those requests are not
++    //! blocked while the update checks (a different host) stay offline.
++    const QString host = url.host();
++    return host == QLatin1String("musescore.com") || host.endsWith(QLatin1String(".musescore.com"));
 +}
 +
  static bool openDevice(QIODevicePtr& device, QIODevice::OpenModeFlag flags)
  {
      IF_ASSERT_FAILED(device) {
-@@ -269,7 +280,7 @@ QNetworkRequest NetworkManager::prepareRequest(const QUrl& url, const RequestHea
+@@ -269,7 +281,7 @@ QNetworkRequest NetworkManager::prepareRequest(const QUrl& url, const RequestHea
  
  QNetworkReply* NetworkManager::sendRequest(RequestType type, const QNetworkRequest& request, const OutgoingDeviceVar& device)
  {

@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Metronome body: trapezoid outline -->
+    <path
+        android:pathData="M9,2 L15,2 L19,21 L5,21 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:fillColor="#00000000" />
+    <!-- Pendulum arm -->
+    <path
+        android:pathData="M12,4 L15.5,17"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:fillColor="#00000000" />
+    <!-- Scale bar -->
+    <path
+        android:pathData="M7.5,16.5 L16.5,16.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.4"
+        android:fillColor="#00000000" />
+</vector>

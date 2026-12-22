@@ -42,6 +42,22 @@ object NativeSettings {
         )
     }
 
+    // Generic INI access for settings migrated from the QML preferences
+    // dialog. The engine reads the same keys on its next start.
+    fun readBool(context: Context, section: String, key: String, default: Boolean): Boolean =
+        readValue(context, section, key)?.let { it.equals("true", ignoreCase = true) } ?: default
+
+    fun writeBool(context: Context, section: String, key: String, value: Boolean) {
+        writeValue(context, section, key, if (value) "true" else "false")
+    }
+
+    fun readInt(context: Context, section: String, key: String, default: Int): Int =
+        readValue(context, section, key)?.toIntOrNull() ?: default
+
+    fun writeInt(context: Context, section: String, key: String, value: Int) {
+        writeValue(context, section, key, value.toString())
+    }
+
     private fun readValue(context: Context, section: String, key: String): String? {
         val file = settingsFile(context)
         if (!file.exists()) return null
