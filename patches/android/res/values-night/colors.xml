@@ -7,6 +7,7 @@
     <color name="stroke">#FF3A3A44</color>
     <color name="accent">#FF4C8FD6</color>
     <color name="on_accent">#FF0B1F33</color>
+    <color name="primary">#FF8ABBEA</color>
     <color name="selected_bg">#FF2F4B6B</color>
     <color name="ripple">#33FFFFFF</color>
 </resources>

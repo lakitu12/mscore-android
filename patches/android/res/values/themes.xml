@@ -13,6 +13,7 @@
         <item name="colorOnSurface">@color/on_surface</item>
         <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
         <item name="colorOutline">@color/stroke</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MuseScore.Dialog</item>
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:statusBarColor">@color/surface</item>
         <item name="android:navigationBarColor">@color/surface</item>
@@ -27,5 +28,12 @@
     <style name="Theme.MuseScore.Form" parent="Theme.MuseScore">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
+    <!-- The alert buttons take colorPrimary, which is the pale accent in the
+         main theme; dialogs get the saturated primary so they read as
+         tappable. -->
+    <style name="ThemeOverlay.MuseScore.Dialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="colorPrimary">@color/primary</item>
     </style>
 </resources>
