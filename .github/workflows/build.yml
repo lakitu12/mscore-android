@@ -159,6 +159,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The changelog compares the new tag against the previous release,
+          # so the release job needs the full history and the older tags.
+          fetch-depth: 0
 
       - name: Download APKs
         uses: actions/download-artifact@v8
@@ -171,10 +175,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
+          notes="$RUNNER_TEMP/release-notes.md"
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "${tag}^" 2>/dev/null || true)"
+          {
+            cat .github/release-notes.md
+            printf '\n\n## 更新内容\n\n'
+            if [ -n "$prev" ]; then
+              git log --no-merges --reverse --format='- %s (%h)' "$prev..$tag"
+              printf '\n完整对比：%s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$prev" "$tag"
+            else
+              git log --no-merges --reverse --format='- %s (%h)' "$tag"
+            fi
+          } > "$notes"
+          title="MuseScore Studio ${tag#v} for Android"
+          title="${title/-v/ v}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.apk dist/*.sha256 --clobber
+            gh release edit "$tag" --notes-file "$notes"
           else
             gh release create "$tag" dist/*.apk dist/*.sha256 \
-              --title "MuseScore Studio ${tag#v} for Android" \
-              --notes-file .github/release-notes.md
+              --title "$title" \
+              --notes-file "$notes"
           fi
