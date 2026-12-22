@@ -646,6 +646,108 @@ index 0000000000..d6479775de
 +        android:fillColor="#FF000000"
 +        android:pathData="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" />
 +</vector>
+diff --git a/android/res/drawable/ic_note_16th.xml b/android/res/drawable/ic_note_16th.xml
+new file mode 100644
+index 0000000000..d991ecff5a
+--- /dev/null
++++ b/android/res/drawable/ic_note_16th.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D9. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M561.5 713C561.5 710 560.5 708 560.5 704C560.5 702 560.5 700 561.5 697C564.5 691 586.5 631 586.5 570C586.5 557 585.5 546 583.5 534C573.5 466 547.5 438 475.5 360C421.5 302 365.5 286 348.5 180C346.5 169 334.5 167 328.5 167C322.5 167 311.5 168 311.5 168V922C292.5 905 264.5 896 231.5 896C108.5 896 9.5 987 9.5 1084C9.5 1143 57.5 1178 118.5 1178C218.5 1178 341.5 1085 341.5 990V566C396.5 570 458.5 587 518.5 709C541.5 757 550.5 806 550.5 858C550.5 887 547.5 917 542.5 947C541.5 951 541.5 953 541.5 956C541.5 970 548.5 978 555.5 980C558.5 981 560.5 982 563.5 982C570.5 982 577.5 978 583.5 965C587.5 960 590.5 903 590.5 855V833C590.5 791 579.5 750 561.5 713ZM547.5 600C545.5 608 545.5 618 540.5 626C539.5 629 532.5 632 527.5 632C524.5 632 522.5 631 520.5 628C504.5 603 487.5 583 466.5 559C419.5 505 373.5 481 352.5 399C351.5 398 351.5 397 351.5 396C351.5 392 357.5 386 365.5 386H373.5C434.5 386 488.5 442 521.5 491C539.5 517 548.5 548 548.5 580C548.5 587 548.5 593 547.5 600Z" />
++</vector>
+diff --git a/android/res/drawable/ic_note_32nd.xml b/android/res/drawable/ic_note_32nd.xml
+new file mode 100644
+index 0000000000..7dd75b49bb
+--- /dev/null
++++ b/android/res/drawable/ic_note_32nd.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1DB. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M580.5 839C578.5 800 569.5 762 554.5 726C553.5 724 553.5 722 553.5 719C553.5 717 553.5 715 554.5 713C556.5 706 577.5 651 577.5 594C577.5 582 576.5 571 574.5 559C570.5 536 564.5 518 556.5 501C565.5 475 576.5 434 576.5 395C576.5 385 576.5 376 574.5 367C563.5 306 540.5 279 473.5 206C423.5 152 369.5 136 352.5 36C351.5 27 338.5 17 332.5 17C326.5 17 320.5 29 320.5 29V922C300.5 905 272.5 896 240.5 896C117.5 896 18.5 987 18.5 1084C18.5 1143 66.5 1178 127.5 1178C226.5 1178 349.5 1085 349.5 990V590C401.5 594 458.5 611 513.5 723C535.5 767 544.5 812 544.5 860C544.5 888 541.5 916 536.5 945C536.5 948 535.5 950 535.5 952C535.5 964 541.5 973 548.5 976C550.5 977 552.5 978 554.5 978C560.5 978 567.5 973 574.5 962C577.5 956 581.5 910 581.5 867C581.5 857 580.5 848 580.5 839ZM540.5 416C538.5 426 533.5 443 528.5 460C514.5 442 496.5 423 473.5 398C424.5 344 375.5 327 359.5 230C414.5 230 473.5 254 528.5 347C539.5 367 543.5 382 543.5 395C543.5 403 541.5 409 540.5 416ZM539.5 622C537.5 630 537.5 638 534.5 645C533.5 648 528.5 651 523.5 651C520.5 651 517.5 650 516.5 647C501.5 625 487.5 608 470.5 588L465.5 583C422.5 532 378.5 511 358.5 434C358.5 433 365.5 422 371.5 421C434.5 421 485.5 472 516.5 518C532.5 542 541.5 569 541.5 598C541.5 606 540.5 614 539.5 622Z" />
++</vector>
+diff --git a/android/res/drawable/ic_note_eighth.xml b/android/res/drawable/ic_note_eighth.xml
+new file mode 100644
+index 0000000000..c6935f52aa
+--- /dev/null
++++ b/android/res/drawable/ic_note_eighth.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D7. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M468.0 446C417.0 367 375.0 285 359.0 189C356.0 173 348.0 167 329.0 167C324.0 167 320.0 169 319.0 176V922C300.0 905 272.0 896 239.0 896C116.0 896 17.0 987 17.0 1084C17.0 1143 65.0 1178 126.0 1178C226.0 1178 349.0 1085 349.0 990V429C411.0 467 485.0 577 516.0 650C531.0 684 540.0 741 540.0 800C540.0 845 533.0 892 516.0 937C514.0 943 513.0 948 513.0 952C513.0 968 523.0 977 529.0 981L531.0 982C540.0 983 552.0 979 557.0 962C557.0 962 583.0 867 583.0 789C583.0 664 531.0 546 468.0 446Z" />
++</vector>
+diff --git a/android/res/drawable/ic_note_half.xml b/android/res/drawable/ic_note_half.xml
+new file mode 100644
+index 0000000000..0cab4c9de5
+--- /dev/null
++++ b/android/res/drawable/ic_note_half.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D3. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M241.5 1185C431.5 1185 470.5 1031 470.5 992V165H440.5V922C420.5 905 391.5 895 356.5 895C183.5 895 129.5 1029 129.5 1089C129.5 1150 178.5 1185 241.5 1185ZM268.5 988C325.5 955 361.5 943 385.5 943C407.5 943 419.5 953 427.5 967C431.5 974 434.5 981 434.5 989C434.5 1012 410.5 1040 329.5 1093C277.5 1128 241.5 1140 216.5 1140C192.5 1140 178.5 1128 170.5 1114C166.5 1107 163.5 1099 163.5 1091C163.5 1066 188.5 1034 268.5 988Z" />
++</vector>
+diff --git a/android/res/drawable/ic_note_quarter.xml b/android/res/drawable/ic_note_quarter.xml
+new file mode 100644
+index 0000000000..0772ea7d40
+--- /dev/null
++++ b/android/res/drawable/ic_note_quarter.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D5. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M436.0 925C417.0 908 389.0 899 356.0 899C233.0 899 134.0 990 134.0 1087C134.0 1146 182.0 1181 243.0 1181C343.0 1181 466.0 1088 466.0 993V165H436.0Z" />
++</vector>
+diff --git a/android/res/drawable/ic_note_whole.xml b/android/res/drawable/ic_note_whole.xml
+new file mode 100644
+index 0000000000..1fdaf1c97e
+--- /dev/null
++++ b/android/res/drawable/ic_note_whole.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D2. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="20dp"
++    android:height="41dp"
++    android:viewportWidth="600"
++    android:viewportHeight="1192">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M305.5 904C160.5 904 70.5 965 70.5 1039C70.5 1112 132.5 1177 294.5 1177C472.5 1177 529.5 1115 529.5 1039C529.5 962 406.5 904 305.5 904ZM191.5 972C203.5 935 243.5 929 277.5 929C351.5 929 411.5 1009 411.5 1075C411.5 1082 410.5 1089 409.5 1095C404.5 1122 388.5 1141 361.5 1148C350.5 1151 339.5 1152 328.5 1152C318.5 1152 309.5 1151 299.5 1148C281.5 1142 263.5 1132 248.5 1119C240.5 1112 232.5 1104 225.5 1095C204.5 1070 187.5 1033 187.5 999C187.5 990 188.5 981 191.5 972Z" />
++</vector>
 diff --git a/android/res/drawable/ic_pause.xml b/android/res/drawable/ic_pause.xml
 new file mode 100644
 index 0000000000..164e341b43
@@ -1574,10 +1676,10 @@ index 0000000000..3ec867dd8a
 +</resources>
 diff --git a/android/res/values-zh-rCN/strings.xml b/android/res/values-zh-rCN/strings.xml
 new file mode 100644
-index 0000000000..caee2078cd
+index 0000000000..ce2e75eab7
 --- /dev/null
 +++ b/android/res/values-zh-rCN/strings.xml
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,63 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="back">返回</string>
@@ -1631,6 +1733,12 @@ index 0000000000..caee2078cd
 +    <string name="pause">暂停</string>
 +    <string name="loop">循环</string>
 +    <string name="rest">休止符</string>
++    <string name="note_whole">全音符</string>
++    <string name="note_half">二分音符</string>
++    <string name="note_quarter">四分音符</string>
++    <string name="note_eighth">八分音符</string>
++    <string name="note_16th">十六分音符</string>
++    <string name="note_32nd">三十二分音符</string>
 +    <string name="settings_language_follow_system">跟随系统</string>
 +    <string name="settings_clear_recent">清空最近乐谱</string>
 +    <string name="clear_recent_done">已清空最近乐谱</string>
@@ -1665,10 +1773,10 @@ index 0000000000..8adb2da1ae
 +</resources>
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 new file mode 100644
-index 0000000000..ecdb7561ff
+index 0000000000..2c4690a213
 --- /dev/null
 +++ b/android/res/values/strings.xml
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,64 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">MuseScore Studio</string>
@@ -1723,6 +1831,12 @@ index 0000000000..ecdb7561ff
 +    <string name="pause">Pause</string>
 +    <string name="loop">Loop</string>
 +    <string name="rest">Rest</string>
++    <string name="note_whole">Whole note</string>
++    <string name="note_half">Half note</string>
++    <string name="note_quarter">Quarter note</string>
++    <string name="note_eighth">Eighth note</string>
++    <string name="note_16th">Sixteenth note</string>
++    <string name="note_32nd">Thirty-second note</string>
 +    <string name="settings_language_follow_system">Follow system</string>
 +    <string name="settings_clear_recent">Clear recent scores</string>
 +    <string name="clear_recent_done">Recent scores cleared</string>
@@ -2669,10 +2783,10 @@ index 0000000000..19d5e709eb
 +}
 diff --git a/android/src/me/lakitu/musescore/ScoreActivity.kt b/android/src/me/lakitu/musescore/ScoreActivity.kt
 new file mode 100644
-index 0000000000..b90085f7fb
+index 0000000000..bd437e34f2
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/ScoreActivity.kt
-@@ -0,0 +1,518 @@
+@@ -0,0 +1,558 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
@@ -2687,6 +2801,7 @@ index 0000000000..b90085f7fb
 +import android.widget.FrameLayout
 +import android.widget.HorizontalScrollView
 +import android.widget.ImageButton
++import android.widget.ImageView
 +import android.widget.LinearLayout
 +import android.widget.PopupMenu
 +import android.widget.TextView
@@ -3100,26 +3215,33 @@ index 0000000000..b90085f7fb
 +        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
 +        val commandRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
 +        val commands = listOf(
-+            "W" to "command://notation/set-duration/whole",
-+            "H" to "command://notation/set-duration/half",
-+            "Q" to "command://notation/set-duration/quarter",
-+            "8" to "command://notation/set-duration/eighth",
-+            "16" to "command://notation/set-duration/16th",
-+            "32" to "command://notation/set-duration/32nd",
-+            "·" to "command://notation/toggle-dots/1",
-+            "R" to "command://notation/toggle-rest",
-+            "♭♭" to "command://notation/toggle-flat2",
-+            "♭" to "command://notation/toggle-flat",
-+            "♮" to "command://notation/toggle-natural",
-+            "♯" to "command://notation/toggle-sharp",
-+            "♯♯" to "command://notation/toggle-sharp2",
-+            "‿" to "command://notation/toggle-tie",
-+            "⌒" to "command://notation/add-slur",
++            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole),
++            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half),
++            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter),
++            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth),
++            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
++            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
++            PadButton("·", "·", "command://notation/toggle-dots/1"),
++            PadButton("R", "R", "command://notation/toggle-rest"),
++            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
++            PadButton("♭", "♭", "command://notation/toggle-flat"),
++            PadButton("♮", "♮", "command://notation/toggle-natural"),
++            PadButton("♯", "♯", "command://notation/toggle-sharp"),
++            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2"),
++            PadButton("‿", "‿", "command://notation/toggle-tie"),
++            PadButton("⌒", "⌒", "command://notation/add-slur"),
 +        )
-+        for ((label, command) in commands) {
-+            commandRow.addView(padButton(context, label, dp(40), dp(40), label) {
-+                EngineBridge.dispatchCommand(command)
-+            })
++        for (cmd in commands) {
++            val view: View = if (cmd.iconRes != 0) {
++                padIcon(context, cmd.iconRes, dp(40), dp(40), cmd.description) {
++                    EngineBridge.dispatchCommand(cmd.command)
++                }
++            } else {
++                padButton(context, cmd.label, dp(40), dp(40), cmd.description) {
++                    EngineBridge.dispatchCommand(cmd.command)
++                }
++            }
++            commandRow.addView(view)
 +        }
 +        scroll.addView(commandRow)
 +        content.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply {
@@ -3128,6 +3250,38 @@ index 0000000000..b90085f7fb
 +        outer.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(NOTE_PAD_HEIGHT_DP - 1)))
 +        outer.visibility = if (noteInputActive) View.VISIBLE else View.GONE
 +        return outer
++    }
++
++    private data class PadButton(
++        val label: String,
++        val description: String,
++        val command: String,
++        val iconRes: Int = 0,
++    )
++
++    private fun padIcon(
++        context: ScoreActivity,
++        iconRes: Int,
++        widthPx: Int,
++        heightPx: Int,
++        description: String,
++        onClick: () -> Unit,
++    ): ImageView {
++        return ImageView(context).apply {
++            setImageResource(iconRes)
++            imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
++            scaleType = ImageView.ScaleType.FIT_CENTER
++            setPadding(dp(3), dp(3), dp(3), dp(3))
++            contentDescription = description
++            isClickable = true
++            isFocusable = true
++            val tv = TypedValue()
++            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
++                setBackgroundResource(tv.resourceId)
++            }
++            setOnClickListener { onClick() }
++            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
++        }
 +    }
 +
 +    private fun padButton(
@@ -8623,6 +8777,304 @@ index f1bfd8f815..3f76e4eee6 100644
      qreal scrollBarPosition() const;
      qreal scrollBarSize() const;
      void setScrollBarPosition(qreal position);
+diff --git a/src/notationscene/widgets/editstaff.cpp b/src/notationscene/widgets/editstaff.cpp
+index a0d509824d..a4dc7e8c80 100644
+--- a/src/notationscene/widgets/editstaff.cpp
++++ b/src/notationscene/widgets/editstaff.cpp
+@@ -198,6 +198,10 @@ void EditStaff::showEvent(QShowEvent* event)
+ {
+     WidgetStateStore::restoreGeometry(this);
+     QDialog::showEvent(event);
++#if defined(Q_OS_ANDROID)
++    WidgetUtils::fitAndroidDialog(this);
++    WidgetUtils::enableAndroidTouchScrolling(this);
++#endif
+ }
+ 
+ void EditStaff::hideEvent(QHideEvent* ev)
+diff --git a/src/notationscene/widgets/editstyle.cpp b/src/notationscene/widgets/editstyle.cpp
+index 16418f3106..75c668e913 100644
+--- a/src/notationscene/widgets/editstyle.cpp
++++ b/src/notationscene/widgets/editstyle.cpp
+@@ -28,6 +28,8 @@
+ #include <QQuickItem>
+ #include <QQuickView>
+ #include <QSignalMapper>
++#include <QScrollArea>
++#include <QSignalBlocker>
+ #include <QStringBuilder>
+ #include <QStringLiteral>
+ 
+@@ -259,6 +261,10 @@ void EditStyle::classBegin()
+     buttonApplyToAllParts = buttonBox->addButton(muse::qtrc("notation/editstyle", "Apply to all parts"), QDialogButtonBox::ApplyRole);
+     WidgetUtils::setWidgetIcon(buttonTogglePagelist, IconCode::Code::ARROW_RIGHT);
+ 
++#if defined(Q_OS_ANDROID)
++    applyAndroidLayout();
++#endif
++
+     // ====================================================
+     // Button Groups
+     // ====================================================
+@@ -1367,6 +1373,80 @@ void EditStyle::classBegin()
+     assert(ALL_TEXT_STYLE_SUBPAGE_CODES.size() == textStyles->count());
+ }
+ 
++#if defined(Q_OS_ANDROID)
++void EditStyle::applyAndroidLayout()
++{
++    //! NOTE A phone cannot show the style page list beside a page. Replace the
++    //! list with a drop-down and let the current page scroll in the area below,
++    //! keeping the dialog buttons reachable at the bottom.
++    androidPageCombo = new QComboBox(this);
++    androidPageCombo->setObjectName("androidPageCombo");
++    editStyleBase_layout->insertWidget(0, androidPageCombo);
++
++    pageStack->setParent(nullptr);
++    QScrollArea* pageScroll = new QScrollArea(this);
++    pageScroll->setObjectName("androidPageScroll");
++    pageScroll->setFrameShape(QFrame::NoFrame);
++    pageScroll->setWidgetResizable(true);
++    pageScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
++    pageScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
++    pageScroll->setWidget(pageStack);
++    editStyleBase_layout->removeWidget(splitter);
++    editStyleBase_layout->insertWidget(1, pageScroll, 1);
++    splitter->hide();
++
++    connect(pageList, &QListWidget::currentRowChanged, this, [this](int row) {
++        if (!androidPageCombo) {
++            return;
++        }
++        const int index = androidPageCombo->findData(row);
++        if (index >= 0 && index != androidPageCombo->currentIndex()) {
++            const QSignalBlocker blocker(androidPageCombo);
++            androidPageCombo->setCurrentIndex(index);
++        }
++    });
++
++    connect(androidPageCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
++        const int row = androidPageCombo->itemData(index).toInt();
++        if (row >= 0 && row != pageList->currentRow()) {
++            pageList->setCurrentRow(row);
++        }
++    });
++
++    // The bottom row cannot hold the page toggle, reset, OK, Cancel and Apply
++    // to all parts on a phone: drop the toggle and give reset its own row.
++    buttonTogglePagelist->hide();
++    if (QHBoxLayout* bottomRow = qobject_cast<QHBoxLayout*>(editStyleBase_layout->itemAt(editStyleBase_layout->count() - 1)->layout())) {
++        bottomRow->removeWidget(resetStylesButton);
++        bottomRow->removeWidget(buttonTogglePagelist);
++        QHBoxLayout* resetRow = new QHBoxLayout();
++        resetRow->addWidget(resetStylesButton);
++        editStyleBase_layout->insertLayout(editStyleBase_layout->count() - 1, resetRow);
++        buttonBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
++    }
++}
++
++void EditStyle::syncAndroidPages()
++{
++    if (!androidPageCombo || androidPageCombo->count() > 0) {
++        return;
++    }
++
++    for (int row = 0; row < pageList->count(); ++row) {
++        const QListWidgetItem* item = pageList->item(row);
++        if (item && !item->isHidden()) {
++            androidPageCombo->addItem(item->text(), row);
++        }
++    }
++
++    const int index = androidPageCombo->findData(pageList->currentRow());
++    if (index >= 0) {
++        const QSignalBlocker blocker(androidPageCombo);
++        androidPageCombo->setCurrentIndex(index);
++    }
++}
++#endif
++
+ //---------------------------------------------------------
+ //   showEvent
+ //---------------------------------------------------------
+@@ -1374,12 +1454,20 @@ void EditStyle::classBegin()
+ void EditStyle::showEvent(QShowEvent* ev)
+ {
+     setValues();
++#if defined(Q_OS_ANDROID)
++    syncAndroidPages();
++#else
+     pageList->setFocus();
++#endif
+     projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit style"));
+     buttonApplyToAllParts->setEnabled(projectSession()->currentNotation()->style()->canApplyToAllParts());
+ 
+     WidgetStateStore::restoreGeometry(this);
+     QWidget::showEvent(ev);
++#if defined(Q_OS_ANDROID)
++    WidgetUtils::fitAndroidDialog(this);
++    WidgetUtils::enableAndroidTouchScrolling(this);
++#endif
+ }
+ 
+ //---------------------------------------------------------
+diff --git a/src/notationscene/widgets/editstyle.h b/src/notationscene/widgets/editstyle.h
+index 9fb8184065..9096335a43 100644
+--- a/src/notationscene/widgets/editstyle.h
++++ b/src/notationscene/widgets/editstyle.h
+@@ -85,6 +85,12 @@ private:
+     void changeEvent(QEvent*) override;
+     void keyPressEvent(QKeyEvent* event) override;
+ 
++#if defined(Q_OS_ANDROID)
++    void applyAndroidLayout();
++    void syncAndroidPages();
++    QComboBox* androidPageCombo = nullptr;
++#endif
++
+     void retranslate();
+     void setHeaderFooterMacroInfoText();
+     void adjustPagesStackSize(int currentPageIndex);
+diff --git a/src/notationscene/widgets/pagesettings.cpp b/src/notationscene/widgets/pagesettings.cpp
+index c8d886244a..1ab7e65181 100644
+--- a/src/notationscene/widgets/pagesettings.cpp
++++ b/src/notationscene/widgets/pagesettings.cpp
+@@ -24,6 +24,8 @@
+ 
+ #include <QKeyEvent>
+ #include <QPageSize>
++#include <QScrollArea>
++#include <QVBoxLayout>
+ 
+ #include "engraving/dom/page.h"
+ #include "engraving/dom/masterscore.h"
+@@ -37,11 +39,45 @@
+ #include "notation/inotationundostack.h" // IWYU pragma: keep
+ 
+ #include "ui/view/widgetstatestore.h"
++#include "ui/view/widgetutils.h"
+ 
+ using namespace mu::notation;
+ using namespace muse::ui;
+ using namespace mu::engraving;
+ 
++#if defined(Q_OS_ANDROID)
++namespace {
++void appendLayout(QVBoxLayout* column, QLayout* source)
++{
++    while (QLayoutItem* item = source->takeAt(0)) {
++        if (QWidget* widget = item->widget()) {
++            column->addWidget(widget);
++            delete item;
++        } else if (QLayout* nested = item->layout()) {
++            QWidget* box = new QWidget;
++            QHBoxLayout* row = new QHBoxLayout(box);
++            row->setContentsMargins(0, 0, 0, 0);
++            while (QLayoutItem* child = nested->takeAt(0)) {
++                if (QWidget* childWidget = child->widget()) {
++                    row->addWidget(childWidget);
++                    delete child;
++                } else if (QSpacerItem* spacer = child->spacerItem()) {
++                    row->addSpacerItem(spacer);
++                    delete child;
++                } else {
++                    delete child;
++                }
++            }
++            column->addWidget(box);
++            delete item;
++        } else {
++            delete item;
++        }
++    }
++}
++}
++#endif
++
+ PageSettings::PageSettings(QWidget* parent)
+     : muse::ui::WidgetDialog(parent)
+ {
+@@ -49,7 +85,54 @@ PageSettings::PageSettings(QWidget* parent)
+     setupUi(this);
+     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+     setModal(true);
++
++#if defined(Q_OS_ANDROID)
++    applyAndroidLayout();
++#endif
++}
++
++#if defined(Q_OS_ANDROID)
++void PageSettings::applyAndroidLayout()
++{
++    //! NOTE The desktop dialog is a two-column grid 611dp wide, wider than a
++    //! phone. Stack both columns in one scrollable column and keep the buttons
++    //! below it so they are reachable.
++    QWidget* content = new QWidget;
++    QVBoxLayout* column = new QVBoxLayout(content);
++    column->setContentsMargins(0, 0, 0, 0);
++    column->setSpacing(8);
++
++    appendLayout(column, vboxLayout);
++    appendLayout(column, vboxLayout1);
++
++    while (QLayoutItem* item = gridLayout->takeAt(0)) {
++        delete item;
++    }
++
++    QScrollArea* scroll = new QScrollArea(this);
++    scroll->setObjectName("androidPageScroll");
++    scroll->setFrameShape(QFrame::NoFrame);
++    scroll->setWidgetResizable(true);
++    scroll->setWidget(content);
++
++    gridLayout->addWidget(scroll, 0, 0);
++    gridLayout->setRowStretch(0, 1);
++
++    QHBoxLayout* resetRow = new QHBoxLayout();
++    resetRow->addWidget(resetPageStyleButton);
++    resetRow->addWidget(buttonApplyToAllParts);
++    gridLayout->addLayout(resetRow, 1, 0);
++    gridLayout->addWidget(buttonBox, 2, 0);
++
++    for (QDoubleSpinBox* box : findChildren<QDoubleSpinBox*>()) {
++        box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
++        box->setMinimumHeight(38);
++    }
++    pageGroup->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
++    pageOffsetEntry->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
++    pageOffsetEntry->setMinimumHeight(38);
+ }
++#endif
+ 
+ void PageSettings::componentComplete()
+ {
+@@ -110,6 +193,10 @@ void PageSettings::showEvent(QShowEvent* event)
+ 
+     WidgetStateStore::restoreGeometry(this);
+     QWidget::showEvent(event);
++#if defined(Q_OS_ANDROID)
++    WidgetUtils::fitAndroidDialog(this);
++    WidgetUtils::enableAndroidTouchScrolling(this);
++#endif
+ }
+ 
+ void PageSettings::hideEvent(QHideEvent* event)
+diff --git a/src/notationscene/widgets/pagesettings.h b/src/notationscene/widgets/pagesettings.h
+index 9ddcdc385a..7bd9828bb5 100644
+--- a/src/notationscene/widgets/pagesettings.h
++++ b/src/notationscene/widgets/pagesettings.h
+@@ -57,6 +57,10 @@ private:
+     void hideEvent(QHideEvent*) override;
+     void keyPressEvent(QKeyEvent* event) override;
+ 
++#if defined(Q_OS_ANDROID)
++    void applyAndroidLayout();
++#endif
++
+     void updateValues();
+     void blockSignals(bool);
+     void setMarginsMax(double);
 diff --git a/src/playback/internal/playbackcontroller.cpp b/src/playback/internal/playbackcontroller.cpp
 index 9565e82ddf..4232458dae 100644
 --- a/src/playback/internal/playbackcontroller.cpp

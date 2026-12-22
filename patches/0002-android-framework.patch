@@ -3208,6 +3208,114 @@ index 748d3227..8a8f2a30 100644
      std::shared_ptr<LinuxPlatformTheme> m_platformTheme;
      #else
      std::shared_ptr<StubPlatformTheme> m_platformTheme;
+diff --git a/framework/ui/view/widgetstatestore.cpp b/framework/ui/view/widgetstatestore.cpp
+index 88fc93a5..a7a0afed 100644
+--- a/framework/ui/view/widgetstatestore.cpp
++++ b/framework/ui/view/widgetstatestore.cpp
+@@ -28,16 +28,27 @@ using namespace muse::ui;
+ 
+ void WidgetStateStore::saveGeometry(const QWidget* qw)
+ {
++#if defined(Q_OS_ANDROID)
++    // The phone layout is computed from the screen every time; a desktop-sized
++    // geometry saved earlier would shrink back to the phone size next show.
++    Q_UNUSED(qw);
++    return;
++#else
+     QSettings settings;
+     QString objectName = qw->objectName();
+     Q_ASSERT(!objectName.isEmpty());
+     settings.beginGroup("Geometries");
+     settings.setValue(objectName, qw->saveGeometry());
+     settings.endGroup();
++#endif
+ }
+ 
+ void WidgetStateStore::restoreGeometry(QWidget* qw)
+ {
++#if defined(Q_OS_ANDROID)
++    Q_UNUSED(qw);
++    return;
++#else
+     //if (!useFactorySettings) { //! TODO
+     QSettings settings;
+     QString objectName = qw->objectName();
+@@ -46,4 +57,5 @@ void WidgetStateStore::restoreGeometry(QWidget* qw)
+     qw->restoreGeometry(settings.value(objectName).toByteArray());
+     settings.endGroup();
+     // }
++#endif
+ }
+diff --git a/framework/ui/view/widgetutils.h b/framework/ui/view/widgetutils.h
+index 9eb356ae..12ce4fb4 100644
+--- a/framework/ui/view/widgetutils.h
++++ b/framework/ui/view/widgetutils.h
+@@ -24,6 +24,13 @@
+ 
+ #include <type_traits>
+ 
++#if defined(Q_OS_ANDROID)
++#include <QAbstractScrollArea>
++#include <QGuiApplication>
++#include <QScreen>
++#include <QScroller>
++#endif
++
+ #include "iconcodes.h"
+ 
+ #include "modularity/ioc.h"
+@@ -38,6 +45,51 @@ class WidgetUtils : public muse::Contextable
+     static inline muse::GlobalInject<IUiConfiguration> uiConfiguration;
+ 
+ public:
++#if defined(Q_OS_ANDROID)
++    //! NOTE On Android the score's native header and transport bar are drawn
++    //! above the Qt window, and the screen is much narrower than the desktop
++    //! dialogs. Widget dialogs opened on a phone are fitted to the area those
++    //! bars leave free.
++    static inline void fitAndroidDialog(QWidget* dialog)
++    {
++        if (!dialog) {
++            return;
++        }
++
++        QScreen* screen = dialog->screen();
++        if (!screen) {
++            screen = QGuiApplication::primaryScreen();
++        }
++        if (!screen) {
++            return;
++        }
++
++        const QRect area = screen->availableGeometry();
++        const int topChrome = 52; // native score header (46dp) + margin
++        const int bottomChrome = 52; // transport bar (44dp) + margin
++        int h = area.height() - topChrome - bottomChrome;
++        if (h < 240) {
++            h = area.height() - 16;
++        }
++        const int w = qMin(area.width() - 16, 480);
++        dialog->setGeometry(area.x() + (area.width() - w) / 2, area.y() + topChrome, w, h);
++    }
++
++    //! NOTE A finger cannot turn a scroll bar; let QScroller pan scroll areas
++    //! with a touch drag instead of relying on a mouse wheel.
++    static inline void enableAndroidTouchScrolling(QWidget* root)
++    {
++        if (!root) {
++            return;
++        }
++
++        const QList<QAbstractScrollArea*> areas = root->findChildren<QAbstractScrollArea*>();
++        for (QAbstractScrollArea* area : areas) {
++            QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
++        }
++    }
++#endif
++
+     template<class W>
+     static inline std::enable_if_t<std::is_base_of_v<QWidget, W>, void>
+     setWidgetIcon(W* widget, IconCode::Code iconCode)
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml b/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
 index 4f15f98d..8e977fc3 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
@@ -3415,11 +3523,16 @@ index 86f04107..e901fb6f 100644
              }
          }
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
-index 47c89c0a..2038de27 100644
+index 47c89c0a..e66acf74 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
-@@ -126,7 +126,12 @@ MenuView {
-         return Math.min(listView.actualHeight + searchHeight, anchorItemHeight)
+@@ -123,10 +123,16 @@ MenuView {
+     desiredHeight: {
+         const anchorItemHeight = Boolean(root.anchorItem) ? root.anchorItem.height - padding * 2 : Screen.height
+         const searchHeight = root.isSearchable ? searchLoader.height : 0
+-        return Math.min(listView.actualHeight + searchHeight, anchorItemHeight)
++        const backHeight = root.androidMenus && root.androidHasParent ? androidBackBar.height : 0
++        return Math.min(listView.actualHeight + searchHeight + backHeight, anchorItemHeight)
      }
  
 -    desiredWidth: root.menuMetrics?.itemWidth ?? 0
@@ -3432,8 +3545,106 @@ index 47c89c0a..2038de27 100644
  
      onAboutToClose: function(closeEvent) {
          closeSubMenu()
+@@ -142,6 +148,28 @@ MenuView {
+     readonly property bool isSubMenuOpen: Boolean(root.subMenuLoader) && root.subMenuLoader.isMenuOpened
+     property MenuMetrics menuMetrics: null
+ 
++    //! NOTE Android popups cannot reliably own a nested popup window, and a
++    //! finger has no hover to reveal a cascade. A submenu replaces the items in
++    //! the same window instead, with a Back row above them.
++    readonly property bool androidMenus: Qt.platform.os === "android"
++    property var androidModelStack: []
++    property int androidDepth: 0
++    readonly property bool androidHasParent: androidDepth > 0
++
++    function androidOpenSubMenu(items) {
++        androidModelStack.push(root.model)
++        root.model = items
++        androidDepth = androidModelStack.length
++    }
++
++    function androidBack() {
++        if (androidModelStack.length === 0) {
++            return
++        }
++        root.model = androidModelStack.pop()
++        androidDepth = androidModelStack.length
++    }
++
+     readonly property bool isPlacedAbove: root.popupPosition === PopupPosition.Top
+ 
+     contentItem: PopupContent {
+@@ -354,6 +382,39 @@ MenuView {
+             }
+         }
+ 
++        Rectangle {
++            id: androidBackBar
++
++            visible: root.androidMenus && root.androidHasParent
++            y: root.isSearchable && !root.isPlacedAbove ? searchLoader.height : 0
++            width: parent ? parent.width : 0
++            height: visible ? 40 : 0
++            color: "transparent"
++            z: 1
++
++            Rectangle {
++                anchors.bottom: parent.bottom
++                width: parent.width
++                height: 1
++                color: ui.theme.strokeColor
++            }
++
++            StyledTextLabel {
++                anchors.verticalCenter: parent.verticalCenter
++                anchors.left: parent.left
++                anchors.leftMargin: 12
++                anchors.right: parent.right
++                anchors.rightMargin: 12
++                horizontalAlignment: Text.AlignLeft
++                text: "\u2039 " + qsTrc("global", "Back")
++            }
++
++            MouseArea {
++                anchors.fill: parent
++                onClicked: root.androidBack()
++            }
++        }
++
+         StyledListView {
+             id: listView
+ 
+@@ -404,9 +465,12 @@ MenuView {
+             anchors {
+                 top: {
+                     if (!root.isSearchable) {
+-                        return parent.top
++                        return root.androidHasParent ? androidBackBar.bottom : parent.top
+                     }
+-                    return root.isPlacedAbove ? parent.top : searchLoader.bottom
++                    if (root.isPlacedAbove) {
++                        return root.androidHasParent ? androidBackBar.bottom : parent.top
++                    }
++                    return root.androidHasParent ? androidBackBar.bottom : searchLoader.bottom
+                 }
+ 
+                 bottom: {
+@@ -519,6 +583,13 @@ MenuView {
+                                 return
+                             }
+ 
++                            if (root.androidMenus) {
++                                if (!byHover) {
++                                    root.androidOpenSubMenu(subMenuItems)
++                                }
++                                return
++                            }
++
+                             if (!byHover) {
+                                 if (subMenuShowed) {
+                                     root.subMenuLoader.close()
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
-index e6d4dd98..06d1bf06 100644
+index e6d4dd98..be69fd46 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
 @@ -118,9 +118,23 @@ ListItemBlank {
@@ -3462,6 +3673,17 @@ index e6d4dd98..06d1bf06 100644
          property string shortcuts: hasShortcuts ? root.modelData.shortcuts : ""
  
          property bool isCheckable: Boolean(root.modelData?.checkable)
+@@ -235,7 +249,9 @@ ListItemBlank {
+     }
+ 
+     onHovered: function(isHovered, mouseX, mouseY) {
+-        if (isHovered) {
++        //! NOTE Android has no hover; opening a submenu on the press then
++        //! toggling it on the click would close it immediately.
++        if (isHovered && Qt.platform.os !== "android") {
+             root.openSubMenuRequested(true)
+         }
+     }
 diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
 index ae5b4452..d17aff71 100644
 --- a/framework/update/updatemodule.cpp

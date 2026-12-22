@@ -51,6 +51,12 @@
     <string name="pause">暂停</string>
     <string name="loop">循环</string>
     <string name="rest">休止符</string>
+    <string name="note_whole">全音符</string>
+    <string name="note_half">二分音符</string>
+    <string name="note_quarter">四分音符</string>
+    <string name="note_eighth">八分音符</string>
+    <string name="note_16th">十六分音符</string>
+    <string name="note_32nd">三十二分音符</string>
     <string name="settings_language_follow_system">跟随系统</string>
     <string name="settings_clear_recent">清空最近乐谱</string>
     <string name="clear_recent_done">已清空最近乐谱</string>

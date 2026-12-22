@@ -52,6 +52,12 @@
     <string name="pause">Pause</string>
     <string name="loop">Loop</string>
     <string name="rest">Rest</string>
+    <string name="note_whole">Whole note</string>
+    <string name="note_half">Half note</string>
+    <string name="note_quarter">Quarter note</string>
+    <string name="note_eighth">Eighth note</string>
+    <string name="note_16th">Sixteenth note</string>
+    <string name="note_32nd">Thirty-second note</string>
     <string name="settings_language_follow_system">Follow system</string>
     <string name="settings_clear_recent">Clear recent scores</string>
     <string name="clear_recent_done">Recent scores cleared</string>

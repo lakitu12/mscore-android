@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -425,26 +426,33 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
         val commandRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val commands = listOf(
-            "W" to "command://notation/set-duration/whole",
-            "H" to "command://notation/set-duration/half",
-            "Q" to "command://notation/set-duration/quarter",
-            "8" to "command://notation/set-duration/eighth",
-            "16" to "command://notation/set-duration/16th",
-            "32" to "command://notation/set-duration/32nd",
-            "·" to "command://notation/toggle-dots/1",
-            "R" to "command://notation/toggle-rest",
-            "♭♭" to "command://notation/toggle-flat2",
-            "♭" to "command://notation/toggle-flat",
-            "♮" to "command://notation/toggle-natural",
-            "♯" to "command://notation/toggle-sharp",
-            "♯♯" to "command://notation/toggle-sharp2",
-            "‿" to "command://notation/toggle-tie",
-            "⌒" to "command://notation/add-slur",
+            PadButton("", getString(R.string.note_whole), "command://notation/set-duration/whole", R.drawable.ic_note_whole),
+            PadButton("", getString(R.string.note_half), "command://notation/set-duration/half", R.drawable.ic_note_half),
+            PadButton("", getString(R.string.note_quarter), "command://notation/set-duration/quarter", R.drawable.ic_note_quarter),
+            PadButton("", getString(R.string.note_eighth), "command://notation/set-duration/eighth", R.drawable.ic_note_eighth),
+            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
+            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
+            PadButton("·", "·", "command://notation/toggle-dots/1"),
+            PadButton("R", "R", "command://notation/toggle-rest"),
+            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
+            PadButton("♭", "♭", "command://notation/toggle-flat"),
+            PadButton("♮", "♮", "command://notation/toggle-natural"),
+            PadButton("♯", "♯", "command://notation/toggle-sharp"),
+            PadButton("♯♯", "♯♯", "command://notation/toggle-sharp2"),
+            PadButton("‿", "‿", "command://notation/toggle-tie"),
+            PadButton("⌒", "⌒", "command://notation/add-slur"),
         )
-        for ((label, command) in commands) {
-            commandRow.addView(padButton(context, label, dp(40), dp(40), label) {
-                EngineBridge.dispatchCommand(command)
-            })
+        for (cmd in commands) {
+            val view: View = if (cmd.iconRes != 0) {
+                padIcon(context, cmd.iconRes, dp(40), dp(40), cmd.description) {
+                    EngineBridge.dispatchCommand(cmd.command)
+                }
+            } else {
+                padButton(context, cmd.label, dp(40), dp(40), cmd.description) {
+                    EngineBridge.dispatchCommand(cmd.command)
+                }
+            }
+            commandRow.addView(view)
         }
         scroll.addView(commandRow)
         content.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply {
@@ -453,6 +461,38 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         outer.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(NOTE_PAD_HEIGHT_DP - 1)))
         outer.visibility = if (noteInputActive) View.VISIBLE else View.GONE
         return outer
+    }
+
+    private data class PadButton(
+        val label: String,
+        val description: String,
+        val command: String,
+        val iconRes: Int = 0,
+    )
+
+    private fun padIcon(
+        context: ScoreActivity,
+        iconRes: Int,
+        widthPx: Int,
+        heightPx: Int,
+        description: String,
+        onClick: () -> Unit,
+    ): ImageView {
+        return ImageView(context).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(palette.onSurface)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            contentDescription = description
+            isClickable = true
+            isFocusable = true
+            val tv = TypedValue()
+            if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true) && tv.resourceId != 0) {
+                setBackgroundResource(tv.resourceId)
+            }
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx)
+        }
     }
 
     private fun padButton(

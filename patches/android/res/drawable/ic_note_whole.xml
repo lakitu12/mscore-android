@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from Bravura (SIL Open Font License 1.1), glyph U+E1D2. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="41dp"
+    android:viewportWidth="600"
+    android:viewportHeight="1192">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M305.5 904C160.5 904 70.5 965 70.5 1039C70.5 1112 132.5 1177 294.5 1177C472.5 1177 529.5 1115 529.5 1039C529.5 962 406.5 904 305.5 904ZM191.5 972C203.5 935 243.5 929 277.5 929C351.5 929 411.5 1009 411.5 1075C411.5 1082 410.5 1089 409.5 1095C404.5 1122 388.5 1141 361.5 1148C350.5 1151 339.5 1152 328.5 1152C318.5 1152 309.5 1151 299.5 1148C281.5 1142 263.5 1132 248.5 1119C240.5 1112 232.5 1104 225.5 1095C204.5 1070 187.5 1033 187.5 999C187.5 990 188.5 981 191.5 972Z" />
+</vector>
