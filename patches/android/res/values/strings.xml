@@ -69,4 +69,11 @@
     <string name="dialog_part_not_migrated">This part has not been migrated to the native dialog yet</string>
     <string name="dialog_no_selection">Select an element on the score first</string>
     <string name="dialog_open_failed">Could not open this dialog</string>
+    <string name="cloud_account">MuseScore.com account</string>
+    <string name="cloud_sign_in">Sign in</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_scores">Cloud scores</string>
+    <string name="cloud_sign_in_prompt">Sign in to open and sync the scores on MuseScore.com.</string>
+    <string name="cloud_signed_in_as">Signed in as %1$s</string>
+    <string name="cloud_empty">No cloud scores yet</string>
 </resources>

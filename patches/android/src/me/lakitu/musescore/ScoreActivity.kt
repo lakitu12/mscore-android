@@ -16,9 +16,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.qtproject.qt.android.bindings.QtActivity
+import org.qtproject.qt.android.QtAndroidContext
 import java.io.File
 
 /**
@@ -30,7 +33,10 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
     companion object {
         const val EXTRA_NATIVE_SHELL = "mscore_native_shell"
         const val EXTRA_OPEN_PATH = "mscore_open_path"
+        const val EXTRA_OPEN_CLOUD_URL = "mscore_open_cloud_url"
         const val EXTRA_NEW_INSTRUMENTS = "mscore_new_instruments"
+        const val EXTRA_CLOUD_SIGNIN = "mscore_cloud_signin"
+        const val EXTRA_CLOUD_SIGNOUT = "mscore_cloud_signout"
         const val TRANSPORT_HEIGHT_DP = 44
         const val NOTE_PAD_HEIGHT_DP = 88
 
@@ -53,9 +59,15 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
     private var panelOpen = false
     private var insetTopPx = 0
     private var insetBottomPx = 0
+    private var cloudLoginOverlay: FrameLayout? = null
+    private var loginWeb: WebView? = null
+    private var cloudSigninPending = false
+    private var cloudSignOutPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        QtAndroidContext.set(this)
         super.onCreate(savedInstanceState)
+        EngineBridge.loadLibraries()
         openPath = intent.getStringExtra(EXTRA_OPEN_PATH)
         currentTitle = openPath?.let { File(it).nameWithoutExtension }.orEmpty()
         chromeDark = NativeSettings.isDark(this)
@@ -65,10 +77,19 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         addNativeChrome()
         updateBottomInset()
         applySystemBarIcons()
+        if (intent.getBooleanExtra(EXTRA_CLOUD_SIGNIN, false)) {
+            beginCloudSignIn()
+        } else if (intent.getBooleanExtra(EXTRA_CLOUD_SIGNOUT, false)) {
+            beginCloudSignOut()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        // The engine callbacks belong to whichever Activity is in front;
+        // taking the slot here keeps them ours while the score (or the
+        // login web view over it) is the visible one.
+        EngineBridge.setListener(this)
         applySystemBarIcons()
         val dark = NativeSettings.isDark(this)
         if (dark != chromeDark) {
@@ -99,6 +120,10 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (cloudLoginOverlay?.parent != null) {
+            dismissCloudLogin()
+            return
+        }
         if (panelOpen) {
             EngineBridge.closePanel()
             return
@@ -110,6 +135,10 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         // The Qt Activity forwards back to Qt before onBackPressed, so the
         // native shell has to take the key first (unless the IME is open).
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+            if (cloudLoginOverlay?.parent != null) {
+                dismissCloudLogin()
+                return true
+            }
             if (panelOpen) {
                 EngineBridge.closePanel()
                 return true
@@ -144,6 +173,33 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
             updateNoteInputButton()
             updateBottomInset()
         }
+    }
+
+    // ---- EngineBridge.Listener: the account state matters on the home
+    // ---- screen, in the cloud score list, and while the login web view is
+    // ---- open over the score screen.
+    override fun onUserAuthorized(userName: String) {
+        runOnUiThread {
+            getSharedPreferences("cloud", MODE_PRIVATE).edit().putString("userName", userName).apply()
+            // The flow finishes when the account state reaches what it asked
+            // for. The state pushes that accompany a cloud command (the
+            // subscription's initial push) carry the pre-flow state and must
+            // not close the login web view.
+            val finished = (cloudSigninPending && userName.isNotEmpty()) ||
+                           (cloudSignOutPending && userName.isEmpty())
+            if (finished) {
+                dismissCloudLogin()
+                goHome()
+            }
+        }
+    }
+
+    override fun onCloudScores(scoresJson: String) = Unit
+
+    override fun onCloudOpenUrl(url: String): Boolean {
+        val web = loginWeb ?: return false
+        runOnUiThread { web.loadUrl(url) }
+        return true
     }
 
     override fun onPanelOpened(opened: Boolean) {
@@ -206,6 +262,97 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         } else if (!path.isNullOrEmpty()) {
             EngineBridge.openScore(path)
         }
+    }
+
+    /** Starts the OAuth sign-in: the web view over the score canvas renders
+     *  the authorization page (the device may have no browser to receive it).
+     *  Called from the home account dialog and from the cold-start extra. */
+    fun beginCloudSignIn() {
+        EngineBridge.setListener(this)
+        cloudSigninPending = true
+        cloudSignOutPending = false
+        showCloudLoginOverlay()
+        postCloudCommandWhenReady { EngineBridge.cloudSignIn() }
+    }
+
+    /** Ends the OAuth session without any web view involved. */
+    fun beginCloudSignOut() {
+        EngineBridge.setListener(this)
+        cloudSignOutPending = true
+        cloudSigninPending = false
+        postCloudCommandWhenReady { EngineBridge.cloudSignOut() }
+    }
+
+    /** Called by CloudScoresActivity when the engine session is reused. */
+    fun loadCloudScore(scoreId: Int, displayName: String) {
+        EngineBridge.cloudOpenScore(scoreId, displayName)
+    }
+
+    /**
+     * The cloud commands are queued onto the Qt loop, which only runs once
+     * the engine has fully started (the native entry runs after the first
+     * layout pass). Poll until the engine reports ready, then issue the
+     * command.
+     */
+    private fun postCloudCommandWhenReady(block: () -> Unit) {
+        var attempt = 0
+        fun tryPost() {
+            if (EngineBridge.cloudEngineReady()) {
+                block()
+            } else if (attempt++ < 200) {
+                window.decorView.postDelayed({ tryPost() }, 50)
+            } else {
+                android.util.Log.w("ScoreActivity", "engine never became ready; cloud command dropped")
+            }
+        }
+        tryPost()
+    }
+
+    /** The full-screen web view that renders the OAuth authorization page
+     *  over the score canvas. */
+    private fun showCloudLoginOverlay() {
+        val content = findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (cloudLoginOverlay?.parent != null) {
+            return // already showing
+        }
+        val context = this
+        val ov = FrameLayout(context).apply {
+            setBackgroundColor(Ui.color(context, R.color.surface))
+        }
+        cloudLoginOverlay = ov
+
+        val header = Ui.header(context, getString(R.string.cloud_sign_in), onBack = { dismissCloudLogin() })
+        ov.addView(header, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP,
+        ))
+
+        val web = WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+        }
+        loginWeb = web
+        ov.addView(web, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+        ).apply { topMargin = dp(56) })
+
+        content.addView(ov, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+        ))
+        Ui.applySystemBarInsets(ov)
+    }
+
+    private fun dismissCloudLogin() {
+        cloudSigninPending = false
+        cloudSignOutPending = false
+        (cloudLoginOverlay?.parent as? ViewGroup)?.removeView(cloudLoginOverlay)
+        cloudLoginOverlay = null
+        loginWeb?.destroy()
+        loginWeb = null
     }
 
     /**

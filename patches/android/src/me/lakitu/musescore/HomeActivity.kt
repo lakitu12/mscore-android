@@ -21,12 +21,16 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import java.io.File
 import java.io.FileOutputStream
+import org.qtproject.qt.android.QtAndroidContext
 
-class HomeActivity : AppCompatActivity() {
+class HomeActivity : AppCompatActivity(), EngineBridge.Listener {
     private lateinit var list: RecyclerView
     private lateinit var empty: TextView
     private val scores = ArrayList<RecentScore>()
     private val adapter = RecentAdapter()
+
+    @Volatile
+    private var cloudUser = ""
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -44,6 +48,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        QtAndroidContext.set(this)
         NativeSettings.applyNightMode(this)
         super.onCreate(savedInstanceState)
 
@@ -57,6 +62,9 @@ class HomeActivity : AppCompatActivity() {
                 context,
                 getString(R.string.app_name),
                 trailing = listOf(
+                    Ui.iconButton(context, R.drawable.ic_account, getString(R.string.cloud_account)) {
+                        showAccountDialog()
+                    },
                     Ui.iconButton(context, R.drawable.ic_settings, getString(R.string.settings)) {
                         startActivity(Intent(context, SettingsActivity::class.java))
                     },
@@ -115,6 +123,14 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        EngineBridge.setListener(this)
+        if (EngineBridge.librariesLoaded()) {
+            EngineBridge.cloudRefreshAccount()
+            cloudUser = EngineBridge.cloudUserName() ?: ""
+        } else {
+            cloudUser = getSharedPreferences("cloud", MODE_PRIVATE)
+                .getString("userName", "").orEmpty()
+        }
         refresh()
     }
 
@@ -162,6 +178,75 @@ class HomeActivity : AppCompatActivity() {
             android.os.Process.killProcess(android.os.Process.myPid())
         }, 200)
     }
+
+    private fun showAccountDialog() {
+        val context = this
+        if (cloudUser.isEmpty()) {
+            AlertDialog.Builder(context)
+                .setTitle(R.string.cloud_account)
+                .setMessage(R.string.cloud_sign_in_prompt)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.cloud_sign_in) { _, _ ->
+                    // The OAuth page needs the engine's Qt loop: reuse a live
+                    // engine session (its web view renders the page) or start
+                    // one with the sign-in extra.
+                    val active = ScoreActivity.current
+                    if (active != null && !active.isDestroyed) {
+                        active.beginCloudSignIn()
+                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    } else {
+                        startActivity(Intent(context, ScoreActivity::class.java)
+                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1")
+                            .putExtra(ScoreActivity.EXTRA_CLOUD_SIGNIN, true))
+                    }
+                }
+                .show()
+        } else {
+            AlertDialog.Builder(context)
+                .setTitle(R.string.cloud_account)
+                .setMessage(getString(R.string.cloud_signed_in_as, cloudUser))
+                .setNegativeButton(R.string.cloud_sign_out) { _, _ ->
+                    val active = ScoreActivity.current
+                    if (active != null && !active.isDestroyed) {
+                        active.beginCloudSignOut()
+                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    } else {
+                        startActivity(Intent(context, ScoreActivity::class.java)
+                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1")
+                            .putExtra(ScoreActivity.EXTRA_CLOUD_SIGNOUT, true))
+                    }
+                }
+                .setPositiveButton(R.string.cloud_scores) { _, _ ->
+                    // The list load is queued onto the engine's Qt loop, so
+                    // keep a live engine session right below the (translucent)
+                    // list: reorder it to the front, or start one.
+                    val active = ScoreActivity.current
+                    if (active != null && !active.isDestroyed) {
+                        startActivity(Intent(context, ScoreActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    } else {
+                        startActivity(Intent(context, ScoreActivity::class.java)
+                            .putExtra(ScoreActivity.EXTRA_NATIVE_SHELL, "1"))
+                    }
+                    startActivity(Intent(context, CloudScoresActivity::class.java))
+                }
+                .show()
+        }
+    }
+
+    // ---- EngineBridge.Listener: the home screen only follows the account
+    // ---- state. The other callbacks belong to ScoreActivity while it is the
+    // ---- front Activity; it takes the single listener slot when it opens.
+    override fun onTitleChanged(title: String) = Unit
+    override fun onNoteInputChanged(active: Boolean) = Unit
+    override fun onScoreSaved(path: String) = Unit
+    override fun onBackgroundScoreSaved(path: String) = Unit
+    override fun onPanelOpened(opened: Boolean) = Unit
+    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) = Unit
+    override fun onUserAuthorized(userName: String) {
+        cloudUser = userName
+        getSharedPreferences("cloud", MODE_PRIVATE).edit().putString("userName", userName).apply()
+    }
+    override fun onCloudScores(scoresJson: String) = Unit
 
     private fun importAndOpen(uri: Uri) {
         val context = this

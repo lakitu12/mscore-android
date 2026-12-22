@@ -84,6 +84,18 @@ public:
     static void setNativeLeftInset(qreal insetDp);
     static void setNativeRightInset(qreal insetDp);
 
+    //! NOTE The native shell has no account UI of its own: the Kotlin front
+    //! end drives the cloud service (sign in/out, score list, open a cloud
+    //! score) through these entry points, and the engine pushes the account
+    //! state back through EngineBridge's listener (onUserAuthorized /
+    //! onCloudScores). Static like the insets: no QML instance is required.
+    static void cloudSignIn();
+    static void cloudSignOut();
+    static void cloudRefreshAccount();
+    static void cloudLoadScores();
+    static void cloudOpenScore(int scoreId, const QString& displayName);
+    static QString cloudUserName();
+
     bool nativeShellMode() const;
     qreal nativeBottomInset() const { return s_nativeBottomInset; }
     qreal nativeTopInset() const { return s_nativeTopInset; }

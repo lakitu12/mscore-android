@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import org.json.JSONObject
+import org.qtproject.qt.android.QtAndroidContext
 
 class SettingsActivity : AppCompatActivity() {
     private data class Language(val code: String, val name: String)
@@ -20,6 +21,7 @@ class SettingsActivity : AppCompatActivity() {
     private var languages: List<Language> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        QtAndroidContext.set(this)
         NativeSettings.applyNightMode(this)
         super.onCreate(savedInstanceState)
         languages = loadLanguages()
@@ -104,7 +106,9 @@ class SettingsActivity : AppCompatActivity() {
                 dialog.dismiss()
                 NativeSettings.setDark(this, which == 1)
                 NativeSettings.applyNightMode(this)
-                EngineBridge.applyTheme(if (which == 1) "dark" else "light")
+                if (EngineBridge.librariesLoaded()) {
+                    EngineBridge.applyTheme(if (which == 1) "dark" else "light")
+                }
                 themeSummary.text = themeLabel()
                 recreate()
             }

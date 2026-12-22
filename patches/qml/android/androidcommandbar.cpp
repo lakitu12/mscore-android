@@ -22,8 +22,10 @@
 #include "androidcommandbar.h"
 
 #include "async/promise.h"
+#include "cloud/musescorecom/imusescorecomservice.h"
 #include "engraving/types/types.h"
 #include "interactive/iinteractive.h"
+#include "interactive/iplatforminteractive.h"
 #include "io/path.h"
 #include "notation/iinstrumentsrepository.h"
 #include "notation/types/instrumentstypes.h"
@@ -34,6 +36,7 @@
 #include "project/iprojectsession.h"
 #include "project/isaveprojectscenario.h"
 #include "project/types/projectcreateoptions.h"
+#include "project/types/projectfile.h"
 #include "types/uri.h"
 #include "ui/iuiconfiguration.h"
 
@@ -41,9 +44,14 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QMutex>
 
 #if defined(Q_OS_ANDROID)
 #include <QCoreApplication>
+#include <QJniEnvironment>
 #include <QJniObject>
 #include <QMetaObject>
 #include <jni.h>
@@ -182,6 +190,242 @@ void AndroidCommandBar::setNativeRightInset(qreal insetDp)
     for (AndroidCommandBar* bar : s_instances) {
         emit bar->nativeRightInsetChanged();
     }
+}
+
+namespace {
+//! NOTE Lifetime owner for the cloud-state subscription: onReceive keys the
+//! callback by owner, and no single AndroidCommandBar instance is guaranteed
+//! to outlive it (every page creates and destroys its own).
+muse::async::Asyncable s_cloudStateOwner;
+
+QMutex s_cloudUserNameMutex;
+QString s_cloudUserName;
+
+std::shared_ptr<muse::cloud::IMuseScoreComService> cloudService()
+{
+    return muse::modularity::globalIoc()->resolve<muse::cloud::IMuseScoreComService>("");
+}
+
+void pushCloudAccountState()
+{
+    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
+    if (!service) {
+        return;
+    }
+
+    const auto authorization = service->authorization();
+    if (!authorization) {
+        return;
+    }
+
+    QString name;
+    if (authorization->userAuthorized().val) {
+        name = QString::fromStdString(authorization->accountInfo().userName.toStdString());
+    }
+
+    {
+        const QMutexLocker locker(&s_cloudUserNameMutex);
+        s_cloudUserName = name;
+    }
+
+#if defined(Q_OS_ANDROID)
+    //! NOTE Same as cloudUserName: QJniObject::fromString() on an empty
+    //! QString is invalid and yields a null jstring; send "" so the Kotlin
+    //! non-null parameter stays valid.
+    QJniObject nameObj = QJniObject::fromString(name);
+    jstring jname = nullptr;
+    if (nameObj.isValid()) {
+        jname = nameObj.object<jstring>();
+    } else {
+        jname = QJniEnvironment::getJniEnv()->NewStringUTF("");
+    }
+    QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onUserAuthorized",
+                                       "(Ljava/lang/String;)V", jname);
+#endif
+}
+
+void ensureCloudStateSubscription()
+{
+    static bool s_connected = false;
+    if (s_connected) {
+        return;
+    }
+
+    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
+    if (!service) {
+        return;
+    }
+
+    s_connected = true;
+    service->authorization()->userAuthorized().ch.onReceive(&s_cloudStateOwner, [](const bool&) {
+        pushCloudAccountState();
+    });
+    pushCloudAccountState();
+}
+
+#if defined(Q_OS_ANDROID)
+//! NOTE The native shell has no browser contract: the OAuth authorization
+//! page must render inside the app (the waydroid image has no browser), so
+//! openUrl is routed back to the shell. The score Activity loads it in the
+//! login web view, or falls back to a view intent on devices with a browser.
+class ShellPlatformInteractive final : public muse::IPlatformInteractive
+{
+public:
+    muse::Ret openUrl(const std::string& url) const override
+    {
+        return openUrl(QUrl(QString::fromStdString(url)));
+    }
+
+    muse::Ret openUrl(const QUrl& url) const override
+    {
+        QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudOpenUrl",
+                                           "(Ljava/lang/String;)V",
+                                           QJniObject::fromString(url.toString()).object<jstring>());
+        return muse::Ret(true);
+    }
+
+    muse::Ret isAppExists(const std::string& appIdentifier) const override
+    {
+        (void)appIdentifier;
+        return muse::Ret(false);
+    }
+
+    muse::Ret canOpenApp(const UriQuery& uri) const override
+    {
+        (void)uri;
+        return muse::Ret(false);
+    }
+
+    async::Promise<muse::Ret> openApp(const UriQuery& uri) const override
+    {
+        (void)uri;
+        return async::Promise<muse::Ret>([](auto, auto reject) {
+            const muse::Ret ret = make_ret(muse::Ret::Code::NotImplemented);
+            return reject(ret.code(), ret.text());
+        });
+    }
+
+    muse::Ret revealInFileBrowser(const io::path_t& filePath) const override
+    {
+        const io::path_t dirPath = io::dirpath(filePath);
+        return openUrl(QUrl::fromLocalFile(dirPath.toQString()));
+    }
+};
+
+//! NOTE Replace the desktop PlatformInteractive export with the shell one.
+//! The interactive module registers at app setup, before any openUrl call;
+//! the cloud service's injection re-resolves when the export changes, so
+//! installing this right before the first signIn is enough.
+void installShellPlatformInteractive()
+{
+    static bool s_installed = false;
+    if (s_installed) {
+        return;
+    }
+    s_installed = true;
+
+    auto ioc = muse::modularity::globalIoc();
+    ioc->unregister<muse::IPlatformInteractive>("");
+    ioc->registerExport<muse::IPlatformInteractive>("androidshell", new ShellPlatformInteractive());
+}
+#endif
+}
+
+void AndroidCommandBar::cloudSignIn()
+{
+    ensureCloudStateSubscription();
+
+#if defined(Q_OS_ANDROID)
+    installShellPlatformInteractive();
+#endif
+
+    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
+    IF_ASSERT_FAILED(service) {
+        return;
+    }
+
+    service->authorization()->signIn();
+}
+
+void AndroidCommandBar::cloudSignOut()
+{
+    ensureCloudStateSubscription();
+
+    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
+    IF_ASSERT_FAILED(service) {
+        return;
+    }
+
+    service->authorization()->signOut();
+}
+
+void AndroidCommandBar::cloudRefreshAccount()
+{
+    ensureCloudStateSubscription();
+}
+
+void AndroidCommandBar::cloudLoadScores()
+{
+    ensureCloudStateSubscription();
+
+    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
+    IF_ASSERT_FAILED(service) {
+        return;
+    }
+
+    service->downloadScoresList(30, 0)
+        .onResolve(&s_cloudStateOwner, [](const muse::cloud::ScoresList& list) {
+            QJsonArray array;
+            for (const muse::cloud::ScoresList::Item& item : list.items) {
+                QJsonObject entry;
+                entry.insert(QStringLiteral("id"), item.id);
+                entry.insert(QStringLiteral("title"), item.title);
+                entry.insert(QStringLiteral("modified"), item.lastModified.toString(Qt::ISODate));
+                entry.insert(QStringLiteral("size"), static_cast<qint64>(item.fileSize));
+                array.append(entry);
+            }
+
+            const QByteArray json = QJsonDocument(array).toJson(QJsonDocument::Compact);
+#if defined(Q_OS_ANDROID)
+            QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudScores",
+                                               "(Ljava/lang/String;)V",
+                                               QJniObject::fromString(QString::fromUtf8(json)).object<jstring>());
+#endif
+        })
+        .onReject(&s_cloudStateOwner, [](int code, const std::string& msg) {
+            LOGE() << "cloud score list failed: " << code << " " << QString::fromStdString(msg).toStdString();
+        });
+}
+
+void AndroidCommandBar::cloudOpenScore(int scoreId, const QString& displayName)
+{
+    //! NOTE IOpenProjectScenario is a context interface, not a global one:
+    //! resolve it through a live shell instance's context, like the instance
+    //! methods openScoreFromNative do.
+    AndroidCommandBar* bar = instance();
+    IF_ASSERT_FAILED(bar) {
+        return;
+    }
+
+    auto ctxIoc = muse::modularity::ioc(bar->iocContext());
+    auto scenario = ctxIoc->resolve<project::IOpenProjectScenario>("");
+    IF_ASSERT_FAILED(scenario) {
+        return;
+    }
+
+    const QUrl url(QStringLiteral("musescore://open-score/%1").arg(scoreId));
+    scenario->openProject(project::ProjectFile(url, displayName)).onResolve(&s_cloudStateOwner,
+        [](const muse::Ret& ret) {
+            if (!ret) {
+                LOGE() << "cloud open failed: " << ret.toString();
+            }
+        });
+}
+
+QString AndroidCommandBar::cloudUserName()
+{
+    const QMutexLocker locker(&s_cloudUserNameMutex);
+    return s_cloudUserName;
 }
 
 void AndroidCommandBar::notifyNativeTitle(const QString& title)
@@ -547,5 +791,73 @@ extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_notifyVi
             bar->requestViewRefit();
         }
     }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudSignIn(JNIEnv* env, jclass)
+{
+    Q_UNUSED(env);
+    QMetaObject::invokeMethod(qApp, []() {
+        AndroidCommandBar::cloudSignIn();
+    }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudSignOut(JNIEnv* env, jclass)
+{
+    Q_UNUSED(env);
+    QMetaObject::invokeMethod(qApp, []() {
+        AndroidCommandBar::cloudSignOut();
+    }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudRefreshAccount(JNIEnv* env, jclass)
+{
+    Q_UNUSED(env);
+    QMetaObject::invokeMethod(qApp, []() {
+        AndroidCommandBar::cloudRefreshAccount();
+    }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudLoadScores(JNIEnv* env, jclass)
+{
+    Q_UNUSED(env);
+    QMetaObject::invokeMethod(qApp, []() {
+        AndroidCommandBar::cloudLoadScores();
+    }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudOpenScore(JNIEnv* env, jclass,
+                                                                                       jint scoreId, jstring jtitle)
+{
+    QString title;
+    if (jtitle) {
+        const char* utf8 = env->GetStringUTFChars(jtitle, nullptr);
+        if (utf8) {
+            title = QString::fromUtf8(utf8);
+            env->ReleaseStringUTFChars(jtitle, utf8);
+        }
+    }
+    QMetaObject::invokeMethod(qApp, [scoreId, title]() {
+        AndroidCommandBar::cloudOpenScore(scoreId, title);
+    }, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_cloudUserName(JNIEnv* env, jclass)
+{
+    const QString name = AndroidCommandBar::cloudUserName();
+    // QJniObject::fromString() on an empty QString is invalid and yields a
+    // null jstring, which Kotlin treats as a non-null String violation.
+    if (name.isEmpty()) {
+        return env->NewStringUTF("");
+    }
+    return QJniObject::fromString(name).object<jstring>();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_me_lakitu_musescore_EngineBridge_cloudEngineReady(JNIEnv* env, jclass)
+{
+    Q_UNUSED(env);
+    //! NOTE The cloud commands are queued onto the Qt loop and only run once
+    //! the engine has fully started (modules registered, QML scene created).
+    //! The shell polls this before issuing a cloud command.
+    return AndroidCommandBar::instance() ? JNI_TRUE : JNI_FALSE;
 }
 #endif

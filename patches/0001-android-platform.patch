@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8c6970c608..d588472e75 100644
+index 8c6970c6082d928d416f73cbce265434d5292698..d588472e75681c988a99f660f3806ae0ad8e36fc 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -230,7 +230,11 @@ endif(MUE_DOWNLOAD_SOUNDFONT)
@@ -25,7 +25,7 @@ index 8c6970c608..d588472e75 100644
  
  
 diff --git a/SetupConfigure.cmake b/SetupConfigure.cmake
-index 428061d792..ec81bf80bd 100644
+index 428061d792f2158521ead736765ec72a5845027e..ec81bf80bd4b63ece3e02ab8a14cc73b80efd2ba 100644
 --- a/SetupConfigure.cmake
 +++ b/SetupConfigure.cmake
 @@ -198,6 +198,90 @@ if(BUILD_CONFIGURATION STREQUAL "APP-WEB")
@@ -121,10 +121,10 @@ index 428061d792..ec81bf80bd 100644
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000000..974e960863
+index 0000000000000000000000000000000000000000..95e1961ae6c4d5ff4c39f35f478831cd255efe10
 --- /dev/null
 +++ b/android/AndroidManifest.xml
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,107 @@
 +<?xml version="1.0"?>
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +    package="me.lakitu.musescore"
@@ -171,6 +171,12 @@ index 0000000000..974e960863
 +            android:name="me.lakitu.musescore.InstrumentPickerActivity"
 +            android:exported="false"
 +            android:label="@string/instrument_title" />
++
++        <activity
++            android:name="me.lakitu.musescore.CloudScoresActivity"
++            android:exported="false"
++            android:label="@string/cloud_scores"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 +
 +        <activity
 +            android:name="me.lakitu.musescore.EditStyleActivity"
@@ -228,7 +234,7 @@ index 0000000000..974e960863
 +</manifest>
 diff --git a/android/assets/instruments.json b/android/assets/instruments.json
 new file mode 100644
-index 0000000000..d549ef2bed
+index 0000000000000000000000000000000000000000..d549ef2bedba857294d3a037966c8ef22394895c
 --- /dev/null
 +++ b/android/assets/instruments.json
 @@ -0,0 +1 @@
@@ -236,7 +242,7 @@ index 0000000000..d549ef2bed
 \ No newline at end of file
 diff --git a/android/assets/languages.json b/android/assets/languages.json
 new file mode 100644
-index 0000000000..8b4d05d28f
+index 0000000000000000000000000000000000000000..8b4d05d28f798db66cf2877cd8de8347e2ce04cf
 --- /dev/null
 +++ b/android/assets/languages.json
 @@ -0,0 +1,232 @@
@@ -474,7 +480,7 @@ index 0000000000..8b4d05d28f
 +}
 diff --git a/android/build.gradle b/android/build.gradle
 new file mode 100644
-index 0000000000..903be458db
+index 0000000000000000000000000000000000000000..903be458db275f36035061f31bce05bac2e9f7cd
 --- /dev/null
 +++ b/android/build.gradle
 @@ -0,0 +1,93 @@
@@ -573,7 +579,7 @@ index 0000000000..903be458db
 +}
 diff --git a/android/res/drawable/ic_add.xml b/android/res/drawable/ic_add.xml
 new file mode 100644
-index 0000000000..be14c4ee3a
+index 0000000000000000000000000000000000000000..be14c4ee3a2e5e1b9d9a41bc7112a20c0a6e0a64
 --- /dev/null
 +++ b/android/res/drawable/ic_add.xml
 @@ -0,0 +1,10 @@
@@ -589,7 +595,7 @@ index 0000000000..be14c4ee3a
 +</vector>
 diff --git a/android/res/drawable/ic_arrow_back.xml b/android/res/drawable/ic_arrow_back.xml
 new file mode 100644
-index 0000000000..cb21bfb7d4
+index 0000000000000000000000000000000000000000..cb21bfb7d443e1206fab4802a13c1c1c9ca4dc54
 --- /dev/null
 +++ b/android/res/drawable/ic_arrow_back.xml
 @@ -0,0 +1,10 @@
@@ -605,7 +611,7 @@ index 0000000000..cb21bfb7d4
 +</vector>
 diff --git a/android/res/drawable/ic_check.xml b/android/res/drawable/ic_check.xml
 new file mode 100644
-index 0000000000..e25adf781c
+index 0000000000000000000000000000000000000000..e25adf781c04fae51ba029ababec5d7f01b38201
 --- /dev/null
 +++ b/android/res/drawable/ic_check.xml
 @@ -0,0 +1,10 @@
@@ -621,7 +627,7 @@ index 0000000000..e25adf781c
 +</vector>
 diff --git a/android/res/drawable/ic_edit.xml b/android/res/drawable/ic_edit.xml
 new file mode 100644
-index 0000000000..77ea07186e
+index 0000000000000000000000000000000000000000..77ea07186ef4a8c58c34a4ad80f3b4d21ebdd68a
 --- /dev/null
 +++ b/android/res/drawable/ic_edit.xml
 @@ -0,0 +1,10 @@
@@ -637,7 +643,7 @@ index 0000000000..77ea07186e
 +</vector>
 diff --git a/android/res/drawable/ic_folder_open.xml b/android/res/drawable/ic_folder_open.xml
 new file mode 100644
-index 0000000000..76bbce9fe7
+index 0000000000000000000000000000000000000000..76bbce9fe79b705507344a94630b7bb9fa65b6d8
 --- /dev/null
 +++ b/android/res/drawable/ic_folder_open.xml
 @@ -0,0 +1,10 @@
@@ -653,7 +659,7 @@ index 0000000000..76bbce9fe7
 +</vector>
 diff --git a/android/res/drawable/ic_more_vert.xml b/android/res/drawable/ic_more_vert.xml
 new file mode 100644
-index 0000000000..d6479775de
+index 0000000000000000000000000000000000000000..d6479775de937869165367ed5e38cb69d2601ae6
 --- /dev/null
 +++ b/android/res/drawable/ic_more_vert.xml
 @@ -0,0 +1,10 @@
@@ -669,7 +675,7 @@ index 0000000000..d6479775de
 +</vector>
 diff --git a/android/res/drawable/ic_note_16th.xml b/android/res/drawable/ic_note_16th.xml
 new file mode 100644
-index 0000000000..d991ecff5a
+index 0000000000000000000000000000000000000000..d991ecff5acf9011488632ca2841166fa2800a2c
 --- /dev/null
 +++ b/android/res/drawable/ic_note_16th.xml
 @@ -0,0 +1,11 @@
@@ -686,7 +692,7 @@ index 0000000000..d991ecff5a
 +</vector>
 diff --git a/android/res/drawable/ic_note_32nd.xml b/android/res/drawable/ic_note_32nd.xml
 new file mode 100644
-index 0000000000..7dd75b49bb
+index 0000000000000000000000000000000000000000..7dd75b49bb6b70e770269b460e2f7b46f830a1e2
 --- /dev/null
 +++ b/android/res/drawable/ic_note_32nd.xml
 @@ -0,0 +1,11 @@
@@ -703,7 +709,7 @@ index 0000000000..7dd75b49bb
 +</vector>
 diff --git a/android/res/drawable/ic_note_eighth.xml b/android/res/drawable/ic_note_eighth.xml
 new file mode 100644
-index 0000000000..c6935f52aa
+index 0000000000000000000000000000000000000000..c6935f52aa76a73da5477f0cf78e6b7f0e4ddff3
 --- /dev/null
 +++ b/android/res/drawable/ic_note_eighth.xml
 @@ -0,0 +1,11 @@
@@ -720,7 +726,7 @@ index 0000000000..c6935f52aa
 +</vector>
 diff --git a/android/res/drawable/ic_note_half.xml b/android/res/drawable/ic_note_half.xml
 new file mode 100644
-index 0000000000..0cab4c9de5
+index 0000000000000000000000000000000000000000..0cab4c9de52db34a7f7224876e240f87b2da68c1
 --- /dev/null
 +++ b/android/res/drawable/ic_note_half.xml
 @@ -0,0 +1,11 @@
@@ -737,7 +743,7 @@ index 0000000000..0cab4c9de5
 +</vector>
 diff --git a/android/res/drawable/ic_note_quarter.xml b/android/res/drawable/ic_note_quarter.xml
 new file mode 100644
-index 0000000000..0772ea7d40
+index 0000000000000000000000000000000000000000..0772ea7d408c900366ca73768a72d4c44f24be08
 --- /dev/null
 +++ b/android/res/drawable/ic_note_quarter.xml
 @@ -0,0 +1,11 @@
@@ -754,7 +760,7 @@ index 0000000000..0772ea7d40
 +</vector>
 diff --git a/android/res/drawable/ic_note_whole.xml b/android/res/drawable/ic_note_whole.xml
 new file mode 100644
-index 0000000000..1fdaf1c97e
+index 0000000000000000000000000000000000000000..1fdaf1c97e6c62b47fb6966afa6855019ec47d4f
 --- /dev/null
 +++ b/android/res/drawable/ic_note_whole.xml
 @@ -0,0 +1,11 @@
@@ -771,7 +777,7 @@ index 0000000000..1fdaf1c97e
 +</vector>
 diff --git a/android/res/drawable/ic_pause.xml b/android/res/drawable/ic_pause.xml
 new file mode 100644
-index 0000000000..164e341b43
+index 0000000000000000000000000000000000000000..164e341b43e0b3d9b4b341fb2840e84455ba552d
 --- /dev/null
 +++ b/android/res/drawable/ic_pause.xml
 @@ -0,0 +1,10 @@
@@ -787,7 +793,7 @@ index 0000000000..164e341b43
 +</vector>
 diff --git a/android/res/drawable/ic_play_arrow.xml b/android/res/drawable/ic_play_arrow.xml
 new file mode 100644
-index 0000000000..63c50ae73f
+index 0000000000000000000000000000000000000000..63c50ae73fdaa894479652b4286486c7c867de29
 --- /dev/null
 +++ b/android/res/drawable/ic_play_arrow.xml
 @@ -0,0 +1,10 @@
@@ -803,7 +809,7 @@ index 0000000000..63c50ae73f
 +</vector>
 diff --git a/android/res/drawable/ic_redo.xml b/android/res/drawable/ic_redo.xml
 new file mode 100644
-index 0000000000..44edde21f1
+index 0000000000000000000000000000000000000000..44edde21f1ea755927f3c8d2351a346511dcb100
 --- /dev/null
 +++ b/android/res/drawable/ic_redo.xml
 @@ -0,0 +1,10 @@
@@ -819,7 +825,7 @@ index 0000000000..44edde21f1
 +</vector>
 diff --git a/android/res/drawable/ic_repeat.xml b/android/res/drawable/ic_repeat.xml
 new file mode 100644
-index 0000000000..aece3398db
+index 0000000000000000000000000000000000000000..aece3398db239d19a091efe4ce4d040ec800c64d
 --- /dev/null
 +++ b/android/res/drawable/ic_repeat.xml
 @@ -0,0 +1,10 @@
@@ -835,7 +841,7 @@ index 0000000000..aece3398db
 +</vector>
 diff --git a/android/res/drawable/ic_search.xml b/android/res/drawable/ic_search.xml
 new file mode 100644
-index 0000000000..8846a59afe
+index 0000000000000000000000000000000000000000..8846a59afe6d864fd7ac1ca94b4f054c057923a4
 --- /dev/null
 +++ b/android/res/drawable/ic_search.xml
 @@ -0,0 +1,10 @@
@@ -851,7 +857,7 @@ index 0000000000..8846a59afe
 +</vector>
 diff --git a/android/res/drawable/ic_settings.xml b/android/res/drawable/ic_settings.xml
 new file mode 100644
-index 0000000000..896bdd5dd9
+index 0000000000000000000000000000000000000000..896bdd5dd9dc3db6cef87d91622903f1d3750693
 --- /dev/null
 +++ b/android/res/drawable/ic_settings.xml
 @@ -0,0 +1,10 @@
@@ -867,7 +873,7 @@ index 0000000000..896bdd5dd9
 +</vector>
 diff --git a/android/res/drawable/ic_skip_previous.xml b/android/res/drawable/ic_skip_previous.xml
 new file mode 100644
-index 0000000000..036fb3202a
+index 0000000000000000000000000000000000000000..036fb3202a2beb2e3411893e6b56beca29d5c089
 --- /dev/null
 +++ b/android/res/drawable/ic_skip_previous.xml
 @@ -0,0 +1,10 @@
@@ -883,7 +889,7 @@ index 0000000000..036fb3202a
 +</vector>
 diff --git a/android/res/drawable/ic_stop.xml b/android/res/drawable/ic_stop.xml
 new file mode 100644
-index 0000000000..be001770cf
+index 0000000000000000000000000000000000000000..be001770cfcd60c8c56352e793cf1623ec7c712f
 --- /dev/null
 +++ b/android/res/drawable/ic_stop.xml
 @@ -0,0 +1,10 @@
@@ -899,7 +905,7 @@ index 0000000000..be001770cf
 +</vector>
 diff --git a/android/res/drawable/ic_undo.xml b/android/res/drawable/ic_undo.xml
 new file mode 100644
-index 0000000000..d797b63241
+index 0000000000000000000000000000000000000000..d797b63241b84750708f4ca91b136697b52844dd
 --- /dev/null
 +++ b/android/res/drawable/ic_undo.xml
 @@ -0,0 +1,10 @@
@@ -1669,7 +1675,7 @@ Hc-jL100001
 
 diff --git a/android/res/values-night/bools.xml b/android/res/values-night/bools.xml
 new file mode 100644
-index 0000000000..6c4a24e7d4
+index 0000000000000000000000000000000000000000..6c4a24e7d4452b9194a3d4be7d7c89af2fe2092a
 --- /dev/null
 +++ b/android/res/values-night/bools.xml
 @@ -0,0 +1,4 @@
@@ -1679,7 +1685,7 @@ index 0000000000..6c4a24e7d4
 +</resources>
 diff --git a/android/res/values-night/colors.xml b/android/res/values-night/colors.xml
 new file mode 100644
-index 0000000000..3ec867dd8a
+index 0000000000000000000000000000000000000000..3ec867dd8a338a994f6a3c0808ddf5a58d2d1d1b
 --- /dev/null
 +++ b/android/res/values-night/colors.xml
 @@ -0,0 +1,12 @@
@@ -1697,10 +1703,10 @@ index 0000000000..3ec867dd8a
 +</resources>
 diff --git a/android/res/values-zh-rCN/strings.xml b/android/res/values-zh-rCN/strings.xml
 new file mode 100644
-index 0000000000..de84d0a96c
+index 0000000000000000000000000000000000000000..0c4135b899218a8b41c23a8f06495b69176dbdb5
 --- /dev/null
 +++ b/android/res/values-zh-rCN/strings.xml
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,78 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="back">返回</string>
@@ -1771,10 +1777,17 @@ index 0000000000..de84d0a96c
 +    <string name="dialog_part_not_migrated">此部分尚未迁移到原生界面</string>
 +    <string name="dialog_no_selection">请先在乐谱上选中一个元素</string>
 +    <string name="dialog_open_failed">无法打开此对话框</string>
++    <string name="cloud_account">MuseScore.com 账户</string>
++    <string name="cloud_sign_in">登录</string>
++    <string name="cloud_sign_out">退出登录</string>
++    <string name="cloud_scores">云乐谱</string>
++    <string name="cloud_sign_in_prompt">登录后可打开并同步 MuseScore.com 上的乐谱。</string>
++    <string name="cloud_signed_in_as">已登录：%1$s</string>
++    <string name="cloud_empty">云上没有乐谱</string>
 +</resources>
 diff --git a/android/res/values/bools.xml b/android/res/values/bools.xml
 new file mode 100644
-index 0000000000..f8373162c4
+index 0000000000000000000000000000000000000000..f8373162c4a37106cad3813bfa3fcfafa9969d2b
 --- /dev/null
 +++ b/android/res/values/bools.xml
 @@ -0,0 +1,4 @@
@@ -1784,7 +1797,7 @@ index 0000000000..f8373162c4
 +</resources>
 diff --git a/android/res/values/colors.xml b/android/res/values/colors.xml
 new file mode 100644
-index 0000000000..8adb2da1ae
+index 0000000000000000000000000000000000000000..8adb2da1ae5c4829bbd8d55810c92892b54de4e3
 --- /dev/null
 +++ b/android/res/values/colors.xml
 @@ -0,0 +1,12 @@
@@ -1802,10 +1815,10 @@ index 0000000000..8adb2da1ae
 +</resources>
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 new file mode 100644
-index 0000000000..81663bd8bb
+index 0000000000000000000000000000000000000000..069bd346249165360e8554c455818ee312a37acd
 --- /dev/null
 +++ b/android/res/values/strings.xml
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,79 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">MuseScore Studio</string>
@@ -1877,10 +1890,17 @@ index 0000000000..81663bd8bb
 +    <string name="dialog_part_not_migrated">This part has not been migrated to the native dialog yet</string>
 +    <string name="dialog_no_selection">Select an element on the score first</string>
 +    <string name="dialog_open_failed">Could not open this dialog</string>
++    <string name="cloud_account">MuseScore.com account</string>
++    <string name="cloud_sign_in">Sign in</string>
++    <string name="cloud_sign_out">Sign out</string>
++    <string name="cloud_scores">Cloud scores</string>
++    <string name="cloud_sign_in_prompt">Sign in to open and sync the scores on MuseScore.com.</string>
++    <string name="cloud_signed_in_as">Signed in as %1$s</string>
++    <string name="cloud_empty">No cloud scores yet</string>
 +</resources>
 diff --git a/android/res/values/themes.xml b/android/res/values/themes.xml
 new file mode 100644
-index 0000000000..995f1630dc
+index 0000000000000000000000000000000000000000..995f1630dcf8ca47b51a2bfa217d852ec7e380af
 --- /dev/null
 +++ b/android/res/values/themes.xml
 @@ -0,0 +1,31 @@
@@ -1917,7 +1937,7 @@ index 0000000000..995f1630dc
 +</resources>
 diff --git a/android/src/me/lakitu/musescore/EditStyleActivity.kt b/android/src/me/lakitu/musescore/EditStyleActivity.kt
 new file mode 100644
-index 0000000000..d429457f89
+index 0000000000000000000000000000000000000000..d429457f89bd622e9a441991440c3fbe21ea67bd
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/EditStyleActivity.kt
 @@ -0,0 +1,6 @@
@@ -1929,10 +1949,10 @@ index 0000000000..d429457f89
 +}
 diff --git a/android/src/me/lakitu/musescore/EngineBridge.java b/android/src/me/lakitu/musescore/EngineBridge.java
 new file mode 100644
-index 0000000000..e7ee803244
+index 0000000000000000000000000000000000000000..802be6761ad699d988248b18ffd93a1554d14f49
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/EngineBridge.java
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,178 @@
 +package me.lakitu.musescore;
 +
 +/**
@@ -1958,6 +1978,10 @@ index 0000000000..e7ee803244
 +        void onPanelOpened(boolean opened);
 +
 +        void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId);
++
++        void onUserAuthorized(String userName);
++
++        void onCloudScores(String scoresJson);
 +    }
 +
 +    private static volatile Listener sListener;
@@ -1977,6 +2001,22 @@ index 0000000000..e7ee803244
 +        Listener listener = sListener;
 +        if (listener != null) {
 +            listener.onTitleChanged(title);
++        }
++    }
++
++    /** Called from C++ when the MuseScore.com authorization state changes. */
++    public static void onUserAuthorized(String userName) {
++        Listener listener = sListener;
++        if (listener != null) {
++            listener.onUserAuthorized(userName);
++        }
++    }
++
++    /** Called from C++ with the account's cloud score list as compact JSON. */
++    public static void onCloudScores(String scoresJson) {
++        Listener listener = sListener;
++        if (listener != null) {
++            listener.onCloudScores(scoresJson);
 +        }
 +    }
 +
@@ -2072,13 +2112,31 @@ index 0000000000..e7ee803244
 +
 +    /** Finish the engine dialog: commit the changes or roll them back. */
 +    public static native void dialogClose(String kind, boolean accept);
++
++    /** Start the MuseScore.com OAuth sign-in; opens the system browser. */
++    public static native void cloudSignIn();
++
++    /** End the OAuth session. */
++    public static native void cloudSignOut();
++
++    /** Re-read the authorization state and push it via onUserAuthorized. */
++    public static native void cloudRefreshAccount();
++
++    /** Fetch the account's cloud score list; pushes it via onCloudScores. */
++    public static native void cloudLoadScores();
++
++    /** Download and open one cloud score (musescore://open-score/id). */
++    public static native void cloudOpenScore(int scoreId, String displayName);
++
++    /** The signed-in account name, or empty when signed out. */
++    public static native String cloudUserName();
 +}
 diff --git a/android/src/me/lakitu/musescore/HomeActivity.kt b/android/src/me/lakitu/musescore/HomeActivity.kt
 new file mode 100644
-index 0000000000..5d65e583f1
+index 0000000000000000000000000000000000000000..7b044721ce10f01d5e2e5686ba50a57ccbf5f5c5
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/HomeActivity.kt
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,314 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
@@ -2103,11 +2161,14 @@ index 0000000000..5d65e583f1
 +import java.io.File
 +import java.io.FileOutputStream
 +
-+class HomeActivity : AppCompatActivity() {
++class HomeActivity : AppCompatActivity(), EngineBridge.Listener {
 +    private lateinit var list: RecyclerView
 +    private lateinit var empty: TextView
 +    private val scores = ArrayList<RecentScore>()
 +    private val adapter = RecentAdapter()
++
++    @Volatile
++    private var cloudUser = ""
 +
 +    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
 +        if (uri != null) {
@@ -2138,6 +2199,9 @@ index 0000000000..5d65e583f1
 +                context,
 +                getString(R.string.app_name),
 +                trailing = listOf(
++                    Ui.iconButton(context, R.drawable.ic_account, getString(R.string.cloud_account)) {
++                        showAccountDialog()
++                    },
 +                    Ui.iconButton(context, R.drawable.ic_settings, getString(R.string.settings)) {
 +                        startActivity(Intent(context, SettingsActivity::class.java))
 +                    },
@@ -2196,6 +2260,9 @@ index 0000000000..5d65e583f1
 +
 +    override fun onResume() {
 +        super.onResume()
++        EngineBridge.setListener(this)
++        EngineBridge.cloudRefreshAccount()
++        cloudUser = EngineBridge.cloudUserName()
 +        refresh()
 +    }
 +
@@ -2243,6 +2310,41 @@ index 0000000000..5d65e583f1
 +            android.os.Process.killProcess(android.os.Process.myPid())
 +        }, 200)
 +    }
++
++    private fun showAccountDialog() {
++        val context = this
++        if (cloudUser.isEmpty()) {
++            AlertDialog.Builder(context)
++                .setTitle(R.string.cloud_account)
++                .setMessage(R.string.cloud_sign_in_prompt)
++                .setNegativeButton(R.string.cancel, null)
++                .setPositiveButton(R.string.cloud_sign_in) { _, _ -> EngineBridge.cloudSignIn() }
++                .show()
++        } else {
++            AlertDialog.Builder(context)
++                .setTitle(R.string.cloud_account)
++                .setMessage(getString(R.string.cloud_signed_in_as, cloudUser))
++                .setNegativeButton(R.string.cloud_sign_out) { _, _ -> EngineBridge.cloudSignOut() }
++                .setPositiveButton(R.string.cloud_scores) { _, _ ->
++                    startActivity(Intent(context, CloudScoresActivity::class.java))
++                }
++                .show()
++        }
++    }
++
++    // ---- EngineBridge.Listener: the home screen only follows the account
++    // ---- state. The other callbacks belong to ScoreActivity while it is the
++    // ---- front Activity; it takes the single listener slot when it opens.
++    override fun onTitleChanged(title: String) = Unit
++    override fun onNoteInputChanged(active: Boolean) = Unit
++    override fun onScoreSaved(path: String) = Unit
++    override fun onBackgroundScoreSaved(path: String) = Unit
++    override fun onPanelOpened(opened: Boolean) = Unit
++    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) = Unit
++    override fun onUserAuthorized(userName: String) {
++        cloudUser = userName
++    }
++    override fun onCloudScores(scoresJson: String) = Unit
 +
 +    private fun importAndOpen(uri: Uri) {
 +        val context = this
@@ -2351,7 +2453,7 @@ index 0000000000..5d65e583f1
 +}
 diff --git a/android/src/me/lakitu/musescore/InstrumentPickerActivity.kt b/android/src/me/lakitu/musescore/InstrumentPickerActivity.kt
 new file mode 100644
-index 0000000000..1b9985a82a
+index 0000000000000000000000000000000000000000..1b9985a82a4bcb4f3c8197bfeb5ef94fa3531019
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/InstrumentPickerActivity.kt
 @@ -0,0 +1,318 @@
@@ -2675,7 +2777,7 @@ index 0000000000..1b9985a82a
 +}
 diff --git a/android/src/me/lakitu/musescore/NativeFormActivity.kt b/android/src/me/lakitu/musescore/NativeFormActivity.kt
 new file mode 100644
-index 0000000000..67acda3eac
+index 0000000000000000000000000000000000000000..67acda3eac8be38530b2553a3727b905641fbd0a
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/NativeFormActivity.kt
 @@ -0,0 +1,639 @@
@@ -3320,7 +3422,7 @@ index 0000000000..67acda3eac
 +}
 diff --git a/android/src/me/lakitu/musescore/NativeSettings.kt b/android/src/me/lakitu/musescore/NativeSettings.kt
 new file mode 100644
-index 0000000000..a1ad5d8076
+index 0000000000000000000000000000000000000000..a1ad5d80767ae6fff18e219c9e645117e6c36d64
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/NativeSettings.kt
 @@ -0,0 +1,112 @@
@@ -3438,7 +3540,7 @@ index 0000000000..a1ad5d8076
 +}
 diff --git a/android/src/me/lakitu/musescore/PageSettingsActivity.kt b/android/src/me/lakitu/musescore/PageSettingsActivity.kt
 new file mode 100644
-index 0000000000..0dd480f0b6
+index 0000000000000000000000000000000000000000..0dd480f0b69beab7fb744305a354d159da59e151
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/PageSettingsActivity.kt
 @@ -0,0 +1,6 @@
@@ -3450,7 +3552,7 @@ index 0000000000..0dd480f0b6
 +}
 diff --git a/android/src/me/lakitu/musescore/RecentScores.kt b/android/src/me/lakitu/musescore/RecentScores.kt
 new file mode 100644
-index 0000000000..19d5e709eb
+index 0000000000000000000000000000000000000000..19d5e709eb2f7226ab8d4869fab6d99c916a4f8a
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/RecentScores.kt
 @@ -0,0 +1,66 @@
@@ -3522,10 +3624,10 @@ index 0000000000..19d5e709eb
 +}
 diff --git a/android/src/me/lakitu/musescore/ScoreActivity.kt b/android/src/me/lakitu/musescore/ScoreActivity.kt
 new file mode 100644
-index 0000000000..f30fecd9a1
+index 0000000000000000000000000000000000000000..80eb862529fcd81bd351b21ebba8e992baa8927e
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/ScoreActivity.kt
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,578 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
@@ -3558,6 +3660,7 @@ index 0000000000..f30fecd9a1
 +    companion object {
 +        const val EXTRA_NATIVE_SHELL = "mscore_native_shell"
 +        const val EXTRA_OPEN_PATH = "mscore_open_path"
++        const val EXTRA_OPEN_CLOUD_URL = "mscore_open_cloud_url"
 +        const val EXTRA_NEW_INSTRUMENTS = "mscore_new_instruments"
 +        const val TRANSPORT_HEIGHT_DP = 44
 +        const val NOTE_PAD_HEIGHT_DP = 88
@@ -3980,7 +4083,7 @@ index 0000000000..f30fecd9a1
 +            PadButton("", getString(R.string.note_16th), "command://notation/set-duration/16th", R.drawable.ic_note_16th),
 +            PadButton("", getString(R.string.note_32nd), "command://notation/set-duration/32nd", R.drawable.ic_note_32nd),
 +            PadButton("·", "·", "command://notation/toggle-dots/1"),
-+            PadButton("R", "R", "command://notation/toggle-rest"),
++            PadButton("", getString(R.string.rest), "command://notation/toggle-rest", R.drawable.ic_rest_quarter),
 +            PadButton("♭♭", "♭♭", "command://notation/toggle-flat2"),
 +            PadButton("♭", "♭", "command://notation/toggle-flat"),
 +            PadButton("♮", "♮", "command://notation/toggle-natural"),
@@ -4105,7 +4208,7 @@ index 0000000000..f30fecd9a1
 +}
 diff --git a/android/src/me/lakitu/musescore/SettingsActivity.kt b/android/src/me/lakitu/musescore/SettingsActivity.kt
 new file mode 100644
-index 0000000000..2d96e33753
+index 0000000000000000000000000000000000000000..2d96e3375336d05c4392e6471ebc33cce0625f64
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/SettingsActivity.kt
 @@ -0,0 +1,177 @@
@@ -4288,7 +4391,7 @@ index 0000000000..2d96e33753
 +}
 diff --git a/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt b/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt
 new file mode 100644
-index 0000000000..afe2122dbc
+index 0000000000000000000000000000000000000000..afe2122dbc6bf375bb8f6886810421b862e4a392
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt
 @@ -0,0 +1,6 @@
@@ -4300,7 +4403,7 @@ index 0000000000..afe2122dbc
 +}
 diff --git a/android/src/me/lakitu/musescore/Ui.kt b/android/src/me/lakitu/musescore/Ui.kt
 new file mode 100644
-index 0000000000..eab55255bf
+index 0000000000000000000000000000000000000000..eab55255bff1fe9985047999a785a493e2286315
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/Ui.kt
 @@ -0,0 +1,142 @@
@@ -4448,7 +4551,7 @@ index 0000000000..eab55255bf
 +}
 diff --git a/android/src/org/musescore/android/MidiBridge.java b/android/src/org/musescore/android/MidiBridge.java
 new file mode 100644
-index 0000000000..85dbf5cd04
+index 0000000000000000000000000000000000000000..85dbf5cd04bdfbe3c61f0577b620f220a8326522
 --- /dev/null
 +++ b/android/src/org/musescore/android/MidiBridge.java
 @@ -0,0 +1,132 @@
@@ -4587,7 +4690,7 @@ index 0000000000..85dbf5cd04
 \ No newline at end of file
 diff --git a/android/src/org/musescore/android/PlaybackForegroundService.java b/android/src/org/musescore/android/PlaybackForegroundService.java
 new file mode 100644
-index 0000000000..abf7e688fc
+index 0000000000000000000000000000000000000000..abf7e688fcb2ad570ceb58bd05dd7d14e980247f
 --- /dev/null
 +++ b/android/src/org/musescore/android/PlaybackForegroundService.java
 @@ -0,0 +1,128 @@
@@ -4721,7 +4824,7 @@ index 0000000000..abf7e688fc
 +}
 diff --git a/buildscripts/cmake/SetupAndroidDependencies.cmake b/buildscripts/cmake/SetupAndroidDependencies.cmake
 new file mode 100644
-index 0000000000..6c0a81a69b
+index 0000000000000000000000000000000000000000..6c0a81a69b2fa3eb33eb3c38399ea7263caded93
 --- /dev/null
 +++ b/buildscripts/cmake/SetupAndroidDependencies.cmake
 @@ -0,0 +1,262 @@
@@ -4989,7 +5092,7 @@ index 0000000000..6c0a81a69b
 +message(STATUS "[android deps] done")
 \ No newline at end of file
 diff --git a/share/locale/musescore_zh_CN.ts b/share/locale/musescore_zh_CN.ts
-index 88fd5a9d16..6ee9fe42bb 100644
+index 88fd5a9d16cd6ffab1e6c6582325c2a654e172ae..6ee9fe42bbb718ff5121ec75130fa2d93297c1e8 100644
 --- a/share/locale/musescore_zh_CN.ts
 +++ b/share/locale/musescore_zh_CN.ts
 @@ -5375,6 +5375,10 @@ followed by dashes</source>
@@ -5004,7 +5107,7 @@ index 88fd5a9d16..6ee9fe42bb 100644
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
          <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
 diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
-index 8ec4563c47..c64bab3443 100644
+index 8ec4563c47a388861b7b4bffa0700c8fec5751a5..c64bab3443d8e9bb36703f0f8752e3bda1e4970e 100644
 --- a/src/app/CMakeLists.txt
 +++ b/src/app/CMakeLists.txt
 @@ -78,6 +78,10 @@ elseif(OS_IS_WASM)
@@ -5076,7 +5179,7 @@ index 8ec4563c47..c64bab3443 100644
      message(FATAL_ERROR "Unsupported Platform: ${CMAKE_HOST_SYSTEM_NAME}")
  endif()
 diff --git a/src/app/cmdoptions.h b/src/app/cmdoptions.h
-index b56b515275..5239f8dea1 100644
+index b56b5152752bcd04d970eb00abc331884a509c06..5239f8dea1c625af04f2c9ca9948dda46aed15ea 100644
 --- a/src/app/cmdoptions.h
 +++ b/src/app/cmdoptions.h
 @@ -100,6 +100,11 @@ struct MuseScoreCmdOptions : public muse::CmdOptions {
@@ -5092,7 +5195,7 @@ index b56b515275..5239f8dea1 100644
  
      struct ConverterTask {
 diff --git a/src/app/internal/guiapp.cpp b/src/app/internal/guiapp.cpp
-index 4f0ab951d3..066c2f835c 100644
+index 4f0ab951d363b2b979fa9b6cefd1356a89ef2a75..066c2f835c2af0992d37fa5fba334965a1cb4e73 100644
 --- a/src/app/internal/guiapp.cpp
 +++ b/src/app/internal/guiapp.cpp
 @@ -2,8 +2,17 @@
@@ -5174,7 +5277,7 @@ index 4f0ab951d3..066c2f835c 100644
      //! NOTE Nobody answers dialogs during a test case run, they are skipped from the startup
      if (options->testflow.has_value()) {
 diff --git a/src/app/main.cpp b/src/app/main.cpp
-index 93199b9127..dd797b86ab 100644
+index 93199b912739593a492a3c4d8b1efda36a59dafb..ee6e8e7cfe8e9b9fbced879d057c2c88c158c3f2 100644
 --- a/src/app/main.cpp
 +++ b/src/app/main.cpp
 @@ -36,6 +36,46 @@
@@ -5413,7 +5516,7 @@ index 93199b9127..dd797b86ab 100644
      if (qEnvironmentVariable("MU_QT_QPA_PLATFORM") != "offscreen") {
          qputenv("QT_QPA_PLATFORMTHEME", "gtk3");
      }
-@@ -178,6 +366,41 @@ int main(int argc, char** argv)
+@@ -178,6 +366,47 @@ int main(int argc, char** argv)
  
      std::shared_ptr<MuseScoreCmdOptions> opt = std::make_shared<MuseScoreCmdOptions>();
      opt->runMode = IApplication::RunMode::GuiApp;
@@ -5434,6 +5537,7 @@ index 93199b9127..dd797b86ab 100644
 +            };
 +
 +            const QString openPath = stringExtra("mscore_open_path");
++            const QString openCloudUrl = stringExtra("mscore_open_cloud_url");
 +            const QString instruments = stringExtra("mscore_new_instruments");
 +            const QString nativeShell = stringExtra("mscore_native_shell");
 +            opt->startup.nativeShell = nativeShell == "1";
@@ -5449,13 +5553,18 @@ index 93199b9127..dd797b86ab 100644
 +            } else if (!openPath.isEmpty()) {
 +                opt->startup.type = "start-with-file";
 +                opt->startup.scoreUrl = QUrl::fromLocalFile(openPath);
++            } else if (!openCloudUrl.isEmpty()) {
++                //! NOTE Cloud score: musescore://open-score/<id>; the open
++                //! project scenario downloads it before opening.
++                opt->startup.type = "start-with-file";
++                opt->startup.scoreUrl = QUrl(openCloudUrl);
 +            }
 +        }
 +    }
  #endif
  
      // ====================================================
-@@ -190,16 +413,22 @@ int main(int argc, char** argv)
+@@ -190,16 +419,22 @@ int main(int argc, char** argv)
  
      std::shared_ptr<muse::IApplication> app;
      QMetaObject::invokeMethod(qapp, [qapp, &app, &opt]() {
@@ -5478,7 +5587,7 @@ index 93199b9127..dd797b86ab 100644
  
  #ifndef QT_NO_SSL
                  LOGI() << QString("SSL Info: supported: %1, build: %2, runtime: %3, active backend: %4, available backends: %5")
-@@ -216,7 +445,9 @@ int main(int argc, char** argv)
+@@ -216,7 +451,9 @@ int main(int argc, char** argv)
      // ====================================================
      // Run main loop
      // ====================================================
@@ -5488,7 +5597,7 @@ index 93199b9127..dd797b86ab 100644
  
      // ====================================================
      // Quit
-@@ -225,6 +456,7 @@ int main(int argc, char** argv)
+@@ -225,6 +462,7 @@ int main(int argc, char** argv)
      if (app) {
          app->finish();
      }
@@ -5497,7 +5606,7 @@ index 93199b9127..dd797b86ab 100644
      delete qapp;
  
 diff --git a/src/appshell/internal/appshellcommandscontroller.cpp b/src/appshell/internal/appshellcommandscontroller.cpp
-index 55b85ce392..586d4030bb 100644
+index 55b85ce39272220f822f45830c561ad8c2d0568d..586d4030bb62f2016527fa835362912460a6787e 100644
 --- a/src/appshell/internal/appshellcommandscontroller.cpp
 +++ b/src/appshell/internal/appshellcommandscontroller.cpp
 @@ -318,7 +318,7 @@ void AppshellCommandsController::doQuit(bool isAllInstances, const muse::io::pat
@@ -5510,7 +5619,7 @@ index 55b85ce392..586d4030bb 100644
  #else
              platformInteractive()->openUrl(QUrl::fromLocalFile(installerPath.toQString()));
 diff --git a/src/appshell/internal/startupscenario.cpp b/src/appshell/internal/startupscenario.cpp
-index 862a0b881c..5190532227 100644
+index 862a0b881c9808c67e521f438808423fc25649b8..5190532227448a574467825a7871398c1006d91d 100644
 --- a/src/appshell/internal/startupscenario.cpp
 +++ b/src/appshell/internal/startupscenario.cpp
 @@ -152,7 +152,11 @@ muse::async::Promise<muse::Ret> StartupScenario::runAfterSplashScreen()
@@ -5566,7 +5675,7 @@ index 862a0b881c..5190532227 100644
  
  void StartupScenario::checkAndShowMuseSamplerStatusIfNeed()
 diff --git a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
-index a075fbf02f..a1d0028319 100644
+index a075fbf02f9c61197e2f0943a56a235e404cdf8d..a1d0028319ed1fbf61973317d0d16c7b7dce4cff 100644
 --- a/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
 +++ b/src/appshell/qml/MuseScore/AppShell/CMakeLists.txt
 @@ -126,6 +126,28 @@ elseif(OS_IS_LIN OR OS_IS_FREEBSD)
@@ -5599,7 +5708,7 @@ index a075fbf02f..a1d0028319 100644
      message(FATAL_ERROR "Unsupported OS")
  endif()
 diff --git a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
-index af99832f8c..118acfd757 100644
+index af99832f8c937d221c333b014ff26643bad77a49..118acfd757ae9f21662ae3f47ab186930693ab49 100644
 --- a/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
 +++ b/src/appshell/qml/MuseScore/AppShell/DevTools/DevToolsPage.qml
 @@ -135,16 +135,26 @@ DockPage {
@@ -5632,7 +5741,7 @@ index af99832f8c..118acfd757 100644
  
      Component {
 diff --git a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
-index 50f18bd06e..1b7618dc5b 100644
+index 50f18bd06ef341d792d6cc7d1f887d352063b0c1..1b7618dc5bab6a0660553c0e0044743cacd76699 100644
 --- a/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
 +++ b/src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml
 @@ -90,7 +90,12 @@ DockPage {
@@ -5650,7 +5759,7 @@ index 50f18bd06e..1b7618dc5b 100644
      readonly property int horizontalPanelMinHeight: 100
      readonly property int horizontalPanelMaxHeight: 520
 diff --git a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
-index fb476f635a..63f8a03461 100644
+index fb476f635a9218a24376b0be7b302fa200e92d1f..63f8a03461a60dc72eb84083f59f7b2459e3a0a9 100644
 --- a/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
 +++ b/src/appshell/qml/MuseScore/AppShell/notationpagemodel.h
 @@ -81,6 +81,8 @@ public:
@@ -5673,7 +5782,7 @@ index fb476f635a..63f8a03461 100644
  
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
 new file mode 100644
-index 0000000000..e8f539446d
+index 0000000000000000000000000000000000000000..e8f539446d9a50e3949543088bf18ef13be045d2
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/CommandBar.qml
 @@ -0,0 +1,141 @@
@@ -5820,7 +5929,7 @@ index 0000000000..e8f539446d
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
 new file mode 100644
-index 0000000000..1c04c74ff5
+index 0000000000000000000000000000000000000000..1c04c74ff56436bc7075ea6e1aa145400f258133
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/Main.qml
 @@ -0,0 +1,58 @@
@@ -5885,10 +5994,10 @@ index 0000000000..1c04c74ff5
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
 new file mode 100644
-index 0000000000..6853efcd03
+index 0000000000000000000000000000000000000000..83b1d78558114c3615a9461a205b5c2923482916
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.cpp
-@@ -0,0 +1,551 @@
+@@ -0,0 +1,760 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -5913,6 +6022,7 @@ index 0000000000..6853efcd03
 +#include "androidcommandbar.h"
 +
 +#include "async/promise.h"
++#include "cloud/musescorecom/imusescorecomservice.h"
 +#include "engraving/types/types.h"
 +#include "interactive/iinteractive.h"
 +#include "io/path.h"
@@ -5925,6 +6035,7 @@ index 0000000000..6853efcd03
 +#include "project/iprojectsession.h"
 +#include "project/isaveprojectscenario.h"
 +#include "project/types/projectcreateoptions.h"
++#include "project/types/projectfile.h"
 +#include "types/uri.h"
 +#include "ui/iuiconfiguration.h"
 +
@@ -5932,6 +6043,10 @@ index 0000000000..6853efcd03
 +#include <QDateTime>
 +#include <QDir>
 +#include <QFileInfo>
++#include <QJsonArray>
++#include <QJsonObject>
++#include <QJsonDocument>
++#include <QMutex>
 +
 +#if defined(Q_OS_ANDROID)
 +#include <QCoreApplication>
@@ -6073,6 +6188,155 @@ index 0000000000..6853efcd03
 +    for (AndroidCommandBar* bar : s_instances) {
 +        emit bar->nativeRightInsetChanged();
 +    }
++}
++
++namespace {
++//! NOTE Lifetime owner for the cloud-state subscription: onReceive keys the
++//! callback by owner, and no single AndroidCommandBar instance is guaranteed
++//! to outlive it (every page creates and destroys its own).
++muse::async::Asyncable s_cloudStateOwner;
++
++QMutex s_cloudUserNameMutex;
++QString s_cloudUserName;
++
++std::shared_ptr<muse::cloud::IMuseScoreComService> cloudService()
++{
++    return muse::modularity::globalIoc()->resolve<muse::cloud::IMuseScoreComService>("");
++}
++
++void pushCloudAccountState()
++{
++    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
++    if (!service) {
++        return;
++    }
++
++    const auto authorization = service->authorization();
++    if (!authorization) {
++        return;
++    }
++
++    QString name;
++    if (authorization->userAuthorized().val) {
++        name = QString::fromStdString(authorization->accountInfo().userName.toStdString());
++    }
++
++    {
++        const QMutexLocker locker(&s_cloudUserNameMutex);
++        s_cloudUserName = name;
++    }
++
++#if defined(Q_OS_ANDROID)
++    QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onUserAuthorized",
++                                       "(Ljava/lang/String;)V",
++                                       QJniObject::fromString(name).object<jstring>());
++#endif
++}
++
++void ensureCloudStateSubscription()
++{
++    static bool s_connected = false;
++    if (s_connected) {
++        return;
++    }
++
++    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
++    if (!service) {
++        return;
++    }
++
++    s_connected = true;
++    service->authorization()->userAuthorized().ch.onReceive(&s_cloudStateOwner, [](const bool&) {
++        pushCloudAccountState();
++    });
++    pushCloudAccountState();
++}
++}
++
++void AndroidCommandBar::cloudSignIn()
++{
++    ensureCloudStateSubscription();
++
++    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
++    IF_ASSERT_FAILED(service) {
++        return;
++    }
++
++    service->authorization()->signIn();
++}
++
++void AndroidCommandBar::cloudSignOut()
++{
++    ensureCloudStateSubscription();
++
++    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
++    IF_ASSERT_FAILED(service) {
++        return;
++    }
++
++    service->authorization()->signOut();
++}
++
++void AndroidCommandBar::cloudRefreshAccount()
++{
++    ensureCloudStateSubscription();
++}
++
++void AndroidCommandBar::cloudLoadScores()
++{
++    ensureCloudStateSubscription();
++
++    const std::shared_ptr<muse::cloud::IMuseScoreComService> service = cloudService();
++    IF_ASSERT_FAILED(service) {
++        return;
++    }
++
++    service->downloadScoresList(30, 0).onResolve(&s_cloudStateOwner,
++                                                 [](const muse::RetVal<muse::cloud::ScoresList>& result) {
++        if (!result.ret) {
++            LOGE() << "cloud score list failed: " << result.ret.toString();
++            return;
++        }
++
++        QJsonArray array;
++        for (const muse::cloud::ScoresList::Item& item : result.val.items) {
++            QJsonObject entry;
++            entry.insert(QStringLiteral("id"), item.id);
++            entry.insert(QStringLiteral("title"), item.title);
++            entry.insert(QStringLiteral("modified"), item.lastModified.toString(QDate::ISODate));
++            entry.insert(QStringLiteral("size"), static_cast<qint64>(item.fileSize));
++            array.append(entry);
++        }
++
++        const QByteArray json = QJsonDocument(array).toJson(QJsonDocument::Compact);
++#if defined(Q_OS_ANDROID)
++        QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onCloudScores",
++                                           "(Ljava/lang/String;)V",
++                                           QJniObject::fromString(QString::fromUtf8(json)).object<jstring>());
++#endif
++    });
++}
++
++void AndroidCommandBar::cloudOpenScore(int scoreId, const QString& displayName)
++{
++    auto scenario = muse::modularity::globalIoc()->resolve<project::IOpenProjectScenario>("");
++    IF_ASSERT_FAILED(scenario) {
++        return;
++    }
++
++    const QUrl url(QStringLiteral("musescore://open-score/%1").arg(scoreId));
++    scenario->openProject(project::ProjectFile(url, displayName)).onResolve(&s_cloudStateOwner,
++        [](const muse::Ret& ret) {
++            if (!ret) {
++                LOGE() << "cloud open failed: " << ret.toString();
++            }
++        });
++}
++
++QString AndroidCommandBar::cloudUserName()
++{
++    const QMutexLocker locker(&s_cloudUserNameMutex);
++    return s_cloudUserName;
 +}
 +
 +void AndroidCommandBar::notifyNativeTitle(const QString& title)
@@ -6439,13 +6703,67 @@ index 0000000000..6853efcd03
 +        }
 +    }, Qt::QueuedConnection);
 +}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudSignIn(JNIEnv* env, jclass)
++{
++    Q_UNUSED(env);
++    QMetaObject::invokeMethod(qApp, []() {
++        AndroidCommandBar::cloudSignIn();
++    }, Qt::QueuedConnection);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudSignOut(JNIEnv* env, jclass)
++{
++    Q_UNUSED(env);
++    QMetaObject::invokeMethod(qApp, []() {
++        AndroidCommandBar::cloudSignOut();
++    }, Qt::QueuedConnection);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudRefreshAccount(JNIEnv* env, jclass)
++{
++    Q_UNUSED(env);
++    QMetaObject::invokeMethod(qApp, []() {
++        AndroidCommandBar::cloudRefreshAccount();
++    }, Qt::QueuedConnection);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudLoadScores(JNIEnv* env, jclass)
++{
++    Q_UNUSED(env);
++    QMetaObject::invokeMethod(qApp, []() {
++        AndroidCommandBar::cloudLoadScores();
++    }, Qt::QueuedConnection);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_cloudOpenScore(JNIEnv* env, jclass,
++                                                                                       jint scoreId, jstring jtitle)
++{
++    QString title;
++    if (jtitle) {
++        const char* utf8 = env->GetStringUTFChars(jtitle, nullptr);
++        if (utf8) {
++            title = QString::fromUtf8(utf8);
++            env->ReleaseStringUTFChars(jtitle, utf8);
++        }
++    }
++    QMetaObject::invokeMethod(qApp, [scoreId, title]() {
++        AndroidCommandBar::cloudOpenScore(scoreId, title);
++    }, Qt::QueuedConnection);
++}
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_cloudUserName(JNIEnv* env, jclass)
++{
++    Q_UNUSED(env);
++    return QJniObject::fromString(AndroidCommandBar::cloudUserName()).object<jstring>();
++}
 +#endif
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
 new file mode 100644
-index 0000000000..a75282ee4a
+index 0000000000000000000000000000000000000000..dfb593d4dc950b220855b4f816d126b07bb1b20f
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/androidcommandbar.h
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,145 @@
 +/*
 + * SPDX-License-Identifier: GPL-3.0-only
 + * MuseScore-Studio-CLA-applies
@@ -6532,6 +6850,18 @@ index 0000000000..a75282ee4a
 +    static void setNativeLeftInset(qreal insetDp);
 +    static void setNativeRightInset(qreal insetDp);
 +
++    //! NOTE The native shell has no account UI of its own: the Kotlin front
++    //! end drives the cloud service (sign in/out, score list, open a cloud
++    //! score) through these entry points, and the engine pushes the account
++    //! state back through EngineBridge's listener (onUserAuthorized /
++    //! onCloudScores). Static like the insets: no QML instance is required.
++    static void cloudSignIn();
++    static void cloudSignOut();
++    static void cloudRefreshAccount();
++    static void cloudLoadScores();
++    static void cloudOpenScore(int scoreId, const QString& displayName);
++    static QString cloudUserName();
++
 +    bool nativeShellMode() const;
 +    qreal nativeBottomInset() const { return s_nativeBottomInset; }
 +    qreal nativeTopInset() const { return s_nativeTopInset; }
@@ -6581,7 +6911,7 @@ index 0000000000..a75282ee4a
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
 new file mode 100644
-index 0000000000..8b210dc3a9
+index 0000000000000000000000000000000000000000..8b210dc3a9b7788ad93bcb89334c631eaeba84e6
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomeContent.qml
 @@ -0,0 +1,112 @@
@@ -6700,7 +7030,7 @@ index 0000000000..8b210dc3a9
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
 new file mode 100644
-index 0000000000..1f6ef1381a
+index 0000000000000000000000000000000000000000..1f6ef1381a5c28f541fb9d5bdf53654cdbfe6373
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileHomePage.qml
 @@ -0,0 +1,48 @@
@@ -6755,7 +7085,7 @@ index 0000000000..1f6ef1381a
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
 new file mode 100644
-index 0000000000..e633eb3c64
+index 0000000000000000000000000000000000000000..e633eb3c64dd148ab759f69314d6fe729df20fa6
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileMainMenu.qml
 @@ -0,0 +1,246 @@
@@ -7008,7 +7338,7 @@ index 0000000000..e633eb3c64
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
 new file mode 100644
-index 0000000000..e8cb62cf7a
+index 0000000000000000000000000000000000000000..e8cb62cf7a14cd81dd70203c1c94374794ae8550
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationEditor.qml
 @@ -0,0 +1,377 @@
@@ -7391,7 +7721,7 @@ index 0000000000..e8cb62cf7a
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
 new file mode 100644
-index 0000000000..8ea74b5b5d
+index 0000000000000000000000000000000000000000..8ea74b5b5d16fa986c774bc093db1a953757683b
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotationPage.qml
 @@ -0,0 +1,57 @@
@@ -7455,7 +7785,7 @@ index 0000000000..8ea74b5b5d
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
 new file mode 100644
-index 0000000000..339b69d139
+index 0000000000000000000000000000000000000000..339b69d139cc5a8bb791841d23e05aadb7e3d09f
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileNotePad.qml
 @@ -0,0 +1,202 @@
@@ -7664,7 +7994,7 @@ index 0000000000..339b69d139
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
 new file mode 100644
-index 0000000000..271c6b39b4
+index 0000000000000000000000000000000000000000..271c6b39b4252ab563f97538902f4b325e3a04a1
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePanelSheet.qml
 @@ -0,0 +1,296 @@
@@ -7966,7 +8296,7 @@ index 0000000000..271c6b39b4
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
 new file mode 100644
-index 0000000000..52727ed402
+index 0000000000000000000000000000000000000000..52727ed402dd777321c1e74b696476fbf59759aa
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobilePianoKeyboard.qml
 @@ -0,0 +1,78 @@
@@ -8050,7 +8380,7 @@ index 0000000000..52727ed402
 +}
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
 new file mode 100644
-index 0000000000..c96c50af08
+index 0000000000000000000000000000000000000000..c96c50af08b88daa5f0cd341055ecb467b497f25
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTopBar.qml
 @@ -0,0 +1,129 @@
@@ -8186,7 +8516,7 @@ index 0000000000..c96c50af08
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
 new file mode 100644
-index 0000000000..b72a3f4a86
+index 0000000000000000000000000000000000000000..b72a3f4a8686639a78ec5c2e6266850acb4d71a7
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileTransportBar.qml
 @@ -0,0 +1,99 @@
@@ -8292,7 +8622,7 @@ index 0000000000..b72a3f4a86
 \ No newline at end of file
 diff --git a/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
 new file mode 100644
-index 0000000000..417600d55c
+index 0000000000000000000000000000000000000000..417600d55ca7914fba1b5700ae1069954ccde9a4
 --- /dev/null
 +++ b/src/appshell/qml/MuseScore/AppShell/platform/android/mobile/MobileWindowContent.qml
 @@ -0,0 +1,61 @@
@@ -8359,7 +8689,7 @@ index 0000000000..417600d55c
 +}
 \ No newline at end of file
 diff --git a/src/engraving/dom/masterscore.cpp b/src/engraving/dom/masterscore.cpp
-index 6fe9b9b388..ad6295b8ad 100644
+index 6fe9b9b388e03c01256a96e2f12238d7e2ddde13..ad6295b8ad3ef503aaaf6c724f24645df8b186e1 100644
 --- a/src/engraving/dom/masterscore.cpp
 +++ b/src/engraving/dom/masterscore.cpp
 @@ -78,7 +78,7 @@ MasterScore::MasterScore(const muse::modularity::ContextPtr& iocCtx, std::weak_p
@@ -8372,7 +8702,7 @@ index 6fe9b9b388..ad6295b8ad 100644
  #else
      metaTags().insert({ u"platform", u"Unknown" });
 diff --git a/src/engraving/dom/note.cpp b/src/engraving/dom/note.cpp
-index e1cdac5956..84aa9ce547 100644
+index e1cdac5956350a2bc00b99c8a014f0d29491a295..84aa9ce54732f20ae2d01a3b3f4caa1ef6e06b3c 100644
 --- a/src/engraving/dom/note.cpp
 +++ b/src/engraving/dom/note.cpp
 @@ -2634,6 +2634,13 @@ void Note::setHeadGroup(NoteHeadGroup val)
@@ -8390,7 +8720,7 @@ index e1cdac5956..84aa9ce547 100644
      const Staff* staff = this->staff();
  
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
-index acb57ee4e1..72c48b46e8 100644
+index acb57ee4e10bbdff6ea8988870b9c204674c8402..72c48b46e87b3b7a8acd1e63ef1d43f88bff4a0f 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
 +++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/ChooseInstrumentsPage.qml
 @@ -21,6 +21,7 @@
@@ -8548,7 +8878,7 @@ index acb57ee4e1..72c48b46e8 100644
 +    }
  }
 diff --git a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
-index cb5a39ad16..c7cc94dad7 100644
+index cb5a39ad16688a39eed11e212051bf19a55a2111..c7cc94dad7b857d1ec25bf052b35480f7364ee93 100644
 --- a/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
 +++ b/src/instrumentsscene/qml/MuseScore/InstrumentsScene/internal/InstrumentsView.qml
 @@ -36,6 +36,11 @@ Item {
@@ -8575,7 +8905,7 @@ index cb5a39ad16..c7cc94dad7 100644
  
              onDoubleClicked: {
 diff --git a/src/musesounds/internal/musesoundsconfiguration.cpp b/src/musesounds/internal/musesoundsconfiguration.cpp
-index d2827d0167..5ae79c666b 100644
+index d2827d0167c2b261a2bcc4af16c45ab545d1352c..5ae79c666b17c7d03755520610881a83f1648b29 100644
 --- a/src/musesounds/internal/musesoundsconfiguration.cpp
 +++ b/src/musesounds/internal/musesoundsconfiguration.cpp
 @@ -47,7 +47,7 @@ static QString osCode()
@@ -8588,7 +8918,7 @@ index d2827d0167..5ae79c666b 100644
  #else
      UNREACHABLE;
 diff --git a/src/notation/internal/engravingfontscontroller.cpp b/src/notation/internal/engravingfontscontroller.cpp
-index 5c177755d6..c01ba67b62 100644
+index 5c177755d60992d612be2f33629776ffc97178bb..c01ba67b62b0a4c880275646acb37bddf2e74ce9 100644
 --- a/src/notation/internal/engravingfontscontroller.cpp
 +++ b/src/notation/internal/engravingfontscontroller.cpp
 @@ -57,10 +57,14 @@ void EngravingFontsController::scanAllDirectories() const
@@ -8608,7 +8938,7 @@ index 5c177755d6..c01ba67b62 100644
  
      // The first location is the user-wide location, so we should iterate in reverse order so that
 diff --git a/src/notation/internal/notationactioncontroller.cpp b/src/notation/internal/notationactioncontroller.cpp
-index 18b605e476..afefd5164a 100644
+index 18b605e47673ae21c5c03158550da6429d59243f..afefd5164a6a028334b5f107977215122bc6a547 100644
 --- a/src/notation/internal/notationactioncontroller.cpp
 +++ b/src/notation/internal/notationactioncontroller.cpp
 @@ -29,6 +29,7 @@
@@ -8740,7 +9070,7 @@ index 18b605e476..afefd5164a 100644
      return muse::make_ok();
  }
 diff --git a/src/notation/internal/notationactioncontroller.h b/src/notation/internal/notationactioncontroller.h
-index d9b281a28c..7fd9ac1300 100644
+index d9b281a28cae5a52c42e33beda5d32cbef521151..7fd9ac13006a0d6b9440355ef83f2a400a48ea95 100644
 --- a/src/notation/internal/notationactioncontroller.h
 +++ b/src/notation/internal/notationactioncontroller.h
 @@ -146,6 +146,7 @@ private:
@@ -8752,7 +9082,7 @@ index d9b281a28c..7fd9ac1300 100644
      muse::Ret copyPasteSwap();
      muse::Ret copyLyrics();
 diff --git a/src/notation/internal/notationcommandsregister.cpp b/src/notation/internal/notationcommandsregister.cpp
-index 92a6aea215..ef6812d413 100644
+index 92a6aea215fe72010ed130a2bdfbf83e2d8dc37c..ef6812d413b78f2727cb6e72498402d559684a0f 100644
 --- a/src/notation/internal/notationcommandsregister.cpp
 +++ b/src/notation/internal/notationcommandsregister.cpp
 @@ -35,6 +35,7 @@ static const std::vector<CommandInfo> s_commandInfos = {
@@ -8764,7 +9094,7 @@ index 92a6aea215..ef6812d413 100644
      makeCommandInfo<CopyLyricsCommand>(),
      makeCommandInfo<CutCommand>(),
 diff --git a/src/notation/internal/notationcommandsstate.cpp b/src/notation/internal/notationcommandsstate.cpp
-index ee27478fb9..b80d76c88e 100644
+index ee27478fb9381b9320cb42bcc0b8196f9aed6766..b80d76c88ece1fda20cb4a22c2c528341dd75852 100644
 --- a/src/notation/internal/notationcommandsstate.cpp
 +++ b/src/notation/internal/notationcommandsstate.cpp
 @@ -47,6 +47,7 @@ static inline auto commands(const Map& m) -> std::vector<typename Map::key_type>
@@ -8776,7 +9106,7 @@ index ee27478fb9..b80d76c88e 100644
      DeleteCommand::id,
      FlipCommand::id,
 diff --git a/src/notation/internal/notationconfiguration.cpp b/src/notation/internal/notationconfiguration.cpp
-index 10700c9961..6730cb6397 100644
+index 10700c9961f94c0035fdce7184bfd1e81e19ddbc..6730cb639780258664cc0ff702a8713eec750d17 100644
 --- a/src/notation/internal/notationconfiguration.cpp
 +++ b/src/notation/internal/notationconfiguration.cpp
 @@ -142,7 +142,7 @@ void NotationConfiguration::init()
@@ -8789,7 +9119,7 @@ index 10700c9961..6730cb6397 100644
          // or link, which means it won't work on Linux because the global styles folder is inside
          // the AppImage, and the AppImage mountpoint changes on each run. TODO: Check for existing
 diff --git a/src/notation/notationcommands.h b/src/notation/notationcommands.h
-index d3bc689e64..88212a8894 100644
+index d3bc689e64d4bcb7c8b756205ca893333b290a7e..88212a88942b3c2eada7750869399999a1143966 100644
 --- a/src/notation/notationcommands.h
 +++ b/src/notation/notationcommands.h
 @@ -70,6 +70,17 @@ struct CopyCommand {
@@ -8811,7 +9141,7 @@ index d3bc689e64..88212a8894 100644
      cprop_decl id = Command("command://notation/copy-paste-swap");
      cprop_decl title = MnemonicString("action", "&Swap with clipboard");
 diff --git a/src/notationscene/internal/midiinputoutputcontroller.cpp b/src/notationscene/internal/midiinputoutputcontroller.cpp
-index cb34713f5c..20836b62ee 100644
+index cb34713f5c033846590b722c3e17609081224044..20836b62ee3dfaf4005618277d1b9fbf7ca45169 100644
 --- a/src/notationscene/internal/midiinputoutputcontroller.cpp
 +++ b/src/notationscene/internal/midiinputoutputcontroller.cpp
 @@ -22,6 +22,10 @@
@@ -8845,7 +9175,7 @@ index cb34713f5c..20836b62ee 100644
          notation->midiInput()->onMidiEventReceived(event);
      }
 diff --git a/src/notationscene/internal/qt/qtconvert.h b/src/notationscene/internal/qt/qtconvert.h
-index 7b7d785078..3cf1f0cee3 100644
+index 7b7d785078ff206aaed1ce44d141e315ac9f2cbf..3cf1f0cee3e2230959fba5eaf4f56133d8f80b41 100644
 --- a/src/notationscene/internal/qt/qtconvert.h
 +++ b/src/notationscene/internal/qt/qtconvert.h
 @@ -110,6 +110,11 @@ inline PointerEvent fromQtMouseEvent(const QMouseEvent* event)
@@ -8861,7 +9191,7 @@ index 7b7d785078..3cf1f0cee3 100644
      result.buttons = fromQtMouseButtons(event->buttons());
      result.modifiers = fromQtModifiers(event->modifiers());
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
-index 475b988ccf..e5b1c94990 100644
+index 475b988ccf98d7230f501bed17c16fe156dd87de..e5b1c949909fa94619a844b9e60c9d9e456aa79a 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/NotationView.qml
 @@ -49,6 +49,10 @@ FocusScope {
@@ -8884,7 +9214,7 @@ index 475b988ccf..e5b1c94990 100644
              navigationPanel.section: navSec
              navigationPanel.order: 1
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
-index f778de5cac..836164cc15 100644
+index f778de5cacc11eb35b15463c7ebf00a179fa8c8d..836164cc1590cb969b1d405dc563eeb0a4a41f92 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/NoteInputBar.qml
 @@ -23,6 +23,7 @@
@@ -8999,7 +9329,7 @@ index f778de5cac..836164cc15 100644
          id: customizeButton
  
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
-index 54eeb3b4a9..276d3b7b6a 100644
+index 54eeb3b4a97435ddccc4337df929fbf73de3c8b2..276d3b7b6ab9a07d7503118c36b29b46176917e3 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/PianoKeyboardPanel.qml
 @@ -30,6 +30,14 @@ Item {
@@ -9028,7 +9358,7 @@ index 54eeb3b4a9..276d3b7b6a 100644
              //! NOTE: bidirectional binding; C++ code should guard against loops
              scrollBarPosition: scrollBar.position
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
-index 6b2cef20c5..7cae4bc99d 100644
+index 6b2cef20c54321f0216deb7b903eec783084b768..7cae4bc99d04844568019b47f6de6dc80d21455d 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.cpp
 @@ -22,6 +22,12 @@
@@ -9287,7 +9617,7 @@ index 6b2cef20c5..7cae4bc99d 100644
  {
      if (isInited()) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
-index c7631705c9..d4e942b276 100644
+index c7631705c9ddbee5cdb4321b6ca1bc90e77689c7..d4e942b276fbc9b2c4ef1ad879108696200332f2 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/abstractnotationpaintview.h
 @@ -79,6 +79,12 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
@@ -9382,7 +9712,7 @@ index c7631705c9..d4e942b276 100644
      bool m_isContextMenuOpen = false;
  
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
-index 5367ca8e4d..72af5bacd9 100644
+index 5367ca8e4d84a6475cdbf24f66eeafacf9372ff7..72af5bacd9d96e575f5ef68fda9b0493bcf70229 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 +++ b/src/notationscene/qml/MuseScore/NotationScene/internal/NotationSwitchPanel.qml
 @@ -34,9 +34,12 @@ Rectangle {
@@ -9400,7 +9730,7 @@ index 5367ca8e4d..72af5bacd9 100644
          name: "NotationViewTabs"
          enabled: root.enabled && root.visible
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
-index 1da2e3e58c..7aa2d03beb 100644
+index 1da2e3e58c8da343b6e0cf3d3fa4bad537c83341..7aa2d03beb4cda1fbdeab5bbd7ca1d3df6604945 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationcontextmenumodel.cpp
 @@ -118,6 +118,7 @@ MenuItemList NotationContextMenuModel::makeDefaultCopyPasteItems()
@@ -9412,7 +9742,7 @@ index 1da2e3e58c..7aa2d03beb 100644
          makeMenuItem(CopyPasteSwapCommand::id),
          makeMenuItem(DeleteCommand::id),
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
-index fecd218751..ac0c1bcffd 100644
+index fecd218751042ce9c8bc05c16608e0355331f95a..ac0c1bcffdcca9a548b7c7bc3c09256efdc1c898 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.cpp
 @@ -57,6 +57,15 @@
@@ -9548,7 +9878,7 @@ index fecd218751..ac0c1bcffd 100644
  {
      if (m_view->isNoteEnterMode()) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
-index 81998c2282..a3345d9205 100644
+index 81998c22826e80c2541fd546fec4557cab5aa5f9..a3345d9205a52603838a3990daabfe8279be2586 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/notationviewinputcontroller.h
 @@ -167,6 +167,9 @@ public:
@@ -9578,7 +9908,7 @@ index 81998c2282..a3345d9205 100644
              Nothing
          } dragAction = Other;
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
-index a3799f83a0..7e5b8b03c0 100644
+index a3799f83a0451831f6e43340b4678e51086e2d11..7e5b8b03c0e077c7a611ba45726b4941b233befa 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
 +++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.cpp
 @@ -436,11 +436,15 @@ void PianoKeyboardView::scale(qreal factor, qreal x)
@@ -9599,7 +9929,7 @@ index a3799f83a0..7e5b8b03c0 100644
  
      if (qFuzzyCompare(correctedFactor, 1.0)) {
 diff --git a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
-index f1bfd8f815..3f76e4eee6 100644
+index f1bfd8f81500559afaa8455765e60bbaa880d68f..3f76e4eee6dfa2188dbecc3f5b8acc6fdc55fd4d 100644
 --- a/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
 +++ b/src/notationscene/qml/MuseScore/NotationScene/pianokeyboard/pianokeyboardview.h
 @@ -40,7 +40,7 @@ class PianoKeyboardView : public muse::uicomponents::QuickPaintedView, public mu
@@ -9624,7 +9954,7 @@ index f1bfd8f815..3f76e4eee6 100644
      qreal scrollBarSize() const;
      void setScrollBarPosition(qreal position);
 diff --git a/src/notationscene/widgets/CMakeLists.txt b/src/notationscene/widgets/CMakeLists.txt
-index 07633b5b79..e65c8c6d96 100644
+index 07633b5b790d6688a60be3db2f82ad977ea9c7d5..e65c8c6d960c0d13df7a213f0081febfbfd68ca9 100644
 --- a/src/notationscene/widgets/CMakeLists.txt
 +++ b/src/notationscene/widgets/CMakeLists.txt
 @@ -43,6 +43,8 @@ target_sources(notationscene PRIVATE
@@ -9637,7 +9967,7 @@ index 07633b5b79..e65c8c6d96 100644
      offsetSelect.h
      pagesettings.cpp
 diff --git a/src/notationscene/widgets/editstaff.cpp b/src/notationscene/widgets/editstaff.cpp
-index a0d509824d..d91b720ec5 100644
+index a0d509824d4dacdcb190c00731ec115de9d74dc6..d91b720ec5b752ef9ef6c828ae524a0ffdbf2ec4 100644
 --- a/src/notationscene/widgets/editstaff.cpp
 +++ b/src/notationscene/widgets/editstaff.cpp
 @@ -132,6 +132,11 @@ EditStaff::EditStaff(QWidget* parent)
@@ -9664,7 +9994,7 @@ index a0d509824d..d91b720ec5 100644
  
  void EditStaff::hideEvent(QHideEvent* ev)
 diff --git a/src/notationscene/widgets/editstaff.h b/src/notationscene/widgets/editstaff.h
-index 37088c1946..7751a17d5d 100644
+index 37088c19462b6b782c953ed801fd6b292191a309..7751a17d5dc0183371219ea8ce436abb9e5b746c 100644
 --- a/src/notationscene/widgets/editstaff.h
 +++ b/src/notationscene/widgets/editstaff.h
 @@ -46,6 +46,8 @@ class EditStaff : public muse::ui::WidgetDialog, private Ui::EditStaffBase, publ
@@ -9677,7 +10007,7 @@ index 37088c1946..7751a17d5d 100644
  private:
      void componentComplete() override;
 diff --git a/src/notationscene/widgets/editstyle.cpp b/src/notationscene/widgets/editstyle.cpp
-index 16418f3106..5d1b9dc085 100644
+index 16418f3106c9349a233ab2ea3fe0571ea909102c..5d1b9dc085e208bc88eeb8f5dffc1899deb02018 100644
 --- a/src/notationscene/widgets/editstyle.cpp
 +++ b/src/notationscene/widgets/editstyle.cpp
 @@ -28,6 +28,8 @@
@@ -9815,7 +10145,7 @@ index 16418f3106..5d1b9dc085 100644
  
  //---------------------------------------------------------
 diff --git a/src/notationscene/widgets/editstyle.h b/src/notationscene/widgets/editstyle.h
-index 9fb8184065..4fe43f27ad 100644
+index 9fb81840651e55057f1a118f0161f404210ff31d..4fe43f27ad81ec71f1d30e95c9c91a9494be828d 100644
 --- a/src/notationscene/widgets/editstyle.h
 +++ b/src/notationscene/widgets/editstyle.h
 @@ -62,6 +62,7 @@ public:
@@ -9841,7 +10171,7 @@ index 9fb8184065..4fe43f27ad 100644
      void adjustPagesStackSize(int currentPageIndex);
 diff --git a/src/notationscene/widgets/nativedialoghost.cpp b/src/notationscene/widgets/nativedialoghost.cpp
 new file mode 100644
-index 0000000000..640c18c825
+index 0000000000000000000000000000000000000000..640c18c825688c57ec5f57d907d7742051b74198
 --- /dev/null
 +++ b/src/notationscene/widgets/nativedialoghost.cpp
 @@ -0,0 +1,1465 @@
@@ -11312,7 +11642,7 @@ index 0000000000..640c18c825
 +#endif
 diff --git a/src/notationscene/widgets/nativedialoghost.h b/src/notationscene/widgets/nativedialoghost.h
 new file mode 100644
-index 0000000000..781ae1f446
+index 0000000000000000000000000000000000000000..781ae1f4461b41d7c7a21d52fc2d3297275b53c9
 --- /dev/null
 +++ b/src/notationscene/widgets/nativedialoghost.h
 @@ -0,0 +1,42 @@
@@ -11359,7 +11689,7 @@ index 0000000000..781ae1f446
 +};
 +}
 diff --git a/src/notationscene/widgets/pagesettings.cpp b/src/notationscene/widgets/pagesettings.cpp
-index c8d886244a..51e611359f 100644
+index c8d886244a6813ef0a5ce61af7bf5c69da43224f..51e611359f4fce268f41b20dc572a4d6edf39ca4 100644
 --- a/src/notationscene/widgets/pagesettings.cpp
 +++ b/src/notationscene/widgets/pagesettings.cpp
 @@ -24,6 +24,8 @@
@@ -11497,7 +11827,7 @@ index c8d886244a..51e611359f 100644
  
  void PageSettings::hideEvent(QHideEvent* event)
 diff --git a/src/notationscene/widgets/pagesettings.h b/src/notationscene/widgets/pagesettings.h
-index 9ddcdc385a..60ce7d57fc 100644
+index 9ddcdc385a96709208e06ed2da3df0d7763e4550..60ce7d57fc6d66375e89ac2927ce40d943b3e379 100644
 --- a/src/notationscene/widgets/pagesettings.h
 +++ b/src/notationscene/widgets/pagesettings.h
 @@ -47,6 +47,7 @@ public:
@@ -11520,7 +11850,7 @@ index 9ddcdc385a..60ce7d57fc 100644
      void blockSignals(bool);
      void setMarginsMax(double);
 diff --git a/src/playback/internal/playbackcontroller.cpp b/src/playback/internal/playbackcontroller.cpp
-index 9565e82ddf..4232458dae 100644
+index 9565e82ddf972787ee72042950be95c31d0012a5..4232458dae8e5edc939ab9ee6256457a9d7edf6d 100644
 --- a/src/playback/internal/playbackcontroller.cpp
 +++ b/src/playback/internal/playbackcontroller.cpp
 @@ -22,6 +22,11 @@
@@ -11584,7 +11914,7 @@ index 9565e82ddf..4232458dae 100644
  
      playback()->clearSources();
 diff --git a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
-index 4b77e55d9f..3e16784aea 100644
+index 4b77e55d9f4b94fc25311641f59e00922a4e9b25..3e16784aeacbb15001559cd4461b42696e4369af 100644
 --- a/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
 +++ b/src/playback/qml/MuseScore/Playback/PlaybackToolBar.qml
 @@ -33,6 +33,12 @@ Item {
@@ -11609,7 +11939,7 @@ index 4b77e55d9f..3e16784aea 100644
              navPanel: root.navigationPanel
          }
 diff --git a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
-index 279eb9051c..d478142048 100644
+index 279eb9051ce92a20ce9d7c6bae24f3a0b521d4e4..d478142048e8122c9c2294816ee7b8d2c278a221 100644
 --- a/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
 +++ b/src/playback/qml/MuseScore/Playback/internal/PlaybackToolBarActions.qml
 @@ -40,6 +40,9 @@ Item {
@@ -11641,7 +11971,7 @@ index 279eb9051c..d478142048 100644
  
          readonly property int navigationOrderEnd: item?.navigation?.order ?? measureAndBeatFields.navigationOrderEnd
 diff --git a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
-index b055991295..137831d341 100644
+index b055991295f74396d5ff480abcb98ca37f62ce54..137831d341e2cb16ae1cf6157c225b83d832e47d 100644
 --- a/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/AccentColorsList.qml
 @@ -28,6 +28,10 @@ import Muse.UiComponents
@@ -11677,7 +12007,7 @@ index b055991295..137831d341 100644
  
      // Visual order of the color indices (first row is left-to-right, second row is right-to-left):
 diff --git a/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
-index ea659d918c..09f4db12b6 100644
+index ea659d918cbc3dc2982f3a16ef2db916a5787714..09f4db12b63cad44458b860d088a77d335c3c552 100644
 --- a/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/AdvancedPreferencesPage.qml
 @@ -51,7 +51,6 @@ PreferencesPage {
@@ -11689,7 +12019,7 @@ index ea659d918c..09f4db12b6 100644
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrderStart + 1
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
-index 2df7704ec2..597fbd76f0 100644
+index 2df7704ec2625a18f80e922b588122eda83baead..597fbd76f0c9e18640eee92ac1a66db33d68d991 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesDialog.qml
 @@ -21,6 +21,7 @@
@@ -11890,7 +12220,7 @@ index 2df7704ec2..597fbd76f0 100644
 +}
 \ No newline at end of file
 diff --git a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
-index eb1c693001..e720341c05 100644
+index eb1c6930016f46aa5b2d2ded27ba66278c76d05f..e720341c05ea7445de014411ded42863561f5d1e 100644
 --- a/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/PreferencesPage.qml
 @@ -38,7 +38,9 @@ Rectangle {
@@ -11905,7 +12235,7 @@ index eb1c693001..e720341c05 100644
      property NavigationSection navigationSection: null
      property int navigationOrderStart: 0
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
-index d45366c418..c13f5abbf7 100644
+index d45366c418859006fc3e5bdba0ca0c53da7c4d05..c13f5abbf75497c6d2f62336a7a3a4a44ded9b80 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/AdvancedTopSection.qml
 @@ -34,12 +34,12 @@ BaseSection {
@@ -11944,7 +12274,7 @@ index d45366c418..c13f5abbf7 100644
              //: Search advanced preferences
              hint: qsTrc("preferences", "Search advanced")
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
-index 086051a033..bd92e4fb75 100644
+index 086051a033ba79359cda6ddde2a4f167dd5fef3c..bd92e4fb7538bb21b4a8282e22d1db5f9a8fd490 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/BaseSection.qml
 @@ -37,6 +37,17 @@ Column {
@@ -11977,7 +12307,7 @@ index 086051a033..bd92e4fb75 100644
  
      Column {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
-index 01090da2aa..5337f052c3 100644
+index 01090da2aa2cce7320b7c21b87c49f20ed08386c..5337f052c329a0c0ea09e0864653fdee1ecaefad 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml
 @@ -51,14 +51,15 @@ BaseSection {
@@ -11999,7 +12329,7 @@ index 01090da2aa..5337f052c3 100644
              checked: root.useColor
              text: root.colorLabel
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
-index dcfc6dc1e1..20e799f8ef 100644
+index dcfc6dc1e16af21935ef8f91e2d555a89bc2ae79..20e799f8ef3e6f7d73ae338952335125631afd39 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ComboBoxWithTitle.qml
 @@ -23,9 +23,18 @@ import QtQuick
@@ -12054,7 +12384,7 @@ index dcfc6dc1e1..20e799f8ef 100644
  
              dropdown.navigation.name = Qt.binding(function () { return root.navigationName })
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
-index 30d25a0b43..60138c8bf9 100644
+index 30d25a0b43cf378a3c970140f3b0288696b4fe30..60138c8bf949ec8d7aad54fcf075ed9f20432cf8 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/CommonAudioDriverConfiguration.qml
 @@ -71,6 +71,10 @@ Item {
@@ -12069,7 +12399,7 @@ index 30d25a0b43..60138c8bf9 100644
              model: audioDriverModel.bufferSizeList
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
-index a67cdbe163..cc70d66cfa 100644
+index a67cdbe1635f7a60dc8d977e3220d08e7761596f..cc70d66cfa031bf10caf098a3dfbdaeeaf6a754d 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/DefaultStyleSection.qml
 @@ -37,13 +37,13 @@ BaseSection {
@@ -12098,7 +12428,7 @@ index a67cdbe163..cc70d66cfa 100644
              horizontalAlignment: Text.AlignLeft
          }
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
-index 56ffdc684a..ea0326d85a 100644
+index 56ffdc684aa8bac561cf69446c8d74ea7e193946..ea0326d85a24a1ef33125b56ce14bb42b8aa5bc6 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/FFmpegSection.qml
 @@ -33,7 +33,6 @@ BaseSection {
@@ -12129,7 +12459,7 @@ index 56ffdc684a..ea0326d85a 100644
                  navigation.panel: root.navigation
                  navigation.row: ffmpegDirPicker.navigationRowOrderStart
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
-index 7fbac7d331..f8d39bc21d 100644
+index 7fbac7d331914fb30d65a46e30375854ed76dce3..f8d39bc21d677b530f52a822f243d8bfefc7f540 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/FoldersSection.qml
 @@ -40,24 +40,33 @@ BaseSection {
@@ -12172,7 +12502,7 @@ index 7fbac7d331..f8d39bc21d 100644
                  pickerType: model.isMultiDirectories ? FilePicker.PickerType.MultipleDirectories : FilePicker.PickerType.Directory
                  dialogTitle: qsTrc("preferences", "Choose %1 folder").arg(model.title)
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
-index 0f5572a721..d0b8a9f428 100644
+index 0f5572a72135fb2943b788e9df46bbf14623e62e..d0b8a9f428d3457851f793f9c38fa4a8617fbc47 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ImportStyleSection.qml
 @@ -67,15 +67,18 @@ BaseSection {
@@ -12210,7 +12540,7 @@ index 0f5572a721..d0b8a9f428 100644
              dialogTitle: root.fileChooseTitle
              filter: root.filePathFilter
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
-index 0565496491..5fc04417a6 100644
+index 05654964918c163287992ecfe1a6e032067029cd..5fc04417a6eb1e0182caf16985727adb352d383d 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/MiscellaneousSection.qml
 @@ -38,9 +38,9 @@ BaseSection {
@@ -12226,7 +12556,7 @@ index 0565496491..5fc04417a6 100644
          minValue: 1
          maxValue: 99
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
-index c260013f32..62b79ab5ee 100644
+index c260013f32b305b42e760721492ca3f664905360..62b79ab5ee74850616a20d9a3cc311848599141c 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml
 @@ -44,14 +44,16 @@ BaseSection {
@@ -12267,7 +12597,7 @@ index c260013f32..62b79ab5ee 100644
          }
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
-index d19807db7e..16f61df5ca 100644
+index d19807db7ea867e33994ecab3a37ab14e6d3cbfe..16f61df5ca41a0cf38c707c2911eed7b0de716c5 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/PreferencesMenu.qml
 @@ -32,6 +32,14 @@ Item {
@@ -12385,7 +12715,7 @@ index d19807db7e..16f61df5ca 100644
 +}
 \ No newline at end of file
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
-index 9e125b3d1a..1ca3b106ca 100644
+index 9e125b3d1aeec91a24ae5b07426bd2538f74ad6d..1ca3b106cacb5c7e94e9263c00930c1bb27ca6eb 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ProgramStartSection.qml
 @@ -49,14 +49,16 @@ BaseSection {
@@ -12417,7 +12747,7 @@ index 9e125b3d1a..1ca3b106ca 100644
                  sourceComponent: FilePicker {
                      enabled: radioButton.checked
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
-index 41fc62c7b6..b1bf41cbfe 100644
+index 41fc62c7b6a01e26dc2d3ec19a612671907d9c23..b1bf41cbfe0728b3378476f60ef235284a0266d8 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/SaveToCloudSection.qml
 @@ -41,6 +41,7 @@ BaseSection {
@@ -12429,7 +12759,7 @@ index 41fc62c7b6..b1bf41cbfe 100644
  
      AudioGenerationSettings {
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
-index 95e6b60c37..bef8d3a3ee 100644
+index 95e6b60c37394a25d8567fef13a87641ee3732dc..bef8d3a3eec08347680bd0553ff584979a25dda0 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/UiColorsSection.qml
 @@ -40,7 +40,7 @@ BaseSection {
@@ -12461,7 +12791,7 @@ index 95e6b60c37..bef8d3a3ee 100644
                  }
  
 diff --git a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
-index 70e499c80e..d2d66cbe3b 100644
+index 70e499c80ec57bf9bc62d8293bbd5f71dd8b7cb5..d2d66cbe3bd70fe1e9863b8e1bb581ac3e35a790 100644
 --- a/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 +++ b/src/preferences/qml/MuseScore/Preferences/internal/ZoomSection.qml
 @@ -40,6 +40,7 @@ BaseSection {
@@ -12484,7 +12814,7 @@ index 70e499c80e..d2d66cbe3b 100644
          minValue: 1
          maxValue: 16
 diff --git a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
-index 398acba367..7090986b5e 100644
+index 398acba367cda10d613d79f1997be05e52aa7078..7090986b5ee9435416c129bb84b030cdf9ce3b91 100644
 --- a/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
 +++ b/src/preferences/qml/MuseScore/Preferences/preferencesmodel.cpp
 @@ -205,6 +205,10 @@ QVariantList PreferencesModel::availablePages() const
@@ -12499,7 +12829,7 @@ index 398acba367..7090986b5e 100644
          result << page;
      }
 diff --git a/src/project/internal/projectactionscontroller.cpp b/src/project/internal/projectactionscontroller.cpp
-index 8e7d83850a..d236db0840 100644
+index 8e7d83850a44b16201f599c1514b3fdffaa2c4d1..d236db084083190d42f7a9586f0bc630510f6a93 100644
 --- a/src/project/internal/projectactionscontroller.cpp
 +++ b/src/project/internal/projectactionscontroller.cpp
 @@ -253,6 +253,28 @@ muse::Ret ProjectActionsController::newProject()
@@ -12540,7 +12870,7 @@ index 8e7d83850a..d236db0840 100644
  
      auto promise = interactive()->open(NEW_SCORE_URI);
 diff --git a/src/project/qml/MuseScore/Project/ExportDialog.qml b/src/project/qml/MuseScore/Project/ExportDialog.qml
-index 56ac379b82..fea7030441 100644
+index 56ac379b82d7ca6fa05823f7163ce1d6366f5a8e..fea7030441019d37a785c7e9e99671a6bc33ca71 100644
 --- a/src/project/qml/MuseScore/Project/ExportDialog.qml
 +++ b/src/project/qml/MuseScore/Project/ExportDialog.qml
 @@ -37,6 +37,12 @@ StyledDialogView {
@@ -12784,7 +13114,7 @@ index 56ac379b82..fea7030441 100644
      }
  }
 diff --git a/src/project/qml/MuseScore/Project/MigrationDialog.qml b/src/project/qml/MuseScore/Project/MigrationDialog.qml
-index 81f2ceb330..f7f00689d8 100644
+index 81f2ceb330e5657d55d3613ac1ac72f2e55acca8..f7f00689d8e46f492ad92769500e20bfbbe5bba1 100644
 --- a/src/project/qml/MuseScore/Project/MigrationDialog.qml
 +++ b/src/project/qml/MuseScore/Project/MigrationDialog.qml
 @@ -23,7 +23,9 @@
@@ -12971,7 +13301,7 @@ index 81f2ceb330..f7f00689d8 100644
          RowLayout {
              id: footer
 diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
-index b2d176f512..6de4315307 100644
+index b2d176f51273a45292b0ec123272b5eb9708c1d3..6de4315307cf06dae8fc83f9b095fc409ca72cf1 100644
 --- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 +++ b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 @@ -21,6 +21,7 @@
@@ -13061,7 +13391,7 @@ index b2d176f512..6de4315307 100644
                  buttonId: ButtonBoxModel.Done
                  accentButton: true
 diff --git a/src/project/qml/MuseScore/Project/ScoresPage.qml b/src/project/qml/MuseScore/Project/ScoresPage.qml
-index 7dbeaac1c6..7929c8d353 100644
+index 7dbeaac1c66c7f1d6876d05d16471d94cb1cfabf..7929c8d353868ecae9c992f7962ef893c51b660c 100644
 --- a/src/project/qml/MuseScore/Project/ScoresPage.qml
 +++ b/src/project/qml/MuseScore/Project/ScoresPage.qml
 @@ -33,10 +33,27 @@ FocusScope {
@@ -13432,7 +13762,7 @@ index 7dbeaac1c6..7929c8d353 100644
              FlatButton {
                  navigation.name: "NewScore"
 diff --git a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
-index 97193690e1..e92eb4906d 100644
+index 97193690e1d1adb5c2f600b78a117b4bee564291..e92eb4906d26490c17f2545f35a2454c8e8d4f93 100644
 --- a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
 +++ b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
 @@ -68,6 +68,10 @@ ColumnLayout {
@@ -13456,7 +13786,7 @@ index 97193690e1..e92eb4906d 100644
          navigation.row: 1
  
 diff --git a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
-index 1de09e7fab..b55afa120d 100644
+index 1de09e7fab697ff4b3554a7afb7425976cde9b8b..b55afa120d728b4b0b236768b51de7cf8cd57c80 100644
 --- a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
 +++ b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
 @@ -72,15 +72,25 @@ ColumnLayout {
@@ -13548,7 +13878,7 @@ index 1de09e7fab..b55afa120d 100644
  
          FlatButton {
 diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
-index dac7299ba8..02c52d24f8 100644
+index dac7299ba82bf03d2575d16d49813dbed22eb5be..02c52d24f857623313e3b5a8afea5bec2e00b426 100644
 --- a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
 @@ -25,7 +25,7 @@ import Muse.Ui
@@ -13636,7 +13966,7 @@ index dac7299ba8..02c52d24f8 100644
          spacing: 10
  
 diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
-index 0f1ffebb54..0ce41057aa 100644
+index 0f1ffebb546aa606077b628dca219afa94f3e08e..0ce41057aac22eb1d99c6d3770bd4cd5c2efabc8 100644
 --- a/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
 +++ b/src/project/qml/MuseScore/Project/internal/NewScore/ScoreInfoPage.qml
 @@ -74,7 +74,10 @@ Item {
@@ -13652,7 +13982,7 @@ index 0f1ffebb54..0ce41057aa 100644
  
              popupsAnchorItem: root.popupsAnchorItem
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
-index 806423f747..a7d48dcfad 100644
+index 806423f747d79fe15c7fd73a0d3ec62037720ff9..a7d48dcfad63677d98e94ff449dc7141c6454243 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/CloudScoresView.qml
 @@ -30,6 +30,9 @@ import MuseScore.Project
@@ -13675,7 +14005,7 @@ index 806423f747..a7d48dcfad 100644
  
      Component {
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
-index 24e389ad51..d857ae0e7f 100644
+index 24e389ad516b0c2f4a83971c145c1487e5318d23..d857ae0e7fd83b783070582b5e8c196862530b55 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/RecentScoresView.qml
 @@ -29,6 +29,10 @@ import MuseScore.Project
@@ -13711,7 +14041,7 @@ index 24e389ad51..d857ae0e7f 100644
              navigation.section: root.navigationSection
              navigation.order: root.navigationOrder
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
-index f5ff146564..c0aaadab1c 100644
+index f5ff146564da8f3bd21fb695b61ec2a4fb0333c8..c0aaadab1cddfdae02e8ba2d3b46ab4c42c4694b 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreGridItem.qml
 @@ -114,8 +114,10 @@ FocusScope {
@@ -13728,7 +14058,7 @@ index f5ff146564..c0aaadab1c 100644
              Item {
                  id: thumbnail
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
-index 46cd3cd07b..bac16b37f6 100644
+index 46cd3cd07baa2b52f508652836b174c6f3c5ba8e..bac16b37f67fd5b93712ec569984c4a302871e6c 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoreListItem.qml
 @@ -83,14 +83,15 @@ ListItemBlank {
@@ -13756,7 +14086,7 @@ index 46cd3cd07b..bac16b37f6 100644
      }
  
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
-index 88944a7d16..42496682ae 100644
+index 88944a7d162b1a0b9538b2d4e9ab59a6eeca5638..42496682aefad45f0449aace45e0163747436aab 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresGridView.qml
 @@ -114,16 +114,36 @@ Item {
@@ -13804,7 +14134,7 @@ index 88944a7d16..42496682ae 100644
  
          flickableDirection: Flickable.VerticalFlick
 diff --git a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
-index 449e0c0489..fc7ef55474 100644
+index 449e0c04891e7a2cee148ad3b0bc5b90dc348086..fc7ef55474e661cb935b112e2294565199886b02 100644
 --- a/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
 +++ b/src/project/qml/MuseScore/Project/internal/ScoresPage/ScoresListView.qml
 @@ -33,6 +33,9 @@ Item {

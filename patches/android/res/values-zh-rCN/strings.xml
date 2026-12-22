@@ -68,4 +68,11 @@
     <string name="dialog_part_not_migrated">此部分尚未迁移到原生界面</string>
     <string name="dialog_no_selection">请先在乐谱上选中一个元素</string>
     <string name="dialog_open_failed">无法打开此对话框</string>
+    <string name="cloud_account">MuseScore.com 账户</string>
+    <string name="cloud_sign_in">登录</string>
+    <string name="cloud_sign_out">退出登录</string>
+    <string name="cloud_scores">云乐谱</string>
+    <string name="cloud_sign_in_prompt">登录后可打开并同步 MuseScore.com 上的乐谱。</string>
+    <string name="cloud_signed_in_as">已登录：%1$s</string>
+    <string name="cloud_empty">云上没有乐谱</string>
 </resources>

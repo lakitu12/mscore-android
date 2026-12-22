@@ -26,6 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.Executors
+import org.qtproject.qt.android.QtAndroidContext
 
 /**
  * Generic renderer for the engine's page settings, staff properties and style
@@ -67,6 +68,7 @@ abstract class NativeFormActivity : AppCompatActivity() {
     private data class PageData(val title: String, val rows: JSONArray)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        QtAndroidContext.set(this)
         NativeSettings.applyNightMode(this)
         super.onCreate(savedInstanceState)
         ctxId = intent.getIntExtra(EXTRA_CTX, 0)

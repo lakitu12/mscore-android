@@ -1,5 +1,5 @@
 diff --git a/buildscripts/cmake/GetPlatformInfo.cmake b/buildscripts/cmake/GetPlatformInfo.cmake
-index 8c51c7b3..8d4d030e 100644
+index 8c51c7b35292f56fb30fb87758da0db6b75cba02..8d4d030e88809f45ff12a2686da78dcde5279ee1 100644
 --- a/buildscripts/cmake/GetPlatformInfo.cmake
 +++ b/buildscripts/cmake/GetPlatformInfo.cmake
 @@ -22,6 +22,24 @@ if (PLATFORM_DETECTED)
@@ -28,7 +28,7 @@ index 8c51c7b3..8d4d030e 100644
      set(OS_IS_WASM 1)
  elseif(${CMAKE_HOST_SYSTEM_NAME} MATCHES "Windows")
 diff --git a/framework/audio/driver/CMakeLists.txt b/framework/audio/driver/CMakeLists.txt
-index 1e790b70..1ddc4f31 100644
+index 1e790b70bc684184b5f35429491d9148a233d547..1ddc4f316305b4e6621363fd99bf47647a6ebc87 100644
 --- a/framework/audio/driver/CMakeLists.txt
 +++ b/framework/audio/driver/CMakeLists.txt
 @@ -79,6 +79,13 @@ elseif(OS_IS_LIN OR OS_IS_FBSD)
@@ -47,7 +47,7 @@ index 1e790b70..1ddc4f31 100644
          platform/osx/osxaudiodriver.mm
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.cpp b/framework/audio/driver/platform/android/androidaudiodriver.cpp
 new file mode 100644
-index 00000000..e3190d8a
+index 0000000000000000000000000000000000000000..e3190d8a353dbb0e318e7961fc26596d9b33e17d
 --- /dev/null
 +++ b/framework/audio/driver/platform/android/androidaudiodriver.cpp
 @@ -0,0 +1,213 @@
@@ -266,7 +266,7 @@ index 00000000..e3190d8a
 +}
 diff --git a/framework/audio/driver/platform/android/androidaudiodriver.h b/framework/audio/driver/platform/android/androidaudiodriver.h
 new file mode 100644
-index 00000000..4ea4f198
+index 0000000000000000000000000000000000000000..4ea4f198fe428d662b06e4c43cde78ea865adbe9
 --- /dev/null
 +++ b/framework/audio/driver/platform/android/androidaudiodriver.h
 @@ -0,0 +1,71 @@
@@ -343,7 +343,7 @@ index 00000000..4ea4f198
 +}
 \ No newline at end of file
 diff --git a/framework/audio/main/audiomodule.cpp b/framework/audio/main/audiomodule.cpp
-index 440ac237..01715107 100644
+index 440ac237477ca1d1267a8daaf22db52d8b7d8d4a..01715107167289fa506bb70415e45433f585c06d 100644
 --- a/framework/audio/main/audiomodule.cpp
 +++ b/framework/audio/main/audiomodule.cpp
 @@ -53,6 +53,13 @@
@@ -416,7 +416,7 @@ index 440ac237..01715107 100644
          return;
      }
 diff --git a/framework/audio/main/internal/audioconfiguration.cpp b/framework/audio/main/internal/audioconfiguration.cpp
-index 9ff6cba1..5e8541f9 100644
+index 9ff6cba1b8045ca036fc6348d9cf6dada9ed2f59..5e8541f9d05222e306eb36a8859d4b750e58f912 100644
 --- a/framework/audio/main/internal/audioconfiguration.cpp
 +++ b/framework/audio/main/internal/audioconfiguration.cpp
 @@ -24,6 +24,10 @@
@@ -457,7 +457,7 @@ index 9ff6cba1..5e8541f9 100644
  
      return paths;
 diff --git a/framework/audio/main/internal/audiodriverfactory.cpp b/framework/audio/main/internal/audiodriverfactory.cpp
-index b302083d..6dd9b0d1 100644
+index b302083da3ea510dd777176fd6de1dd7915de1a8..6dd9b0d1c942a42674693bb48f18a321a6239e67 100644
 --- a/framework/audio/main/internal/audiodriverfactory.cpp
 +++ b/framework/audio/main/internal/audiodriverfactory.cpp
 @@ -30,7 +30,7 @@
@@ -521,7 +521,7 @@ index b302083d..6dd9b0d1 100644
 +#endif
  }
 diff --git a/framework/global/CMakeLists.txt b/framework/global/CMakeLists.txt
-index 7074d9d2..9396edbd 100644
+index 7074d9d2aac6eebfbf9892bda42a4ff9b47cec13..9396edbd338abc0905e0dec1db2dca5d2101e791 100644
 --- a/framework/global/CMakeLists.txt
 +++ b/framework/global/CMakeLists.txt
 @@ -166,6 +166,13 @@ target_sources(muse_global PRIVATE
@@ -539,7 +539,7 @@ index 7074d9d2..9396edbd 100644
      target_sources(muse_global PRIVATE
          concurrency/taskscheduler.h
 diff --git a/framework/global/internal/systeminfo.cpp b/framework/global/internal/systeminfo.cpp
-index f3f5cbc1..d35755ff 100644
+index f3f5cbc11689cea78fb9d4bd4ceaa6f05a230f38..d35755ff2f22f49d8d506807d4c6aa79c0cc7d47 100644
 --- a/framework/global/internal/systeminfo.cpp
 +++ b/framework/global/internal/systeminfo.cpp
 @@ -49,7 +49,7 @@ void SystemInfo::init()
@@ -552,7 +552,7 @@ index f3f5cbc1..d35755ff 100644
  #endif
  
 diff --git a/framework/global/io/internal/filesystem.cpp b/framework/global/io/internal/filesystem.cpp
-index d3cb97d7..e012500a 100644
+index d3cb97d766abd88e2448f98dba97cad94924184f..e012500ab780a41575c78cf8ddc5c78a7c750af3 100644
 --- a/framework/global/io/internal/filesystem.cpp
 +++ b/framework/global/io/internal/filesystem.cpp
 @@ -34,6 +34,10 @@
@@ -608,7 +608,7 @@ index d3cb97d7..e012500a 100644
  
 diff --git a/framework/global/io/platform/android/androidfilebridge.cpp b/framework/global/io/platform/android/androidfilebridge.cpp
 new file mode 100644
-index 00000000..9c08ea18
+index 0000000000000000000000000000000000000000..9c08ea18480ca8ac96ea8cf7f29a918aa79613d1
 --- /dev/null
 +++ b/framework/global/io/platform/android/androidfilebridge.cpp
 @@ -0,0 +1,466 @@
@@ -1081,7 +1081,7 @@ index 00000000..9c08ea18
 \ No newline at end of file
 diff --git a/framework/global/io/platform/android/androidfilebridge.h b/framework/global/io/platform/android/androidfilebridge.h
 new file mode 100644
-index 00000000..1e8135e6
+index 0000000000000000000000000000000000000000..1e8135e67ff180e58569abe728211afa37be881f
 --- /dev/null
 +++ b/framework/global/io/platform/android/androidfilebridge.h
 @@ -0,0 +1,56 @@
@@ -1143,7 +1143,7 @@ index 00000000..1e8135e6
 +}
 \ No newline at end of file
 diff --git a/framework/global/runtime.cpp b/framework/global/runtime.cpp
-index 973b9944..87352c44 100644
+index 973b99448be6484f7319bc261f7ab389b2e39903..87352c4443c7f39b4f1e14a838976f6ec08621c5 100644
 --- a/framework/global/runtime.cpp
 +++ b/framework/global/runtime.cpp
 @@ -22,7 +22,7 @@
@@ -1165,7 +1165,7 @@ index 973b9944..87352c44 100644
      // Thread names are limited to 16 bytes on Linux, including the
      // terminating null.
 diff --git a/framework/interactive/internal/interactive.cpp b/framework/interactive/internal/interactive.cpp
-index daff96fe..783d48fc 100644
+index daff96fe161acac5911144a785b3dd5c26929b58..783d48fc337d1887fbe61784c7c4ec60b0369eea 100644
 --- a/framework/interactive/internal/interactive.cpp
 +++ b/framework/interactive/internal/interactive.cpp
 @@ -25,6 +25,10 @@
@@ -1251,7 +1251,7 @@ index daff96fe..783d48fc 100644
      options.setFlag(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
      QString result = QFileDialog::getSaveFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
 diff --git a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
-index 7bd307fd..e07447e7 100644
+index 7bd307fd3bccfa56cb8acd73b73512251f6e1f91..e07447e7a5ae8f9e4278f5953024152f1a39136c 100644
 --- a/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
 +++ b/framework/interactive/qml/Muse/Interactive/StandardDialog.qml
 @@ -21,6 +21,7 @@
@@ -1307,7 +1307,7 @@ index 7bd307fd..e07447e7 100644
              navigation.order: 1
  
 diff --git a/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml b/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
-index 5e36fce0..953d821b 100644
+index 5e36fce0f200d123330a07180dbc418290cf6128..953d821be95023a0b086ddfa055ee3640e970802 100644
 --- a/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
 +++ b/framework/interactive/qml/Muse/Interactive/StandardDialogPanel.qml
 @@ -43,6 +43,14 @@ Row {
@@ -1339,7 +1339,7 @@ index 5e36fce0..953d821b 100644
          spacing: 18
  
 diff --git a/framework/languages/internal/languagesconfiguration.cpp b/framework/languages/internal/languagesconfiguration.cpp
-index 67a3278b..de3f76a3 100644
+index 67a3278bd76e1d5cee38d41bde7a110352750c7f..de3f76a324846a296118155830a5d1f0616a91f6 100644
 --- a/framework/languages/internal/languagesconfiguration.cpp
 +++ b/framework/languages/internal/languagesconfiguration.cpp
 @@ -73,7 +73,13 @@ QUrl LanguagesConfiguration::languageFileServerUrl(const QString& languageCode)
@@ -1357,7 +1357,7 @@ index 67a3278b..de3f76a3 100644
  
  io::path_t LanguagesConfiguration::languagesUserAppDataPath() const
 diff --git a/framework/languages/internal/languagesservice.cpp b/framework/languages/internal/languagesservice.cpp
-index 7ab29800..7df1bd70 100644
+index 7ab29800f310a0ec8690eceed0d001e3008e6e08..7df1bd70e12cb2931c6624ebdd219b102c9d4cc3 100644
 --- a/framework/languages/internal/languagesservice.cpp
 +++ b/framework/languages/internal/languagesservice.cpp
 @@ -231,7 +231,7 @@ QString LanguagesService::effectiveLanguageCode(QString languageCode) const
@@ -1456,7 +1456,7 @@ index 7ab29800..7df1bd70 100644
      for (const QString& resourceName : configuration()->languageResourceNames()) {
          if (!lang.files.contains(resourceName)) {
 diff --git a/framework/media/internal/ffmpegutils.cpp b/framework/media/internal/ffmpegutils.cpp
-index 45de7fe0..78389520 100644
+index 45de7fe05984d2699498cd6208588ba85c4075b4..783895209f2e6ab223d7aa2dbd566af028432fce 100644
 --- a/framework/media/internal/ffmpegutils.cpp
 +++ b/framework/media/internal/ffmpegutils.cpp
 @@ -94,7 +94,7 @@ static FFmpegLibPaths libraryPathsForVersion(int ffmpegVer, const io::path_t& se
@@ -1478,7 +1478,7 @@ index 45de7fe0..78389520 100644
      size_t so = name.rfind(".so.");
      if (so != std::string::npos && so + 4 < name.size()) {
 diff --git a/framework/midi/CMakeLists.txt b/framework/midi/CMakeLists.txt
-index cb1b214e..56a81e0b 100644
+index cb1b214e35e9579cce2aef0b241ed1d245424ff6..56a81e0b28d23564c8c3616394a5a764ced30653 100644
 --- a/framework/midi/CMakeLists.txt
 +++ b/framework/midi/CMakeLists.txt
 @@ -80,6 +80,17 @@ elseif (OS_IS_LIN OR OS_IS_FBSD)
@@ -1501,7 +1501,7 @@ index cb1b214e..56a81e0b 100644
  if (MUSE_MODULE_MIDI_TESTS)
 diff --git a/framework/midi/internal/platform/android/amididevices.cpp b/framework/midi/internal/platform/android/amididevices.cpp
 new file mode 100644
-index 00000000..3299eed7
+index 0000000000000000000000000000000000000000..3299eed7a1fa6f413059e029052badcb61ed283c
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amididevices.cpp
 @@ -0,0 +1,160 @@
@@ -1668,7 +1668,7 @@ index 00000000..3299eed7
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amididevices.h b/framework/midi/internal/platform/android/amididevices.h
 new file mode 100644
-index 00000000..525c7ce7
+index 0000000000000000000000000000000000000000..525c7ce73a4078faf1bbd4ded12223bf3addccb6
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amididevices.h
 @@ -0,0 +1,61 @@
@@ -1736,7 +1736,7 @@ index 00000000..525c7ce7
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.cpp b/framework/midi/internal/platform/android/amidimidiinport.cpp
 new file mode 100644
-index 00000000..c8ed505c
+index 0000000000000000000000000000000000000000..c8ed505cb71d764bdfd19284d1205fe04fc6d7a5
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.cpp
 @@ -0,0 +1,367 @@
@@ -2110,7 +2110,7 @@ index 00000000..c8ed505c
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidiinport.h b/framework/midi/internal/platform/android/amidimidiinport.h
 new file mode 100644
-index 00000000..fa9e24fd
+index 0000000000000000000000000000000000000000..fa9e24fd7469410f4a642c9672d1db4be2788dd3
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidiinport.h
 @@ -0,0 +1,106 @@
@@ -2223,7 +2223,7 @@ index 00000000..fa9e24fd
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.cpp b/framework/midi/internal/platform/android/amidimidioutport.cpp
 new file mode 100644
-index 00000000..77e7ca6c
+index 0000000000000000000000000000000000000000..77e7ca6cec945ffe094f22850e2d074ee82c13b1
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.cpp
 @@ -0,0 +1,291 @@
@@ -2521,7 +2521,7 @@ index 00000000..77e7ca6c
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/amidimidioutport.h b/framework/midi/internal/platform/android/amidimidioutport.h
 new file mode 100644
-index 00000000..d5b52320
+index 0000000000000000000000000000000000000000..d5b52320851839c7be71bcafbcc7b1e9bb2944fc
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/amidimidioutport.h
 @@ -0,0 +1,86 @@
@@ -2614,7 +2614,7 @@ index 00000000..d5b52320
 \ No newline at end of file
 diff --git a/framework/midi/internal/platform/android/midistreamparser.h b/framework/midi/internal/platform/android/midistreamparser.h
 new file mode 100644
-index 00000000..aeefe5b5
+index 0000000000000000000000000000000000000000..aeefe5b5ce53490210b75474fc77ebfc9be978f5
 --- /dev/null
 +++ b/framework/midi/internal/platform/android/midistreamparser.h
 @@ -0,0 +1,138 @@
@@ -2758,7 +2758,7 @@ index 00000000..aeefe5b5
 +#endif // MUSE_MIDI_MIDISTREAMPARSER_H
 \ No newline at end of file
 diff --git a/framework/midi/midimodule.cpp b/framework/midi/midimodule.cpp
-index 545de20b..f25b2787 100644
+index 545de20ba489444a76506186643a364d8fd563a7..f25b278713cec0cec89c9a750cbe3e1ad61a3bfd 100644
 --- a/framework/midi/midimodule.cpp
 +++ b/framework/midi/midimodule.cpp
 @@ -24,7 +24,7 @@
@@ -2800,7 +2800,7 @@ index 545de20b..f25b2787 100644
      m_midiOutPort = std::make_shared<DummyMidiOutPort>();
      m_midiInPort = std::make_shared<DummyMidiInPort>();
 diff --git a/framework/midi/midimodule.h b/framework/midi/midimodule.h
-index fd857191..1d479241 100644
+index fd85719156c8a41e29da9d37e7946ff152712489..1d4792419061121366c156efc1878dbb7309ddef 100644
 --- a/framework/midi/midimodule.h
 +++ b/framework/midi/midimodule.h
 @@ -28,7 +28,7 @@
@@ -2843,7 +2843,7 @@ index fd857191..1d479241 100644
      std::shared_ptr<DummyMidiOutPort> m_midiOutPort;
      std::shared_ptr<DummyMidiInPort> m_midiInPort;
 diff --git a/framework/musesampler/internal/musesamplerconfiguration.cpp b/framework/musesampler/internal/musesamplerconfiguration.cpp
-index bbd6e600..48a90589 100644
+index bbd6e600f1aa4a39a8e984f45a72778b37968cab..48a90589209ef58ca0131450ea0a7cc0ad118f53 100644
 --- a/framework/musesampler/internal/musesamplerconfiguration.cpp
 +++ b/framework/musesampler/internal/musesamplerconfiguration.cpp
 @@ -43,7 +43,7 @@ muse::io::path_t MuseSamplerConfiguration::libraryPath() const
@@ -2855,8 +2855,39 @@ index bbd6e600..48a90589 100644
  muse::io::path_t MuseSamplerConfiguration::defaultLibraryPath() const
  {
      return globalConfig()->genericDataPath() + "/MuseSampler/lib/libMuseSamplerCoreLib.so";
+diff --git a/framework/network/internal/networkmanager.cpp b/framework/network/internal/networkmanager.cpp
+index 704a3094eaba3fa7e6954a0d55a73175cd1fc4da..5a65683388f53c1befd201fe5790659dbbfb340f 100644
+--- a/framework/network/internal/networkmanager.cpp
++++ b/framework/network/internal/networkmanager.cpp
+@@ -35,6 +35,17 @@ using namespace muse;
+ using namespace muse::network;
+ using namespace muse::async;
+ 
++static bool isOfflineAllowedHost(const QUrl& url)
++{
++    //! NOTE Offline mode exists so the update checks' DNS lookups cannot stall
++    //! application teardown on offline devices. The native Android shell also
++    //! drives sign-in and score sync from there, on user demand only; let the
++    //! cloud host through so those requests are not blocked while the update
++    //! checks (a different host) stay offline.
++    static const QStringList kAllowedHosts = { QStringLiteral("musescore.com") };
++    return kAllowedHosts.contains(url.host());
++}
++
+ static bool openDevice(QIODevicePtr& device, QIODevice::OpenModeFlag flags)
+ {
+     IF_ASSERT_FAILED(device) {
+@@ -269,7 +280,7 @@ QNetworkRequest NetworkManager::prepareRequest(const QUrl& url, const RequestHea
+ 
+ QNetworkReply* NetworkManager::sendRequest(RequestType type, const QNetworkRequest& request, const OutgoingDeviceVar& device)
+ {
+-    if (configuration()->isOffline() && isNetworkUrl(request.url())) {
++    if (configuration()->isOffline() && isNetworkUrl(request.url()) && !isOfflineAllowedHost(request.url())) {
+         LOGW() << "offline mode, the request is blocked: " << request.url().toString();
+         return new OfflineNetworkReply(QNetworkAccessManager::CustomOperation, request, m_manager);
+     }
 diff --git a/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml b/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
-index 21c3b98f..b64cdabf 100644
+index 21c3b98f2c6606d789ab53bfcce1ca5535448459..b64cdabf8d370edaed1789860bfb21a37e34491a 100644
 --- a/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
 +++ b/framework/shortcuts_v2/qml/Muse/Shortcuts/ShortcutsPage.qml
 @@ -62,7 +62,11 @@ Item {
@@ -2873,7 +2904,7 @@ index 21c3b98f..b64cdabf 100644
  
      StandardEditShortcutDialog {
 diff --git a/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml b/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
-index a257ed98..d33efdbb 100644
+index a257ed98cd6e0a41ce25bb64a7005320cf3191e1..d33efdbbaccff550b80830d9304d63fbfebfd671 100644
 --- a/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
 +++ b/framework/shortcuts_v2/qml/Muse/Shortcuts/internal/ShortcutsTopPanel.qml
 @@ -164,7 +164,7 @@ ColumnLayout {
@@ -2886,7 +2917,7 @@ index a257ed98..d33efdbb 100644
              hint: qsTrc("shortcuts", "Search shortcut")
  
 diff --git a/framework/stubs/extensions/CMakeLists.txt b/framework/stubs/extensions/CMakeLists.txt
-index 73b033b9..121bf749 100644
+index 73b033b9fba7ba3d76bfc5d63a898bb5b616a203..121bf749a6c390fadf1eccb7414a54359e10d3b2 100644
 --- a/framework/stubs/extensions/CMakeLists.txt
 +++ b/framework/stubs/extensions/CMakeLists.txt
 @@ -23,6 +23,8 @@ muse_create_module(muse_extensions ALIAS muse::extensions STUB)
@@ -2900,7 +2931,7 @@ index 73b033b9..121bf749 100644
  )
 diff --git a/framework/stubs/extensions/extensionsconfigurationstub.cpp b/framework/stubs/extensions/extensionsconfigurationstub.cpp
 new file mode 100644
-index 00000000..595ec9de
+index 0000000000000000000000000000000000000000..595ec9ded3bf769a204ddc46bd1535291c4230a1
 --- /dev/null
 +++ b/framework/stubs/extensions/extensionsconfigurationstub.cpp
 @@ -0,0 +1,66 @@
@@ -2972,7 +3003,7 @@ index 00000000..595ec9de
 +}
 diff --git a/framework/stubs/extensions/extensionsconfigurationstub.h b/framework/stubs/extensions/extensionsconfigurationstub.h
 new file mode 100644
-index 00000000..ae6bcb97
+index 0000000000000000000000000000000000000000..ae6bcb9787cccb7fdfbf553ee379bc7e185b6269
 --- /dev/null
 +++ b/framework/stubs/extensions/extensionsconfigurationstub.h
 @@ -0,0 +1,42 @@
@@ -3019,7 +3050,7 @@ index 00000000..ae6bcb97
 +};
 +}
 diff --git a/framework/stubs/extensions/extensionsstubmodule.cpp b/framework/stubs/extensions/extensionsstubmodule.cpp
-index d11613bf..fa39cc00 100644
+index d11613bfa97917a3c83035c2abf627bf1abf21b6..fa39cc0046db3b4753cea26c760bcbc10c5a992d 100644
 --- a/framework/stubs/extensions/extensionsstubmodule.cpp
 +++ b/framework/stubs/extensions/extensionsstubmodule.cpp
 @@ -22,6 +22,7 @@
@@ -3039,7 +3070,7 @@ index d11613bf..fa39cc00 100644
  
  IContextSetup* ExtensionsModule::newContext(const ContextPtr& ctx) const
 diff --git a/framework/stubs/midiremote/midiremotestub.cpp b/framework/stubs/midiremote/midiremotestub.cpp
-index 71ef0df9..fea7ae5f 100644
+index 71ef0df9536e0b65f8237edd0a57ddeeeee97e8e..fea7ae5f42aaab4bac252d45ae085ffcc170bbed 100644
 --- a/framework/stubs/midiremote/midiremotestub.cpp
 +++ b/framework/stubs/midiremote/midiremotestub.cpp
 @@ -59,5 +59,9 @@ void MidiRemoteStub::setCurrentActionEvent(const muse::midi::Event&)
@@ -3054,7 +3085,7 @@ index 71ef0df9..fea7ae5f 100644
 +    return muse::make_ret(Ret::Code::Undefined);
  }
 diff --git a/framework/ui/internal/guiapplication.cpp b/framework/ui/internal/guiapplication.cpp
-index ef47a98c..a78334f2 100644
+index ef47a98c51bb04e599255db19a3dce1a509d2427..a78334f29d2e29092e3cc78842951646ba616521 100644
 --- a/framework/ui/internal/guiapplication.cpp
 +++ b/framework/ui/internal/guiapplication.cpp
 @@ -37,6 +37,14 @@
@@ -3125,7 +3156,7 @@ index ef47a98c..a78334f2 100644
      m_windows[ctxId->id] = window;
  
 diff --git a/framework/ui/internal/uiconfiguration.cpp b/framework/ui/internal/uiconfiguration.cpp
-index e004ebc3..7e395a3f 100644
+index e004ebc3169aadae588ca044e0a615fefa107ba0..7e395a3f50f876e119121019fc9ffac6feb342dc 100644
 --- a/framework/ui/internal/uiconfiguration.cpp
 +++ b/framework/ui/internal/uiconfiguration.cpp
 @@ -672,7 +672,13 @@ std::string UiConfiguration::defaultFontFamily() const
@@ -3143,7 +3174,7 @@ index e004ebc3..7e395a3f 100644
  
  void UiConfiguration::resetFonts()
 diff --git a/framework/ui/qml/Muse/Ui/qmlaccessible.cpp b/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
-index 8e8b8f2c..55eb09b5 100644
+index 8e8b8f2ce98f581b05916d93e8d025849292a838..55eb09b52282ac2840c4a64f05e7aba56d9c5a29 100644
 --- a/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
 +++ b/framework/ui/qml/Muse/Ui/qmlaccessible.cpp
 @@ -175,7 +175,7 @@ int AccessibleItem::accessibleCursorPosition() const
@@ -3156,7 +3187,7 @@ index 8e8b8f2c..55eb09b5 100644
  #else
      return text().mid(start, end - start);
 diff --git a/framework/ui/uimodule.cpp b/framework/ui/uimodule.cpp
-index d8ba628a..f26fb713 100644
+index d8ba628ae6da153ab8285d3367613aed9b39f860..f26fb7137eb60168710762277216a028f0043b15 100644
 --- a/framework/ui/uimodule.cpp
 +++ b/framework/ui/uimodule.cpp
 @@ -47,7 +47,7 @@
@@ -3187,7 +3218,7 @@ index d8ba628a..f26fb713 100644
      #else
      m_windowsController = std::make_shared<WindowsController>();
 diff --git a/framework/ui/uimodule.h b/framework/ui/uimodule.h
-index 748d3227..8a8f2a30 100644
+index 748d32272d2745a7ed738e12e313380164fe5c4e..8a8f2a3099e32d3a8110e150fd26bcb3d2a3519d 100644
 --- a/framework/ui/uimodule.h
 +++ b/framework/ui/uimodule.h
 @@ -38,7 +38,7 @@ class WidgetStyle;
@@ -3209,7 +3240,7 @@ index 748d3227..8a8f2a30 100644
      #else
      std::shared_ptr<StubPlatformTheme> m_platformTheme;
 diff --git a/framework/ui/view/widgetstatestore.cpp b/framework/ui/view/widgetstatestore.cpp
-index 88fc93a5..a7a0afed 100644
+index 88fc93a581b268a9f02fc7aeee9e8d601f4c7115..a7a0afed5b57fb80626cb1a66dc33e8cdfc5e3c7 100644
 --- a/framework/ui/view/widgetstatestore.cpp
 +++ b/framework/ui/view/widgetstatestore.cpp
 @@ -28,16 +28,27 @@ using namespace muse::ui;
@@ -3247,7 +3278,7 @@ index 88fc93a5..a7a0afed 100644
 +#endif
  }
 diff --git a/framework/ui/view/widgetutils.h b/framework/ui/view/widgetutils.h
-index 9eb356ae..12ce4fb4 100644
+index 9eb356aeea70cf668131d143dd8cf93b98e17834..12ce4fb48746d3b1b6da6ac8945cd190c90fd9f9 100644
 --- a/framework/ui/view/widgetutils.h
 +++ b/framework/ui/view/widgetutils.h
 @@ -24,6 +24,13 @@
@@ -3317,7 +3348,7 @@ index 9eb356ae..12ce4fb4 100644
      static inline std::enable_if_t<std::is_base_of_v<QWidget, W>, void>
      setWidgetIcon(W* widget, IconCode::Code iconCode)
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml b/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
-index 4f15f98d..8e977fc3 100644
+index 4f15f98d46dad334209778741128bd4fdd1a3a5f..8e977fc376406a8ae11dbcd8096259d528a5cc61 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/ButtonBox.qml
 @@ -80,11 +80,24 @@ Container {
@@ -3346,7 +3377,7 @@ index 4f15f98d..8e977fc3 100644
          button.buttonRole = buttonRole
          button.isLeftSide = isLeftSide
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml b/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
-index 6e5e1d50..d22a201a 100644
+index 6e5e1d506580d74b660a6985b65d6d33a92e1e40..d22a201adeb240919bf7d10b107af17cdec7d283 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/ListItemBlank.qml
 @@ -29,6 +29,9 @@ FocusableControl {
@@ -3368,7 +3399,7 @@ index 6e5e1d50..d22a201a 100644
      mouseArea.onHoveredChanged: root.hovered(mouseArea.containsMouse, mouseArea.mouseX, mouseArea.mouseY)
  
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml b/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
-index ec2851f4..caee03ba 100644
+index ec2851f444a40a40f42f78abdb4fab04ce741d8c..caee03ba5f8e149e035518f7adefeeb076f77f40 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/StyledDialogView.qml
 @@ -64,8 +64,15 @@ DialogView {
@@ -3390,7 +3421,7 @@ index ec2851f4..caee03ba 100644
          implicitWidth: contentBody.implicitWidth + root.margins * 2
          implicitHeight: contentBody.implicitHeight + root.margins * 2
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml b/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
-index 27d8101c..b9f0686a 100644
+index 27d8101c87558a85428b9257d058da2f76347033..b9f0686adbf3ad17a943901c7111825f00c7ca23 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/ValueList.qml
 @@ -96,9 +96,12 @@ Item {
@@ -3409,7 +3440,7 @@ index 27d8101c..b9f0686a 100644
  
          readonly property bool sectionsEnabled: root.sectionRoleName !== ""
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
-index fa8f1adf..a21dd958 100644
+index fa8f1adf777b43c98cb6fc57b44ede76e99842ba..a21dd958dc0cebb6f9364e6b28b0f5d1d093f012 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
 +++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
 @@ -51,6 +51,49 @@ void DialogView::initView()
@@ -3505,7 +3536,7 @@ index fa8f1adf..a21dd958 100644
  
  QRect DialogView::viewGeometry() const
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
-index 5d816390..89956685 100644
+index 5d816390b17468fcf27f0c71142ab212b71a4fdd..8995668509d30e3c51ef1bcfdef9aa99d24fab30 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
 +++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
 @@ -24,6 +24,8 @@
@@ -3534,7 +3565,7 @@ index 5d816390..89956685 100644
      QString m_title;
      bool m_modal = true;
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
-index 86f04107..e901fb6f 100644
+index 86f041075ba7b8ab2a39ecd397a0450b5aa44eed..e901fb6fa98f2b7f883f5bfba932a80a2851b13d 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/MenuMetrics.qml
 @@ -20,6 +20,7 @@
@@ -3555,7 +3586,7 @@ index 86f04107..e901fb6f 100644
              }
          }
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
-index 47c89c0a..e66acf74 100644
+index 47c89c0a2cc22e110a98c812939b124f5ddaaafb..e66acf74aaac54106210f63147679a6e38add215 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenu.qml
 @@ -123,10 +123,16 @@ MenuView {
@@ -3676,7 +3707,7 @@ index 47c89c0a..e66acf74 100644
                                  if (subMenuShowed) {
                                      root.subMenuLoader.close()
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
-index e6d4dd98..be69fd46 100644
+index e6d4dd98b8ac4d0dd114f3c16ffa45a04027076f..be69fd46101b645ab76bd779912fe25b3a431090 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
 +++ b/framework/uicomponents/qml/Muse/UiComponents/internal/StyledMenuItem.qml
 @@ -118,9 +118,23 @@ ListItemBlank {
@@ -3717,7 +3748,7 @@ index e6d4dd98..be69fd46 100644
          }
      }
 diff --git a/framework/update/updatemodule.cpp b/framework/update/updatemodule.cpp
-index ae5b4452..d17aff71 100644
+index ae5b445234843148e5fe5d68cf0cbf9cafe725c3..d17aff71c06f92079d98fd5a640d08975a4a0059 100644
 --- a/framework/update/updatemodule.cpp
 +++ b/framework/update/updatemodule.cpp
 @@ -42,7 +42,7 @@

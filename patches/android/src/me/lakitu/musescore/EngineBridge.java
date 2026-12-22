@@ -1,5 +1,10 @@
 package me.lakitu.musescore;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import org.qtproject.qt.android.QtAndroidContext;
+
 /**
  * Small Java facade between the native Android front end and the MuseScore
  * engine running in the same process. The native methods are implemented in
@@ -9,6 +14,34 @@ package me.lakitu.musescore;
  */
 public final class EngineBridge {
     private EngineBridge() {
+    }
+
+    private static volatile boolean sLibrariesLoaded;
+
+    /** Whether the engine library is loaded in this process. */
+    public static boolean librariesLoaded() {
+        return sLibrariesLoaded;
+    }
+
+    /**
+     * Load the engine library. Qt captures the Android context once, at
+     * library-load time, so load from a QtActivity bootstrap (after
+     * QtActivityDelegateBase registered the Activity) whenever possible;
+     * non-Qt Activities call it only when a cloud command needs the engine.
+     *
+     * Qt6Core goes first on purpose: its JNI_OnLoad stores the JavaVM,
+     * and libQt6Quick's JNI_OnLoad dereferences it when ART runs the
+     * dependency initialisers in linker order.
+     */
+    public static synchronized boolean loadLibraries() {
+        if (sLibrariesLoaded) {
+            return true;
+        }
+        final String suffix = "_" + android.os.Build.SUPPORTED_ABIS[0];
+        System.loadLibrary("Qt6Core" + suffix);
+        System.loadLibrary("mscore" + suffix);
+        sLibrariesLoaded = true;
+        return true;
     }
 
     public interface Listener {
@@ -23,6 +56,20 @@ public final class EngineBridge {
         void onPanelOpened(boolean opened);
 
         void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId);
+
+        void onUserAuthorized(String userName);
+
+        void onCloudScores(String scoresJson);
+
+        /**
+         * Called from C++ when something wants to open a URL (the OAuth
+         * authorization page). Return true when the listener consumed it
+         * (e.g. the login web view); otherwise the engine falls back to a
+         * view intent.
+         */
+        default boolean onCloudOpenUrl(String url) {
+            return false;
+        }
     }
 
     private static volatile Listener sListener;
@@ -43,6 +90,40 @@ public final class EngineBridge {
         if (listener != null) {
             listener.onTitleChanged(title);
         }
+    }
+
+    /** Called from C++ when the MuseScore.com authorization state changes. */
+    public static void onUserAuthorized(String userName) {
+        Listener listener = sListener;
+        if (listener != null) {
+            listener.onUserAuthorized(userName);
+        }
+    }
+
+    /** Called from C++ with the account's cloud score list as compact JSON. */
+    public static void onCloudScores(String scoresJson) {
+        Listener listener = sListener;
+        if (listener != null) {
+            listener.onCloudScores(scoresJson);
+        }
+    }
+
+    /** Called from C++ (ShellPlatformInteractive::openUrl) with a URL to open. */
+    public static void onCloudOpenUrl(String url) {
+        Listener listener = sListener;
+        if (listener != null && listener.onCloudOpenUrl(url)) {
+            return;
+        }
+        Activity activity = QtAndroidContext.activity();
+        if (activity != null) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                return;
+            } catch (android.content.ActivityNotFoundException e) {
+                // No browser on this device (e.g. the waydroid image).
+            }
+        }
+        android.util.Log.w("EngineBridge", "no handler for URL: " + url);
     }
 
     /** Called from C++ when note input starts or stops. */
@@ -137,4 +218,29 @@ public final class EngineBridge {
 
     /** Finish the engine dialog: commit the changes or roll them back. */
     public static native void dialogClose(String kind, boolean accept);
+
+    /** Start the MuseScore.com OAuth sign-in; opens the system browser. */
+    public static native void cloudSignIn();
+
+    /** End the OAuth session. */
+    public static native void cloudSignOut();
+
+    /** Re-read the authorization state and push it via onUserAuthorized. */
+    public static native void cloudRefreshAccount();
+
+    /** Fetch the account's cloud score list; pushes it via onCloudScores. */
+    public static native void cloudLoadScores();
+
+    /** Download and open one cloud score (musescore://open-score/id). */
+    public static native void cloudOpenScore(int scoreId, String displayName);
+
+    /** The signed-in account name, or empty when signed out. */
+    public static native String cloudUserName();
+
+    /**
+     * Whether the engine has fully started (modules registered, QML scene
+     * created). The cloud commands are queued onto the Qt loop, so callers
+     * issued from a non-Qt context poll this first.
+     */
+    public static native boolean cloudEngineReady();
 }

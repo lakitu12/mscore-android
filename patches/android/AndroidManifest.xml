@@ -46,6 +46,13 @@
             android:label="@string/instrument_title" />
 
         <activity
+            android:name="me.lakitu.musescore.CloudScoresActivity"
+            android:exported="false"
+            android:label="@string/cloud_scores"
+            android:theme="@style/Theme.MuseScore.Form"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <activity
             android:name="me.lakitu.musescore.EditStyleActivity"
             android:exported="false"
             android:label="@string/edit_style_title"

@@ -1,5 +1,6 @@
 package me.lakitu.musescore
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -25,6 +26,24 @@ object Ui {
         (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
     fun color(context: Context, res: Int): Int = ContextCompat.getColor(context, res)
+
+    /** The cloud commands are queued onto the engine's Qt loop, which only
+     *  runs once the engine has fully started (the native entry runs after
+     *  the first layout pass). Poll until the engine reports ready, then run
+     *  the command. */
+    fun postWhenEngineReady(activity: Activity, block: () -> Unit) {
+        var attempt = 0
+        fun tryPost() {
+            if (EngineBridge.cloudEngineReady()) {
+                block()
+            } else if (attempt++ < 200) {
+                activity.window.decorView.postDelayed({ tryPost() }, 50)
+            } else {
+                android.util.Log.w("Ui", "engine never became ready; cloud command dropped")
+            }
+        }
+        tryPost()
+    }
 
     fun isNight(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
