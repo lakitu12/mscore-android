@@ -121,7 +121,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (cloudLoginOverlay?.parent != null) {
-            dismissCloudLogin()
+            dismissCloudLoginAndReturn()
             return
         }
         if (panelOpen) {
@@ -136,7 +136,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         // native shell has to take the key first (unless the IME is open).
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
             if (cloudLoginOverlay?.parent != null) {
-                dismissCloudLogin()
+                dismissCloudLoginAndReturn()
                 return true
             }
             if (panelOpen) {
@@ -321,7 +321,7 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         }
         cloudLoginOverlay = ov
 
-        val header = Ui.header(context, getString(R.string.cloud_sign_in), onBack = { dismissCloudLogin() })
+        val header = Ui.header(context, getString(R.string.cloud_sign_in), onBack = { dismissCloudLoginAndReturn() })
         ov.addView(header, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -353,6 +353,17 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         cloudLoginOverlay = null
         loginWeb?.destroy()
         loginWeb = null
+    }
+
+    /** Closes the login overlay and returns to the home screen it was
+     *  started from. A score session open behind the overlay stays on
+     *  screen; without one the QML home page would be exposed, which is
+     *  not where sign-in was initiated. */
+    private fun dismissCloudLoginAndReturn() {
+        dismissCloudLogin()
+        if (openPath.isNullOrEmpty()) {
+            goHome()
+        }
     }
 
     /**
