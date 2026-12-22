@@ -12783,6 +12783,149 @@ index 56ac379b82..fea7030441 100644
 +        }
      }
  }
+diff --git a/src/project/qml/MuseScore/Project/MigrationDialog.qml b/src/project/qml/MuseScore/Project/MigrationDialog.qml
+index 81f2ceb330..5cd205f38d 100644
+--- a/src/project/qml/MuseScore/Project/MigrationDialog.qml
++++ b/src/project/qml/MuseScore/Project/MigrationDialog.qml
+@@ -23,7 +23,9 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import QtQuick.Controls
+ import QtQuick.Layouts
++import QtQuick.Window
+ 
+ import Muse.Ui
+ import Muse.UiComponents
+@@ -46,24 +48,71 @@ StyledDialogView {
+     property bool isRemapPercussion: true
+     property bool isAskAgain: true
+ 
+-    contentHeight: {
++    //! NOTE The desktop dialog is wider than a phone in portrait. The window is
++    //! clipped to the screen while the content keeps the desktop width, so cap
++    //! the dialog to the screen and let the content wrap and scroll instead of
++    //! running off the right edge.
++    readonly property int desktopContentWidth: {
+         switch (root.migrationType) {
+-        case MigrationType.Pre_3_6: return 533 // 517 just fits, then add 16
+-        case MigrationType.Ver_3_6: return 271 // 255 just fits, then add 16
++        case MigrationType.Pre_3_6: return 590
++        case MigrationType.Ver_3_6: return 491
+         case MigrationType.Unknown: return 0
+         }
+         return 600
+     }
+ 
+-    contentWidth: {
++    readonly property int desktopContentHeight: {
+         switch (root.migrationType) {
+-        case MigrationType.Pre_3_6: return 590
+-        case MigrationType.Ver_3_6: return 491
++        case MigrationType.Pre_3_6: return 533 // 517 just fits, then add 16
++        case MigrationType.Ver_3_6: return 271 // 255 just fits, then add 16
+         case MigrationType.Unknown: return 0
+         }
+         return 600
+     }
+ 
++    readonly property real maxContentWidth: Math.max(240, Screen.width - 16)
++    readonly property real maxContentHeight: Math.max(240, Screen.height - 32)
++    readonly property bool fitsDesktopSize: desktopContentWidth <= maxContentWidth
++                                            && desktopContentHeight <= maxContentHeight
++    readonly property real contentColumnHeight: contentColumn.implicitHeight + footer.implicitHeight
++                                                + footer.Layout.topMargin + footer.Layout.bottomMargin
++                                                + separator.height
++
++    function applyContentSize() {
++        root.contentWidth = Math.min(root.desktopContentWidth, root.maxContentWidth)
++        root.contentHeight = root.fitsDesktopSize
++                ? root.desktopContentHeight
++                : Math.min(root.maxContentHeight, Math.max(root.desktopContentHeight, root.contentColumnHeight))
++    }
++
++    contentWidth: Math.min(desktopContentWidth, maxContentWidth)
++    contentHeight: fitsDesktopSize
++                   ? desktopContentHeight
++                   : Math.min(maxContentHeight, Math.max(desktopContentHeight, contentColumnHeight))
++
++    //! NOTE DialogView::updateGeometry writes the geometry it settled on back
++    //! into contentWidth / contentHeight, which cuts the bindings above. Re-apply
++    //! the size when the screen turns or the wrapped content changes height.
++    Connections {
++        target: Screen
++
++        function onWidthChanged() {
++            root.applyContentSize()
++        }
++
++        function onHeightChanged() {
++            root.applyContentSize()
++        }
++    }
++
++    Connections {
++        target: contentColumn
++
++        function onImplicitHeightChanged() {
++            root.applyContentSize()
++        }
++    }
++
+     //! NOTE Different dialogs for different migration versions
+     onOpened: {
+         switch(root.migrationType) {
+@@ -78,6 +127,8 @@ StyledDialogView {
+         default:
+             console.assert(false, "Wrong migration type!")
+         }
++
++        Qt.callLater(root.applyContentSize)
+     }
+ 
+     function makeRet(isApply) {
+@@ -103,18 +154,35 @@ StyledDialogView {
+         spacing: 0
+         anchors.fill: parent
+ 
+-        Loader {
+-            id: loader
++        StyledFlickable {
++            id: scroll
+ 
+             Layout.fillWidth: true
+-            Layout.margins: 20
++            Layout.fillHeight: true
+ 
+-            onLoaded: {
+-                item.activateNavigation()
++            contentWidth: width
++            contentHeight: contentColumn.implicitHeight
++
++            ColumnLayout {
++                id: contentColumn
++
++                width: scroll.width
++                spacing: 0
++
++                Loader {
++                    id: loader
++
++                    Layout.fillWidth: true
++                    Layout.margins: 20
++
++                    onLoaded: {
++                        item.activateNavigation()
++                    }
++                }
+             }
+         }
+ 
+-        SeparatorLine { }
++        SeparatorLine { id: separator }
+ 
+         RowLayout {
+             id: footer
 diff --git a/src/project/qml/MuseScore/Project/NewScoreDialog.qml b/src/project/qml/MuseScore/Project/NewScoreDialog.qml
 index b2d176f512..6de4315307 100644
 --- a/src/project/qml/MuseScore/Project/NewScoreDialog.qml
@@ -13244,6 +13387,122 @@ index 7dbeaac1c6..7929c8d353 100644
  
              FlatButton {
                  navigation.name: "NewScore"
+diff --git a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
+index 97193690e1..e92eb4906d 100644
+--- a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
++++ b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentFor362.qml
+@@ -68,6 +68,10 @@ ColumnLayout {
+         id: headerTitle
+         text: qsTrc("project/migration", "This file was last saved in MuseScore %1").arg(root.appVersion)
+         font: ui.theme.tabBoldFont
++        wrapMode: Text.WordWrap
++        horizontalAlignment: Text.AlignLeft
++
++        Layout.fillWidth: true
+     }
+ 
+     StyledTextLabel {
+@@ -86,6 +90,8 @@ ColumnLayout {
+               .arg("https://musescore.org/node/367337") // non-'/en' URL should redirect to translated version, if available
+         checked: root.isRemapPercussion
+ 
++        Layout.fillWidth: true
++
+         navigation.panel: root.navigationPanel
+         navigation.row: 1
+ 
+diff --git a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
+index 1de09e7fab..b55afa120d 100644
+--- a/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
++++ b/src/project/qml/MuseScore/Project/internal/Migration/MigrationContentForPre362.qml
+@@ -72,15 +72,25 @@ ColumnLayout {
+         id: header
+         spacing: 8
+ 
++        Layout.fillWidth: true
++
+         StyledTextLabel {
+             id: headerTitle
+             font: ui.theme.tabBoldFont
+             text: qsTrc("project/migration", "This file was last saved in MuseScore %1").arg(root.appVersion)
++            wrapMode: Text.WordWrap
++            horizontalAlignment: Text.AlignLeft
++
++            Layout.fillWidth: true
+         }
+ 
+         StyledTextLabel {
+             id: headerSubtitle
+             text: qsTrc("project/migration", "Select the engraving improvements you would like to apply to your score")
++            wrapMode: Text.WordWrap
++            horizontalAlignment: Text.AlignLeft
++
++            Layout.fillWidth: true
+         }
+     }
+ 
+@@ -97,9 +107,9 @@ ColumnLayout {
+ 
+         Image {
+             source: "migration.png"
+-            height: 158
+             fillMode: Image.PreserveAspectFit
+-            anchors.centerIn: parent
++            anchors.fill: parent
++            anchors.margins: 10
+         }
+     }
+ 
+@@ -107,11 +117,15 @@ ColumnLayout {
+         id: checkboxes
+         spacing: 8
+ 
++        Layout.fillWidth: true
++
+         CheckBox {
+             id: lelandOption
+             text: qsTrc("project/migration", "Our new notation font, Leland")
+             checked: root.isApplyLeland
+ 
++            Layout.fillWidth: true
++
+             navigation.panel: root.navigationPanel
+             navigation.row: 1
+ 
+@@ -125,6 +139,8 @@ ColumnLayout {
+             text: qsTrc("project/migration", "Our new text font, Edwin")
+             checked: root.isApplyEdwin
+ 
++            Layout.fillWidth: true
++
+             navigation.panel: root.navigationPanel
+             navigation.row: 2
+ 
+@@ -139,6 +155,8 @@ ColumnLayout {
+                   .arg("https://musescore.org/node/367337") // non-'/en' URL should redirect to translated version, if available
+             checked: root.isRemapPercussion
+ 
++            Layout.fillWidth: true
++
+             navigation.panel: root.navigationPanel
+             navigation.row: 3
+ 
+@@ -152,9 +170,15 @@ ColumnLayout {
+         id: info
+         spacing: 12
+ 
++        Layout.fillWidth: true
++
+         StyledTextLabel {
+             id: affectedLabel
+             text: qsTrc("project/migration", "Please note: score layouts will be affected by improvements to MuseScore Studio")
++            wrapMode: Text.WordWrap
++            horizontalAlignment: Text.AlignLeft
++
++            Layout.fillWidth: true
+         }
+ 
+         FlatButton {
 diff --git a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml b/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
 index dac7299ba8..02c52d24f8 100644
 --- a/src/project/qml/MuseScore/Project/internal/NewScore/AdditionalInfoView.qml
