@@ -121,10 +121,10 @@ index 428061d792..ec81bf80bd 100644
  ###########################################
 diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
 new file mode 100644
-index 0000000000..279260468d
+index 0000000000..974e960863
 --- /dev/null
 +++ b/android/AndroidManifest.xml
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,101 @@
 +<?xml version="1.0"?>
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +    package="me.lakitu.musescore"
@@ -171,6 +171,27 @@ index 0000000000..279260468d
 +            android:name="me.lakitu.musescore.InstrumentPickerActivity"
 +            android:exported="false"
 +            android:label="@string/instrument_title" />
++
++        <activity
++            android:name="me.lakitu.musescore.EditStyleActivity"
++            android:exported="false"
++            android:label="@string/edit_style_title"
++            android:theme="@style/Theme.MuseScore.Form"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
++
++        <activity
++            android:name="me.lakitu.musescore.PageSettingsActivity"
++            android:exported="false"
++            android:label="@string/page_settings_title"
++            android:theme="@style/Theme.MuseScore.Form"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
++
++        <activity
++            android:name="me.lakitu.musescore.StaffPropertiesActivity"
++            android:exported="false"
++            android:label="@string/staff_properties_title"
++            android:theme="@style/Theme.MuseScore.Form"
++            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 +
 +        <activity
 +            android:name="me.lakitu.musescore.ScoreActivity"
@@ -1676,10 +1697,10 @@ index 0000000000..3ec867dd8a
 +</resources>
 diff --git a/android/res/values-zh-rCN/strings.xml b/android/res/values-zh-rCN/strings.xml
 new file mode 100644
-index 0000000000..ce2e75eab7
+index 0000000000..de84d0a96c
 --- /dev/null
 +++ b/android/res/values-zh-rCN/strings.xml
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,71 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="back">返回</string>
@@ -1742,6 +1763,14 @@ index 0000000000..ce2e75eab7
 +    <string name="settings_language_follow_system">跟随系统</string>
 +    <string name="settings_clear_recent">清空最近乐谱</string>
 +    <string name="clear_recent_done">已清空最近乐谱</string>
++    <string name="page_settings_title">页面设置</string>
++    <string name="staff_properties_title">谱表属性</string>
++    <string name="edit_style_title">样式</string>
++    <string name="dialog_ok">确定</string>
++    <string name="dialog_reset">重置</string>
++    <string name="dialog_part_not_migrated">此部分尚未迁移到原生界面</string>
++    <string name="dialog_no_selection">请先在乐谱上选中一个元素</string>
++    <string name="dialog_open_failed">无法打开此对话框</string>
 +</resources>
 diff --git a/android/res/values/bools.xml b/android/res/values/bools.xml
 new file mode 100644
@@ -1773,10 +1802,10 @@ index 0000000000..8adb2da1ae
 +</resources>
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 new file mode 100644
-index 0000000000..2c4690a213
+index 0000000000..81663bd8bb
 --- /dev/null
 +++ b/android/res/values/strings.xml
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,72 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">MuseScore Studio</string>
@@ -1840,13 +1869,21 @@ index 0000000000..2c4690a213
 +    <string name="settings_language_follow_system">Follow system</string>
 +    <string name="settings_clear_recent">Clear recent scores</string>
 +    <string name="clear_recent_done">Recent scores cleared</string>
++    <string name="page_settings_title">Page settings</string>
++    <string name="staff_properties_title">Staff properties</string>
++    <string name="edit_style_title">Style</string>
++    <string name="dialog_ok">OK</string>
++    <string name="dialog_reset">Reset</string>
++    <string name="dialog_part_not_migrated">This part has not been migrated to the native dialog yet</string>
++    <string name="dialog_no_selection">Select an element on the score first</string>
++    <string name="dialog_open_failed">Could not open this dialog</string>
 +</resources>
 diff --git a/android/res/values/themes.xml b/android/res/values/themes.xml
 new file mode 100644
-index 0000000000..fb884478b8
+index 0000000000..995f1630dc
 --- /dev/null
 +++ b/android/res/values/themes.xml
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,31 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <style name="Theme.MuseScore" parent="Theme.Material3.DayNight.NoActionBar">
@@ -1868,13 +1905,34 @@ index 0000000000..fb884478b8
 +        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
 +        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
 +    </style>
++
++    <!-- The native engine dialogs are full-screen Activities, but they must
++         stay translucent to Android so the ScoreActivity underneath is only
++         paused, not stopped: Qt stops pumping its event loop once the Qt
++         Activity is stopped, which would hang every JNI call back into it. -->
++    <style name="Theme.MuseScore.Form" parent="Theme.MuseScore">
++        <item name="android:windowIsTranslucent">true</item>
++        <item name="android:windowBackground">@android:color/transparent</item>
++    </style>
 +</resources>
+diff --git a/android/src/me/lakitu/musescore/EditStyleActivity.kt b/android/src/me/lakitu/musescore/EditStyleActivity.kt
+new file mode 100644
+index 0000000000..d429457f89
+--- /dev/null
++++ b/android/src/me/lakitu/musescore/EditStyleActivity.kt
+@@ -0,0 +1,6 @@
++package me.lakitu.musescore
++
++class EditStyleActivity : NativeFormActivity() {
++    override val kind = "style"
++    override val titleRes = R.string.edit_style_title
++}
 diff --git a/android/src/me/lakitu/musescore/EngineBridge.java b/android/src/me/lakitu/musescore/EngineBridge.java
 new file mode 100644
-index 0000000000..7ec78f2ab5
+index 0000000000..e7ee803244
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/EngineBridge.java
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,140 @@
 +package me.lakitu.musescore;
 +
 +/**
@@ -1898,6 +1956,8 @@ index 0000000000..7ec78f2ab5
 +        void onBackgroundScoreSaved(String path);
 +
 +        void onPanelOpened(boolean opened);
++
++        void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId);
 +    }
 +
 +    private static volatile Listener sListener;
@@ -1952,6 +2012,16 @@ index 0000000000..7ec78f2ab5
 +        }
 +    }
 +
++    /** Called from C++ instead of opening one of the Qt widget dialogs. */
++    public static void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId) {
++        Listener listener = sListener;
++        android.util.Log.i("MSDLG", "java request kind=" + kind + " page=" + pageCode
++                + " sub=" + subPageCode + " ctx=" + ctxId + " listener=" + (listener != null));
++        if (listener != null) {
++            listener.onNativeDialogRequested(kind, pageCode, subPageCode, ctxId);
++        }
++    }
++
 +    /** Dispatch a command:// URI on the engine's Qt thread. */
 +    public static native void dispatchCommand(String command);
 +
@@ -1990,6 +2060,18 @@ index 0000000000..7ec78f2ab5
 +
 +    /** Tell the QML editor that the score was reloaded, so it refits the zoom. */
 +    public static native void notifyViewRefit();
++
++    /** Build (or re-read) the form description of the open native dialog. */
++    public static native String dialogForm(String kind, int ctxId, String pageCode, String subPageCode);
++
++    /** Write one field change into the engine dialog; returns the updated form. */
++    public static native String dialogChange(String kind, String fieldId, String valueJson);
++
++    /** Press a dialog button (reset, previous/next staff, apply); returns the updated form. */
++    public static native String dialogButton(String kind, String buttonId);
++
++    /** Finish the engine dialog: commit the changes or roll them back. */
++    public static native void dialogClose(String kind, boolean accept);
 +}
 diff --git a/android/src/me/lakitu/musescore/HomeActivity.kt b/android/src/me/lakitu/musescore/HomeActivity.kt
 new file mode 100644
@@ -2591,6 +2673,651 @@ index 0000000000..1b9985a82a
 +        override fun getItemCount(): Int = filtered.size
 +    }
 +}
+diff --git a/android/src/me/lakitu/musescore/NativeFormActivity.kt b/android/src/me/lakitu/musescore/NativeFormActivity.kt
+new file mode 100644
+index 0000000000..67acda3eac
+--- /dev/null
++++ b/android/src/me/lakitu/musescore/NativeFormActivity.kt
+@@ -0,0 +1,639 @@
++package me.lakitu.musescore
++
++import android.content.res.ColorStateList
++import android.graphics.Color
++import android.os.Bundle
++import android.text.InputType
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.View
++import android.view.inputmethod.EditorInfo
++import android.widget.AdapterView
++import android.widget.ArrayAdapter
++import android.widget.CheckBox
++import android.widget.EditText
++import android.widget.HorizontalScrollView
++import android.widget.LinearLayout
++import android.widget.RadioButton
++import android.widget.RadioGroup
++import android.widget.ScrollView
++import android.widget.Spinner
++import android.widget.TextView
++import android.widget.Toast
++import androidx.appcompat.app.AppCompatActivity
++import com.google.android.material.button.MaterialButton
++import org.json.JSONArray
++import org.json.JSONObject
++import java.util.Locale
++import java.util.concurrent.Executors
++
++/**
++ * Generic renderer for the engine's page settings, staff properties and style
++ * dialogs. The Qt widget dialog stays alive in the engine process (hidden);
++ * this Activity shows the fields it reflects as JSON, writes every change
++ * back through the widget's own signals and commits or rolls back when it
++ * closes.
++ */
++abstract class NativeFormActivity : AppCompatActivity() {
++    companion object {
++        const val EXTRA_PAGE = "mscore_dialog_page"
++        const val EXTRA_SUB_PAGE = "mscore_dialog_sub_page"
++        const val EXTRA_CTX = "mscore_dialog_ctx"
++    }
++
++    protected abstract val kind: String
++    protected abstract val titleRes: Int
++
++    private val bridge = Executors.newSingleThreadExecutor()
++    private var ctxId = 0
++    private var pageCode = ""
++    private var subPageCode = ""
++    private var form: JSONObject? = null
++    private var pages: List<PageData> = emptyList()
++    private var currentPage = 0
++    private var closed = false
++
++    private var focusedFieldId: String? = null
++    private var focusCommit: (() -> Unit)? = null
++    private val focusTargets = HashMap<String, EditText>()
++
++    private lateinit var pageScroll: HorizontalScrollView
++    private lateinit var pageBar: LinearLayout
++    private lateinit var scroll: ScrollView
++    private lateinit var content: LinearLayout
++    private lateinit var actionBar: LinearLayout
++    private lateinit var okButton: MaterialButton
++
++    private data class PageData(val title: String, val rows: JSONArray)
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        NativeSettings.applyNightMode(this)
++        super.onCreate(savedInstanceState)
++        ctxId = intent.getIntExtra(EXTRA_CTX, 0)
++        pageCode = intent.getStringExtra(EXTRA_PAGE).orEmpty()
++        subPageCode = intent.getStringExtra(EXTRA_SUB_PAGE).orEmpty()
++
++        val context = this
++        val root = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            setBackgroundColor(Ui.color(context, R.color.surface))
++        }
++        root.addView(Ui.header(context, getString(titleRes), onBack = { cancelAndFinish() }))
++        root.addView(Ui.divider(context))
++
++        pageBar = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            setPadding(Ui.dp(context, 10), Ui.dp(context, 6), Ui.dp(context, 10), Ui.dp(context, 6))
++        }
++        pageScroll = HorizontalScrollView(context).apply {
++            isHorizontalScrollBarEnabled = false
++            addView(pageBar)
++            visibility = View.GONE
++        }
++        root.addView(pageScroll)
++
++        scroll = ScrollView(context).apply { isFillViewport = true }
++        content = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(Ui.dp(context, 16), Ui.dp(context, 4), Ui.dp(context, 16), Ui.dp(context, 16))
++        }
++        scroll.addView(content)
++        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
++
++        actionBar = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.END or Gravity.CENTER_VERTICAL
++            setPadding(Ui.dp(context, 12), Ui.dp(context, 4), Ui.dp(context, 12), Ui.dp(context, 4))
++            visibility = View.GONE
++        }
++        root.addView(actionBar)
++        root.addView(Ui.divider(context))
++
++        val bottom = LinearLayout(context).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.END or Gravity.CENTER_VERTICAL
++            setPadding(Ui.dp(context, 12), Ui.dp(context, 8), Ui.dp(context, 12), Ui.dp(context, 8))
++        }
++        bottom.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
++        val cancel = Ui.button(context, getString(R.string.cancel)).apply {
++            setOnClickListener { cancelAndFinish() }
++        }
++        bottom.addView(cancel)
++        okButton = Ui.button(context, getString(R.string.dialog_ok)).apply {
++            setOnClickListener { confirmAndFinish() }
++        }
++        bottom.addView(okButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            leftMargin = Ui.dp(context, 8)
++        })
++        root.addView(bottom)
++
++        setContentView(root)
++        Ui.applySystemBarInsets(root)
++        Ui.applySystemBarIcons(window, root, NativeSettings.isDark(this))
++
++        loadForm()
++    }
++
++    private fun loadForm() {
++        val initialPage = pageCode
++        val initialSub = subPageCode
++        bridge.execute {
++            val json = EngineBridge.dialogForm(kind, ctxId, initialPage, initialSub)
++            runOnUiThread {
++                if (closed || isFinishing || isDestroyed) return@runOnUiThread
++                val parsed = runCatching { JSONObject(json ?: "") }.getOrNull()
++                if (parsed == null || parsed.has("error")) {
++                    showDialogError(parsed?.optString("error") ?: "failed")
++                    return@runOnUiThread
++                }
++                form = parsed
++                applyForm(resetPage = true)
++            }
++        }
++    }
++
++    private fun applyForm(resetPage: Boolean = false) {
++        val f = form ?: return
++        val savedY = scroll.scrollY
++        val arr = f.optJSONArray("pages") ?: JSONArray()
++        val list = ArrayList<PageData>(arr.length())
++        for (i in 0 until arr.length()) {
++            val p = arr.optJSONObject(i) ?: continue
++            list.add(PageData(p.optString("title"), p.optJSONArray("rows") ?: JSONArray()))
++        }
++        pages = list
++        if (resetPage) {
++            val idx = f.optInt("initialPage", 0)
++            currentPage = if (idx in pages.indices) idx else 0
++        }
++        if (currentPage !in pages.indices) currentPage = 0
++        renderPageBar()
++        renderActionBar()
++        renderPage()
++        scroll.post { scroll.scrollTo(0, savedY) }
++        val focusId = focusedFieldId
++        if (focusId != null) {
++            focusTargets[focusId]?.let { target ->
++                target.post { if (!closed && target.isAttachedToWindow) target.requestFocus() }
++            }
++        }
++    }
++
++    private fun renderPageBar() {
++        pageBar.removeAllViews()
++        if (pages.size <= 1) {
++            pageScroll.visibility = View.GONE
++            return
++        }
++        pageScroll.visibility = View.VISIBLE
++        for (i in pages.indices) {
++            val selected = i == currentPage
++            val b = smallButton(pages[i].title.ifEmpty { (i + 1).toString() }) {
++                if (currentPage != i) {
++                    currentPage = i
++                    focusedFieldId = null
++                    applyForm()
++                }
++            }
++            b.backgroundTintList = ColorStateList.valueOf(
++                if (selected) Ui.color(this, R.color.selected_bg) else Color.TRANSPARENT,
++            )
++            b.setTextColor(Ui.color(this, R.color.on_surface))
++            pageBar.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 38)).apply {
++                rightMargin = Ui.dp(this@NativeFormActivity, 6)
++            })
++        }
++    }
++
++    private fun renderActionBar() {
++        actionBar.removeAllViews()
++        val actions = form?.optJSONArray("actions") ?: JSONArray()
++        if (actions.length() == 0) {
++            actionBar.visibility = View.GONE
++            return
++        }
++        actionBar.visibility = View.VISIBLE
++        for (i in 0 until actions.length()) {
++            val a = actions.optJSONObject(i) ?: continue
++            val id = a.optString("id")
++            val label = a.optString("label").ifEmpty { id }
++            val safe = a.optBoolean("safe", false)
++            val enabled = a.optBoolean("enabled", true) && safe
++            val b = smallButton(label) { if (safe) runButton(id) }
++            b.isEnabled = enabled
++            actionBar.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 38)).apply {
++                leftMargin = Ui.dp(this@NativeFormActivity, 6)
++            })
++        }
++    }
++
++    private fun renderPage() {
++        content.removeAllViews()
++        focusCommit = null
++        focusTargets.clear()
++        val page = pages.getOrNull(currentPage) ?: return
++        for (i in 0 until page.rows.length()) {
++            val row = page.rows.optJSONObject(i) ?: continue
++            renderRow(row)
++        }
++    }
++
++    private fun renderRow(row: JSONObject) {
++        when (row.optString("kind")) {
++            "section" -> {
++                val tv = TextView(this).apply {
++                    text = row.optString("label")
++                    setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface))
++                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++                    setTypeface(typeface, android.graphics.Typeface.BOLD)
++                    setPadding(0, Ui.dp(this@NativeFormActivity, 16), 0, Ui.dp(this@NativeFormActivity, 4))
++                }
++                content.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++            }
++            "note" -> {
++                val tv = TextView(this).apply {
++                    text = row.optString("label")
++                    setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface_variant))
++                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++                    setPadding(0, Ui.dp(this@NativeFormActivity, 6), 0, Ui.dp(this@NativeFormActivity, 2))
++                }
++                content.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++            }
++            "check" -> addCheckField(row)
++            "radio" -> addRadioField(row)
++            "combo", "list" -> addSpinnerField(row)
++            "spin", "dspin", "text", "font", "color", "multiline" -> addEditField(row)
++            "button" -> addButtonField(row)
++        }
++    }
++
++    private fun smallButton(label: String, onClick: () -> Unit): MaterialButton =
++        MaterialButton(this).apply {
++            text = label
++            isAllCaps = false
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++            minWidth = 0
++            minimumWidth = 0
++            setPadding(Ui.dp(this@NativeFormActivity, 10), 0, Ui.dp(this@NativeFormActivity, 10), 0)
++            setOnClickListener { onClick() }
++        }
++
++    private fun labelRow(row: JSONObject, extra: String = ""): LinearLayout? {
++        val label = row.optString("label")
++        val resetId = row.optString("reset")
++        if (label.isEmpty() && resetId.isEmpty() && extra.isEmpty()) return null
++        val box = LinearLayout(this).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++            setPadding(0, Ui.dp(this@NativeFormActivity, 8), 0, 0)
++        }
++        val tv = TextView(this).apply {
++            text = if (extra.isEmpty()) label else if (label.isEmpty()) extra else "$label ($extra)"
++            setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface_variant))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
++        }
++        box.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        if (resetId.isNotEmpty()) {
++            val reset = resetButton(resetId)
++            box.addView(reset, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 32)))
++        }
++        return box
++    }
++
++    private fun resetButton(resetId: String): MaterialButton =
++        smallButton(getString(R.string.dialog_reset)) { runButton(resetId) }
++
++    private fun wrapWithReset(control: View, row: JSONObject): View {
++        val resetId = row.optString("reset")
++        if (resetId.isEmpty()) return control
++        val box = LinearLayout(this).apply {
++            orientation = LinearLayout.HORIZONTAL
++            gravity = Gravity.CENTER_VERTICAL
++        }
++        box.addView(control, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
++        box.addView(resetButton(resetId), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 32)).apply {
++            leftMargin = Ui.dp(this@NativeFormActivity, 6)
++        })
++        return box
++    }
++
++    private fun addCheckField(row: JSONObject) {
++        val cb = CheckBox(this).apply {
++            text = row.optString("label")
++            isChecked = row.optBoolean("value", false)
++            isEnabled = row.optBoolean("enabled", true)
++            setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
++            setPadding(0, Ui.dp(this@NativeFormActivity, 4), 0, Ui.dp(this@NativeFormActivity, 4))
++            setOnClickListener { v -> submitChange(row.optString("id"), (v as CheckBox).isChecked.toString()) }
++        }
++        val wrapped = wrapWithReset(cb, row)
++        content.addView(wrapped, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            topMargin = Ui.dp(this@NativeFormActivity, 4)
++        })
++    }
++
++    private fun addRadioField(row: JSONObject) {
++        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        labelRow(row)?.let { box.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
++        val group = RadioGroup(this)
++        val options = row.optJSONArray("options") ?: JSONArray()
++        val value = row.optInt("value", -1)
++        val enabled = row.optBoolean("enabled", true)
++        var checkedId = View.NO_ID
++        for (i in 0 until options.length()) {
++            val rb = RadioButton(this).apply {
++                id = View.generateViewId()
++                text = options.optString(i)
++                isEnabled = enabled
++                setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface))
++                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
++                setPadding(Ui.dp(this@NativeFormActivity, 4), Ui.dp(this@NativeFormActivity, 6), 0, Ui.dp(this@NativeFormActivity, 6))
++            }
++            group.addView(rb)
++            if (i == value) checkedId = rb.id
++        }
++        if (checkedId != View.NO_ID) group.check(checkedId)
++        group.setOnCheckedChangeListener { g, id ->
++            if (id == View.NO_ID) return@setOnCheckedChangeListener
++            val idx = g.indexOfChild(g.findViewById(id))
++            if (idx >= 0) submitChange(row.optString("id"), idx.toString())
++        }
++        box.addView(group, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++        content.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++    }
++
++    private fun addSpinnerField(row: JSONObject) {
++        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        labelRow(row)?.let { box.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
++        val options = row.optJSONArray("options") ?: JSONArray()
++        val labels = ArrayList<String>()
++        val values = ArrayList<Int>()
++        val rawValues = row.optJSONArray("values")
++        for (i in 0 until options.length()) {
++            labels.add(options.optString(i))
++            values.add(if (rawValues != null) rawValues.optInt(i, i) else i)
++        }
++        val spinner = Spinner(this)
++        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
++        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
++        spinner.adapter = adapter
++        val current = row.optInt("value", 0)
++        var initialIndex = values.indexOf(current)
++        if (initialIndex < 0) initialIndex = 0
++        spinner.isEnabled = row.optBoolean("enabled", true)
++        spinner.setSelection(initialIndex, false)
++        val id = row.optString("id")
++        var applied = initialIndex
++        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
++            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id2: Long) {
++                if (position == applied) return
++                applied = position
++                val v = values.getOrElse(position) { position }
++                submitChange(id, v.toString())
++            }
++
++            override fun onNothingSelected(parent: AdapterView<*>?) {
++            }
++        }
++        box.addView(spinner, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++        content.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            topMargin = Ui.dp(this@NativeFormActivity, 2)
++        })
++    }
++
++    private fun addEditField(row: JSONObject) {
++        val kind = row.optString("kind")
++        val id = row.optString("id")
++        val enabled = row.optBoolean("enabled", true)
++        val readonly = row.optBoolean("readonly", false)
++        val suffix = row.optString("suffix")
++        val decimals = row.optInt("decimals", 2).coerceIn(0, 6)
++        val minV = row.optDouble("min", -Double.MAX_VALUE)
++        val maxV = row.optDouble("max", Double.MAX_VALUE)
++        val minI = row.optInt("min", Int.MIN_VALUE)
++        val maxI = row.optInt("max", Int.MAX_VALUE)
++
++        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        labelRow(row, suffix)?.let { box.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
++
++        val edit = EditText(this).apply {
++            setTextColor(Ui.color(this@NativeFormActivity, R.color.on_surface))
++            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
++            setPadding(Ui.dp(this@NativeFormActivity, 4), Ui.dp(this@NativeFormActivity, 6), Ui.dp(this@NativeFormActivity, 4), Ui.dp(this@NativeFormActivity, 6))
++            isEnabled = enabled
++        }
++
++        var lastSentJson: String
++        when (kind) {
++            "spin" -> {
++                edit.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
++                edit.imeOptions = EditorInfo.IME_ACTION_DONE
++                val v = row.optInt("value", 0)
++                lastSentJson = v.toString()
++                edit.setText(lastSentJson)
++            }
++            "dspin" -> {
++                edit.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
++                edit.imeOptions = EditorInfo.IME_ACTION_DONE
++                val v = row.optDouble("value", 0.0)
++                lastSentJson = if (v == Math.rint(v)) v.toLong().toString() else v.toString()
++                edit.setText(formatDouble(v, decimals))
++            }
++            "multiline" -> {
++                edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
++                edit.gravity = Gravity.TOP or Gravity.START
++                edit.minLines = 2
++                edit.imeOptions = EditorInfo.IME_ACTION_NONE
++                val v = row.optString("value")
++                lastSentJson = JSONObject.quote(v)
++                edit.setText(v)
++            }
++            else -> {
++                edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
++                edit.imeOptions = EditorInfo.IME_ACTION_DONE
++                val v = row.optString("value")
++                lastSentJson = JSONObject.quote(v)
++                edit.setText(v)
++            }
++        }
++
++        if (readonly) {
++            edit.keyListener = null
++            edit.isFocusable = false
++            edit.setTextIsSelectable(true)
++        }
++
++        val commitFun: () -> Unit = {
++            if (!closed && edit.isEnabled && !readonly) {
++                val raw = edit.text.toString()
++                when (kind) {
++                    "spin" -> {
++                        raw.trim().toIntOrNull()?.let { n ->
++                            val clamped = n.coerceIn(minI, maxI)
++                            val s = clamped.toString()
++                            if (clamped != n) edit.setText(s)
++                            if (s != lastSentJson) {
++                                lastSentJson = s
++                                submitChange(id, s)
++                            }
++                        }
++                    }
++                    "dspin" -> {
++                        raw.trim().replace(',', '.').toDoubleOrNull()?.let { d ->
++                            if (!d.isNaN()) {
++                                val clamped = d.coerceIn(minV, maxV)
++                                val s = if (clamped == Math.rint(clamped)) clamped.toLong().toString() else clamped.toString()
++                                if (s != lastSentJson) {
++                                    lastSentJson = s
++                                    submitChange(id, s)
++                                }
++                            }
++                        }
++                    }
++                    else -> {
++                        val s = JSONObject.quote(raw)
++                        if (s != lastSentJson) {
++                            lastSentJson = s
++                            submitChange(id, s)
++                        }
++                    }
++                }
++            }
++        }
++
++        edit.setOnFocusChangeListener { _, hasFocus ->
++            if (hasFocus) {
++                focusedFieldId = id
++                focusCommit = commitFun
++            } else {
++                if (focusedFieldId == id) focusedFieldId = null
++                commitFun()
++            }
++        }
++        edit.setOnEditorActionListener { _, actionId, _ ->
++            if (actionId == EditorInfo.IME_ACTION_DONE) {
++                commitFun()
++                edit.clearFocus()
++                true
++            } else {
++                false
++            }
++        }
++        focusTargets[id] = edit
++
++        box.addView(edit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
++        if (kind == "color") {
++            val swatch = View(this).apply {
++                setBackgroundColor(Ui.color(this@NativeFormActivity, R.color.stroke))
++            }
++            fun updateSwatch() {
++                val c = runCatching { Color.parseColor(edit.text.toString().trim()) }.getOrElse { Color.TRANSPARENT }
++                swatch.setBackgroundColor(c)
++            }
++            updateSwatch()
++            box.addView(swatch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 18)).apply {
++                topMargin = Ui.dp(this@NativeFormActivity, 2)
++            })
++        }
++        content.addView(box, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            topMargin = Ui.dp(this@NativeFormActivity, 2)
++        })
++    }
++
++    private fun addButtonField(row: JSONObject) {
++        val id = row.optString("id")
++        val safe = row.optBoolean("safe", false)
++        val enabled = row.optBoolean("enabled", true)
++        val b = Ui.button(this, row.optString("label").ifEmpty { id }).apply {
++            isEnabled = enabled
++            if (!safe) alpha = 0.55f
++            setOnClickListener {
++                if (safe) {
++                    runButton(id)
++                } else {
++                    Toast.makeText(this@NativeFormActivity, R.string.dialog_part_not_migrated, Toast.LENGTH_SHORT).show()
++                }
++            }
++        }
++        content.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
++            topMargin = Ui.dp(this@NativeFormActivity, 8)
++        })
++    }
++
++    private fun formatDouble(v: Double, decimals: Int): String =
++        String.format(Locale.US, "%.${decimals}f", v)
++
++    private fun submitChange(fieldId: String, scalarJson: String) {
++        if (closed) return
++        bridge.execute {
++            val updated = EngineBridge.dialogChange(kind, fieldId, scalarJson)
++            if (updated.isNullOrEmpty()) return@execute
++            val parsed = runCatching { JSONObject(updated) }.getOrNull() ?: return@execute
++            runOnUiThread {
++                if (closed || isFinishing || isDestroyed) return@runOnUiThread
++                form = parsed
++                applyForm()
++            }
++        }
++    }
++
++    private fun runButton(buttonId: String) {
++        if (closed) return
++        bridge.execute {
++            val updated = EngineBridge.dialogButton(kind, buttonId)
++            if (updated.isNullOrEmpty()) return@execute
++            val parsed = runCatching { JSONObject(updated) }.getOrNull() ?: return@execute
++            runOnUiThread {
++                if (closed || isFinishing || isDestroyed) return@runOnUiThread
++                form = parsed
++                applyForm()
++            }
++        }
++    }
++
++    private fun confirmAndFinish() {
++        if (closed) return
++        focusCommit?.invoke()
++        closed = true
++        okButton.isEnabled = false
++        bridge.execute {
++            EngineBridge.dialogClose(kind, true)
++            runOnUiThread { if (!isFinishing && !isDestroyed) finish() }
++        }
++    }
++
++    private fun cancelAndFinish() {
++        if (closed) return
++        closed = true
++        okButton.isEnabled = false
++        bridge.execute {
++            EngineBridge.dialogClose(kind, false)
++            runOnUiThread { if (!isFinishing && !isDestroyed) finish() }
++        }
++    }
++
++    private fun showDialogError(code: String) {
++        val msg = when (code) {
++            "no-selection" -> getString(R.string.dialog_no_selection)
++            else -> getString(R.string.dialog_open_failed)
++        }
++        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
++        closed = true
++        finish()
++    }
++
++    @Deprecated("Deprecated in Java")
++    override fun onBackPressed() {
++        cancelAndFinish()
++    }
++
++    override fun onDestroy() {
++        super.onDestroy()
++        if (!closed) {
++            closed = true
++            bridge.execute { EngineBridge.dialogClose(kind, false) }
++        }
++        bridge.shutdown()
++    }
++}
 diff --git a/android/src/me/lakitu/musescore/NativeSettings.kt b/android/src/me/lakitu/musescore/NativeSettings.kt
 new file mode 100644
 index 0000000000..a1ad5d8076
@@ -2709,6 +3436,18 @@ index 0000000000..a1ad5d8076
 +        file.writeText(lines.joinToString("\n", postfix = "\n"))
 +    }
 +}
+diff --git a/android/src/me/lakitu/musescore/PageSettingsActivity.kt b/android/src/me/lakitu/musescore/PageSettingsActivity.kt
+new file mode 100644
+index 0000000000..0dd480f0b6
+--- /dev/null
++++ b/android/src/me/lakitu/musescore/PageSettingsActivity.kt
+@@ -0,0 +1,6 @@
++package me.lakitu.musescore
++
++class PageSettingsActivity : NativeFormActivity() {
++    override val kind = "page"
++    override val titleRes = R.string.page_settings_title
++}
 diff --git a/android/src/me/lakitu/musescore/RecentScores.kt b/android/src/me/lakitu/musescore/RecentScores.kt
 new file mode 100644
 index 0000000000..19d5e709eb
@@ -2783,10 +3522,10 @@ index 0000000000..19d5e709eb
 +}
 diff --git a/android/src/me/lakitu/musescore/ScoreActivity.kt b/android/src/me/lakitu/musescore/ScoreActivity.kt
 new file mode 100644
-index 0000000000..bd437e34f2
+index 0000000000..f30fecd9a1
 --- /dev/null
 +++ b/android/src/me/lakitu/musescore/ScoreActivity.kt
-@@ -0,0 +1,558 @@
+@@ -0,0 +1,577 @@
 +package me.lakitu.musescore
 +
 +import android.content.Intent
@@ -2957,6 +3696,25 @@ index 0000000000..bd437e34f2
 +    override fun onBackgroundScoreSaved(path: String) {
 +        runOnUiThread {
 +            RecentScores.touch(this, path, File(path).nameWithoutExtension)
++        }
++    }
++
++    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) {
++        runOnUiThread {
++            android.util.Log.i("MSDLG", "activity request kind=" + kind + " finishing=" + isFinishing + " destroyed=" + isDestroyed)
++            if (isFinishing || isDestroyed) return@runOnUiThread
++            val target = when (kind) {
++                "style" -> EditStyleActivity::class.java
++                "page" -> PageSettingsActivity::class.java
++                "staff" -> StaffPropertiesActivity::class.java
++                else -> return@runOnUiThread
++            }
++            startActivity(
++                Intent(this, target)
++                    .putExtra(NativeFormActivity.EXTRA_PAGE, pageCode)
++                    .putExtra(NativeFormActivity.EXTRA_SUB_PAGE, subPageCode)
++                    .putExtra(NativeFormActivity.EXTRA_CTX, ctxId),
++            )
 +        }
 +    }
 +
@@ -3527,6 +4285,18 @@ index 0000000000..2d96e33753
 +        row.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 +        return row
 +    }
++}
+diff --git a/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt b/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt
+new file mode 100644
+index 0000000000..afe2122dbc
+--- /dev/null
++++ b/android/src/me/lakitu/musescore/StaffPropertiesActivity.kt
+@@ -0,0 +1,6 @@
++package me.lakitu.musescore
++
++class StaffPropertiesActivity : NativeFormActivity() {
++    override val kind = "staff"
++    override val titleRes = R.string.staff_properties_title
 +}
 diff --git a/android/src/me/lakitu/musescore/Ui.kt b/android/src/me/lakitu/musescore/Ui.kt
 new file mode 100644
@@ -7838,7 +8608,7 @@ index 5c177755d6..c01ba67b62 100644
  
      // The first location is the user-wide location, so we should iterate in reverse order so that
 diff --git a/src/notation/internal/notationactioncontroller.cpp b/src/notation/internal/notationactioncontroller.cpp
-index 18b605e476..643359da27 100644
+index 18b605e476..afefd5164a 100644
 --- a/src/notation/internal/notationactioncontroller.cpp
 +++ b/src/notation/internal/notationactioncontroller.cpp
 @@ -29,6 +29,7 @@
@@ -7849,7 +8619,47 @@ index 18b605e476..643359da27 100644
  #include "engraving/dom/note.h"
  #include "engraving/dom/chord.h"
  #include "engraving/dom/text.h"
-@@ -96,6 +97,7 @@ void NotationActionController::init()
+@@ -53,6 +54,11 @@
+ 
+ #include "log.h"
+ 
++#if defined(Q_OS_ANDROID)
++#include <android/log.h>
++#include <QJniObject>
++#endif
++
+ using namespace mu;
+ using namespace muse;
+ using namespace muse::io;
+@@ -64,6 +70,27 @@ static constexpr bool DONT_PLAY_CHORD = false;
+ 
+ static const muse::Uri NOTATION_REVIEW_PAGE_URI("musescore://notation/review");
+ 
++#if defined(Q_OS_ANDROID)
++namespace {
++bool openInNativeAndroidDialog(const QString& kind, const QString& pageCode, const QString& subPageCode, int ctxId)
++{
++    if (!qEnvironmentVariableIsSet("MUSE_NATIVE_SHELL")) {
++        return false;
++    }
++    __android_log_print(ANDROID_LOG_INFO, "MSDLG", "request kind=%s page=%s sub=%s ctx=%d",
++                        kind.toUtf8().constData(), pageCode.toUtf8().constData(),
++                        subPageCode.toUtf8().constData(), ctxId);
++    QJniObject::callStaticMethod<void>("me/lakitu/musescore/EngineBridge", "onNativeDialogRequested",
++                                       "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V",
++                                       QJniObject::fromString(kind).object<jstring>(),
++                                       QJniObject::fromString(pageCode).object<jstring>(),
++                                       QJniObject::fromString(subPageCode).object<jstring>(),
++                                       static_cast<jint>(ctxId));
++    return true;
++}
++}
++#endif
++
+ using EngravingDebuggingOptions = engraving::IEngravingConfiguration::DebuggingOptions;
+ static const std::map<muse::rcommand::Command, bool EngravingDebuggingOptions::*> s_debuggingCommands = {
+     { SHOW_ELEMENT_BOUNDING_RECTS_COMMAND, &EngravingDebuggingOptions::showElementBoundingRects },
+@@ -96,6 +123,7 @@ void NotationActionController::init()
  
      // editing commands
      registerCommand<CopyCommand>(&Controller::copySelection);
@@ -7857,7 +8667,7 @@ index 18b605e476..643359da27 100644
      registerCommand<CopyPasteSwapCommand>(&Controller::copyPasteSwap);
      registerCommand<CopyLyricsCommand>(&Controller::copyLyrics);
      registerCommand<CutCommand>(&Controller::cutSelection);
-@@ -588,6 +590,35 @@ muse::Ret NotationActionController::copySelection()
+@@ -588,6 +616,35 @@ muse::Ret NotationActionController::copySelection()
      return muse::make_ok();
  }
  
@@ -7893,6 +8703,42 @@ index 18b605e476..643359da27 100644
  muse::Ret NotationActionController::select(const SelectCommand& command)
  {
      return select(command.target, command.playMode);
+@@ -2917,6 +2974,12 @@ muse::Ret NotationActionController::respellPitches(const RespellPitchesCommand&
+ 
+ muse::Ret NotationActionController::openEditStyleDialog(const OpenEditStyleCommand& command)
+ {
++#if defined(Q_OS_ANDROID)
++    if (openInNativeAndroidDialog(QStringLiteral("style"), QString::fromStdString(command.pageCode),
++                                  QString::fromStdString(command.subPageCode), iocContext() ? int(iocContext()->id) : 0)) {
++        return muse::make_ok();
++    }
++#endif
+     UriQuery uri("musescore://notation/style");
+ 
+     if (!command.pageCode.empty()) {
+@@ -2933,12 +2996,22 @@ muse::Ret NotationActionController::openEditStyleDialog(const OpenEditStyleComma
+ 
+ muse::Ret NotationActionController::openPageSettingsDialog()
+ {
++#if defined(Q_OS_ANDROID)
++    if (openInNativeAndroidDialog(QStringLiteral("page"), QString(), QString(), iocContext() ? int(iocContext()->id) : 0)) {
++        return muse::make_ok();
++    }
++#endif
+     interactive()->open("musescore://notation/pagesettings");
+     return muse::make_ok();
+ }
+ 
+ muse::Ret NotationActionController::openStaffProperties()
+ {
++#if defined(Q_OS_ANDROID)
++    if (openInNativeAndroidDialog(QStringLiteral("staff"), QString(), QString(), iocContext() ? int(iocContext()->id) : 0)) {
++        return muse::make_ok();
++    }
++#endif
+     interactive()->open("musescore://notation/staffproperties");
+     return muse::make_ok();
+ }
 diff --git a/src/notation/internal/notationactioncontroller.h b/src/notation/internal/notationactioncontroller.h
 index d9b281a28c..7fd9ac1300 100644
 --- a/src/notation/internal/notationactioncontroller.h
@@ -8777,11 +9623,36 @@ index f1bfd8f815..3f76e4eee6 100644
      qreal scrollBarPosition() const;
      qreal scrollBarSize() const;
      void setScrollBarPosition(qreal position);
+diff --git a/src/notationscene/widgets/CMakeLists.txt b/src/notationscene/widgets/CMakeLists.txt
+index 07633b5b79..e65c8c6d96 100644
+--- a/src/notationscene/widgets/CMakeLists.txt
++++ b/src/notationscene/widgets/CMakeLists.txt
+@@ -43,6 +43,8 @@ target_sources(notationscene PRIVATE
+     fontStyleSelect.h
+     measureproperties.cpp
+     measureproperties.h
++    nativedialoghost.cpp
++    nativedialoghost.h
+     offsetSelect.cpp
+     offsetSelect.h
+     pagesettings.cpp
 diff --git a/src/notationscene/widgets/editstaff.cpp b/src/notationscene/widgets/editstaff.cpp
-index a0d509824d..a4dc7e8c80 100644
+index a0d509824d..d91b720ec5 100644
 --- a/src/notationscene/widgets/editstaff.cpp
 +++ b/src/notationscene/widgets/editstaff.cpp
-@@ -198,6 +198,10 @@ void EditStaff::showEvent(QShowEvent* event)
+@@ -132,6 +132,11 @@ EditStaff::EditStaff(QWidget* parent)
+ }
+ 
+ void EditStaff::componentComplete()
++{
++    prepareNative();
++}
++
++void EditStaff::prepareNative()
+ {
+     editStaffTypeDialog = new EditStaffType(iocContext(), this);
+     editStaffTypeDialog->setWindowModality(Qt::WindowModal);
+@@ -198,6 +203,10 @@ void EditStaff::showEvent(QShowEvent* event)
  {
      WidgetStateStore::restoreGeometry(this);
      QDialog::showEvent(event);
@@ -8792,8 +9663,21 @@ index a0d509824d..a4dc7e8c80 100644
  }
  
  void EditStaff::hideEvent(QHideEvent* ev)
+diff --git a/src/notationscene/widgets/editstaff.h b/src/notationscene/widgets/editstaff.h
+index 37088c1946..7751a17d5d 100644
+--- a/src/notationscene/widgets/editstaff.h
++++ b/src/notationscene/widgets/editstaff.h
+@@ -46,6 +46,8 @@ class EditStaff : public muse::ui::WidgetDialog, private Ui::EditStaffBase, publ
+ 
+ public:
+     EditStaff(QWidget* parent = nullptr);
++    bool hasStaff() const { return m_staff != nullptr; }
++    void prepareNative();
+ 
+ private:
+     void componentComplete() override;
 diff --git a/src/notationscene/widgets/editstyle.cpp b/src/notationscene/widgets/editstyle.cpp
-index 16418f3106..75c668e913 100644
+index 16418f3106..5d1b9dc085 100644
 --- a/src/notationscene/widgets/editstyle.cpp
 +++ b/src/notationscene/widgets/editstyle.cpp
 @@ -28,6 +28,8 @@
@@ -8805,8 +9689,11 @@ index 16418f3106..75c668e913 100644
  #include <QStringBuilder>
  #include <QStringLiteral>
  
-@@ -259,6 +261,10 @@ void EditStyle::classBegin()
+@@ -257,8 +259,13 @@ void EditStyle::classBegin()
+     setModal(true);
+ 
      buttonApplyToAllParts = buttonBox->addButton(muse::qtrc("notation/editstyle", "Apply to all parts"), QDialogButtonBox::ApplyRole);
++    buttonApplyToAllParts->setObjectName("buttonApplyToAllParts");
      WidgetUtils::setWidgetIcon(buttonTogglePagelist, IconCode::Code::ARROW_RIGHT);
  
 +#if defined(Q_OS_ANDROID)
@@ -8816,7 +9703,7 @@ index 16418f3106..75c668e913 100644
      // ====================================================
      // Button Groups
      // ====================================================
-@@ -1367,6 +1373,80 @@ void EditStyle::classBegin()
+@@ -1367,19 +1374,106 @@ void EditStyle::classBegin()
      assert(ALL_TEXT_STYLE_SUBPAGE_CODES.size() == textStyles->count());
  }
  
@@ -8897,32 +9784,49 @@ index 16418f3106..75c668e913 100644
  //---------------------------------------------------------
  //   showEvent
  //---------------------------------------------------------
-@@ -1374,12 +1454,20 @@ void EditStyle::classBegin()
+ 
  void EditStyle::showEvent(QShowEvent* ev)
  {
-     setValues();
-+#if defined(Q_OS_ANDROID)
-+    syncAndroidPages();
-+#else
+-    setValues();
++    prepareNative();
++#if !defined(Q_OS_ANDROID)
      pageList->setFocus();
+-    projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit style"));
+-    buttonApplyToAllParts->setEnabled(projectSession()->currentNotation()->style()->canApplyToAllParts());
+-
 +#endif
-     projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit style"));
-     buttonApplyToAllParts->setEnabled(projectSession()->currentNotation()->style()->canApplyToAllParts());
- 
      WidgetStateStore::restoreGeometry(this);
      QWidget::showEvent(ev);
 +#if defined(Q_OS_ANDROID)
 +    WidgetUtils::fitAndroidDialog(this);
 +    WidgetUtils::enableAndroidTouchScrolling(this);
 +#endif
++}
++
++void EditStyle::prepareNative()
++{
++    setValues();
++#if defined(Q_OS_ANDROID)
++    syncAndroidPages();
++#endif
++    projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit style"));
++    buttonApplyToAllParts->setEnabled(projectSession()->currentNotation()->style()->canApplyToAllParts());
  }
  
  //---------------------------------------------------------
 diff --git a/src/notationscene/widgets/editstyle.h b/src/notationscene/widgets/editstyle.h
-index 9fb8184065..9096335a43 100644
+index 9fb8184065..4fe43f27ad 100644
 --- a/src/notationscene/widgets/editstyle.h
 +++ b/src/notationscene/widgets/editstyle.h
-@@ -85,6 +85,12 @@ private:
+@@ -62,6 +62,7 @@ public:
+     EditStyle(QWidget* = nullptr);
+ 
+     void classBegin() override;
++    void prepareNative();
+ 
+     QString currentPageCode() const;
+     QString currentSubPageCode() const;
+@@ -85,6 +86,12 @@ private:
      void changeEvent(QEvent*) override;
      void keyPressEvent(QKeyEvent* event) override;
  
@@ -8935,8 +9839,1527 @@ index 9fb8184065..9096335a43 100644
      void retranslate();
      void setHeaderFooterMacroInfoText();
      void adjustPagesStackSize(int currentPageIndex);
+diff --git a/src/notationscene/widgets/nativedialoghost.cpp b/src/notationscene/widgets/nativedialoghost.cpp
+new file mode 100644
+index 0000000000..640c18c825
+--- /dev/null
++++ b/src/notationscene/widgets/nativedialoghost.cpp
+@@ -0,0 +1,1465 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#include "nativedialoghost.h"
++
++#include <QAbstractButton>
++#include <QButtonGroup>
++#include <QCheckBox>
++#include <QColor>
++#include <QComboBox>
++#include <QCoreApplication>
++#include <QDialogButtonBox>
++#include <QDoubleSpinBox>
++#include <QFont>
++#include <QFontComboBox>
++#include <QGridLayout>
++#include <QGroupBox>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QJsonValue>
++#include <QLabel>
++#include <QLayout>
++#include <QLineEdit>
++#include <QListWidget>
++#include <QMetaObject>
++#include <QPlainTextEdit>
++#include <QPushButton>
++#include <QRadioButton>
++#include <QScrollArea>
++#include <QSet>
++#include <QSpinBox>
++#include <QStackedLayout>
++#include <QStackedWidget>
++#include <QTextDocument>
++#include <QTextEdit>
++#include <QThread>
++#include <QToolButton>
++#include <QVariant>
++
++#include <algorithm>
++#include <functional>
++
++#if defined(Q_OS_ANDROID)
++#include <android/log.h>
++#include <jni.h>
++#endif
++
++#include "editstaff.h"
++#include "editstyle.h"
++#include "pagesettings.h"
++
++namespace mu::notation {
++
++namespace {
++
++struct FieldRef {
++    enum Type {
++        Spin,
++        DoubleSpin,
++        Combo,
++        FontCombo,
++        Check,
++        GroupCheck,
++        Radio,
++        LineEdit,
++        TextEdit,
++        Color,
++        List,
++        Button,
++    } type = Button;
++    QWidget* widget = nullptr;
++    QList<QAbstractButton*> buttons;
++};
++
++struct ActiveDialog {
++    QString kind;
++    QWidget* dialog = nullptr;
++    QHash<QString, FieldRef> fields;
++    QHash<QString, QAbstractButton*> buttons;
++    int nextId = 1;
++};
++
++ActiveDialog* g_active = nullptr;
++
++struct WalkState {
++    explicit WalkState(ActiveDialog& dlg)
++        : a(dlg) {}
++
++    ActiveDialog& a;
++    QSet<QWidget*> visited;
++    QSet<QLayout*> visitedLayouts;
++    QSet<QAbstractButton*> seenButtons;
++    QSet<QButtonGroup*> seenGroups;
++    QString autoGroupLabel;
++    QList<QRadioButton*> autoGroupButtons;
++};
++
++QString ndhIdOf(QObject* o, ActiveDialog& a)
++{
++    const QString name = o->objectName();
++    if (!name.isEmpty()) {
++        return name;
++    }
++    const QVariant existing = o->property("_ndhId");
++    if (existing.isValid()) {
++        return existing.toString();
++    }
++    const QString id = QStringLiteral("ndh_%1").arg(a.nextId++);
++    o->setProperty("_ndhId", id);
++    return id;
++}
++
++QString ndhCleanLabel(const QString& raw)
++{
++    if (raw.isEmpty()) {
++        return raw;
++    }
++    QString t = raw;
++    if (Qt::mightBeRichText(t)) {
++        QTextDocument doc;
++        doc.setHtml(t);
++        t = doc.toPlainText();
++    }
++    t.replace(QStringLiteral("&&"), QString(QChar(1)));
++    t.remove('&');
++    t.replace(QChar(1), QStringLiteral("&"));
++    return t.simplified();
++}
++
++void ndhAddNote(QJsonArray& rows, const QString& text)
++{
++    if (text.isEmpty()) {
++        return;
++    }
++    QJsonObject o;
++    o["kind"] = "note";
++    o["label"] = text;
++    rows.append(o);
++}
++
++void ndhFlushPending(QString& pending, QJsonArray& rows)
++{
++    if (!pending.isEmpty()) {
++        ndhAddNote(rows, pending);
++        pending.clear();
++    }
++}
++
++QString ndhTakeLabel(QString& pending)
++{
++    const QString label = pending;
++    pending.clear();
++    return label;
++}
++
++bool ndhButtonSafe(const QString& kind, const QString& id, QDialogButtonBox* bb, QAbstractButton* b)
++{
++    if (bb && b && bb->standardButton(b) == QDialogButtonBox::Apply) {
++        return true;
++    }
++    if (id.startsWith("reset")) {
++        return true;
++    }
++    if (kind == "page") {
++        return id == "resetPageStyleButton" || id == "buttonApplyToAllParts";
++    }
++    if (kind == "staff") {
++        return id == "previousButton" || id == "nextButton";
++    }
++    if (kind == "style") {
++        return id == "resetStylesButton" || id == "buttonApplyToAllParts";
++    }
++    return false;
++}
++
++void ndhAttachReset(QJsonArray& rows, const QString& resetId)
++{
++    if (rows.isEmpty()) {
++        return;
++    }
++    QJsonObject o = rows.last().toObject();
++    if (o.isEmpty() || !o.contains("id")) {
++        return;
++    }
++    const QString k = o.value("kind").toString();
++    if (k == "section" || k == "note" || k == "button") {
++        return;
++    }
++    if (!o.contains("reset")) {
++        o["reset"] = resetId;
++        rows.replace(rows.size() - 1, o);
++    }
++}
++
++void ndhFlushAutoGroup(WalkState& st, QJsonArray& rows)
++{
++    if (st.autoGroupButtons.isEmpty()) {
++        return;
++    }
++    const QList<QRadioButton*> buttons = st.autoGroupButtons;
++    const QString label = st.autoGroupLabel;
++    st.autoGroupButtons.clear();
++    st.autoGroupLabel.clear();
++
++    QJsonArray options;
++    int checked = -1;
++    for (int i = 0; i < buttons.size(); ++i) {
++        options.append(ndhCleanLabel(buttons[i]->text()));
++        if (checked < 0 && buttons[i]->isChecked()) {
++            checked = i;
++        }
++        st.seenButtons.insert(buttons[i]);
++    }
++
++    const QString id = QStringLiteral("g:") + ndhIdOf(buttons.first(), st.a);
++    QJsonObject f;
++    f["kind"] = "radio";
++    f["id"] = id;
++    if (!label.isEmpty()) {
++        f["label"] = label;
++    }
++    f["options"] = options;
++    f["value"] = checked;
++    f["enabled"] = buttons.first()->isEnabled();
++    rows.append(f);
++
++    FieldRef ref;
++    ref.type = FieldRef::Radio;
++    for (QAbstractButton* b : buttons) {
++        ref.buttons.append(b);
++    }
++    st.a.fields.insert(id, ref);
++}
++
++void ndhEmitExplicitGroup(QRadioButton* radio, QButtonGroup* bg, WalkState& st, QString& pending, QJsonArray& rows)
++{
++    if (st.seenGroups.contains(bg)) {
++        return;
++    }
++    st.seenGroups.insert(bg);
++    ndhFlushAutoGroup(st, rows);
++
++    QJsonArray options;
++    int checked = -1;
++    const QList<QAbstractButton*> buttons = bg->buttons();
++    for (int i = 0; i < buttons.size(); ++i) {
++        options.append(ndhCleanLabel(buttons[i]->text()));
++        if (checked < 0 && buttons[i]->isChecked()) {
++            checked = i;
++        }
++        st.seenButtons.insert(buttons[i]);
++    }
++
++    const QString id = QStringLiteral("g:") + (bg->objectName().isEmpty() ? ndhIdOf(bg, st.a) : bg->objectName());
++    const QString label = ndhTakeLabel(pending);
++
++    QJsonObject f;
++    f["kind"] = "radio";
++    f["id"] = id;
++    if (!label.isEmpty()) {
++        f["label"] = label;
++    }
++    f["options"] = options;
++    f["value"] = checked;
++    f["enabled"] = radio->isEnabled();
++    rows.append(f);
++
++    FieldRef ref;
++    ref.type = FieldRef::Radio;
++    ref.buttons = buttons;
++    st.a.fields.insert(id, ref);
++}
++
++void ndhWalkWidget(QWidget* w, WalkState& st, QString& pending, QJsonArray& rows, bool force = false);
++void ndhWalkLayout(QLayout* layout, WalkState& st, QString& pending, QJsonArray& rows);
++
++void ndhProcessItem(QLayoutItem* item, WalkState& st, QString& pending, QJsonArray& rows)
++{
++    if (!item) {
++        return;
++    }
++    if (QWidget* w = item->widget()) {
++        ndhWalkWidget(w, st, pending, rows);
++    } else if (QLayout* l = item->layout()) {
++        ndhWalkLayout(l, st, pending, rows);
++    }
++}
++
++void ndhWalkLayout(QLayout* layout, WalkState& st, QString& pending, QJsonArray& rows)
++{
++    if (!layout || st.visitedLayouts.contains(layout)) {
++        return;
++    }
++    st.visitedLayouts.insert(layout);
++
++    if (auto* grid = qobject_cast<QGridLayout*>(layout)) {
++        struct Pos {
++            int index;
++            int row;
++            int col;
++            int colSpan;
++        };
++        QVector<Pos> order;
++        order.reserve(grid->count());
++        for (int i = 0; i < grid->count(); ++i) {
++            int row = 0, col = 0, rowSpan = 1, colSpan = 1;
++            grid->getItemPosition(i, &row, &col, &rowSpan, &colSpan);
++            order.append({ i, row, col, colSpan });
++        }
++
++        auto activeItem = [&](const Pos& p) -> bool {
++            QLayoutItem* item = grid->itemAt(p.index);
++            if (!item) {
++                return false;
++            }
++            QWidget* w = item->widget();
++            return !w || !w->isHidden();
++        };
++        auto isLabel = [&](const Pos& p) {
++            QLayoutItem* item = grid->itemAt(p.index);
++            QWidget* w = item ? item->widget() : nullptr;
++            return w && !w->isHidden() && qobject_cast<QLabel*>(w) != nullptr;
++        };
++        auto rowIs = [&](int row, bool wantLabel) {
++            int count = 0;
++            for (const Pos& p : order) {
++                if (p.row != row || !activeItem(p)) {
++                    continue;
++                }
++                if (isLabel(p) != wantLabel) {
++                    return false;
++                }
++                ++count;
++            }
++            return count > 0;
++        };
++        auto byCol = [](const Pos& a, const Pos& b) {
++            return a.col < b.col;
++        };
++
++        int maxRow = 0;
++        for (const Pos& p : order) {
++            maxRow = std::max(maxRow, p.row);
++        }
++
++        //! NOTE A grid often puts a row of labels above a row of fields
++        //! (two columns of instrument names, for example). Walk such a pair
++        //! column by column so every field takes the label above it instead
++        //! of the second label being attached to the first field.
++        auto labelText = [&](const Pos& p) {
++            QLabel* label = qobject_cast<QLabel*>(grid->itemAt(p.index)->widget());
++            return label ? ndhCleanLabel(label->text()) : QString();
++        };
++        auto colTitle = [&](const QVector<Pos>& titles, const Pos& p, QString& out) {
++            for (const Pos& t : titles) {
++                if (t.col <= p.col + p.colSpan - 1 && t.col + t.colSpan - 1 >= p.col) {
++                    out = labelText(t);
++                    return !out.isEmpty();
++                }
++            }
++            return false;
++        };
++        for (int row = 0; row <= maxRow; ++row) {
++            //! NOTE Some grids use a row of column titles over data rows that
++            //! begin with a row label (header and footer fields, for example).
++            //! Name each field after both labels instead of losing the titles.
++            if (rowIs(row, true)) {
++                QVector<Pos> titles;
++                for (const Pos& p : order) {
++                    if (p.row == row && activeItem(p) && isLabel(p)) {
++                        titles.append(p);
++                    }
++                }
++                std::sort(titles.begin(), titles.end(), byCol);
++                int labelsInNext = 0;
++                int fieldsInNext = 0;
++                bool colsCovered = true;
++                for (const Pos& p : order) {
++                    if (p.row != row + 1 || !activeItem(p)) {
++                        continue;
++                    }
++                    if (isLabel(p)) {
++                        ++labelsInNext;
++                    } else {
++                        ++fieldsInNext;
++                        QString title;
++                        if (!colTitle(titles, p, title)) {
++                            colsCovered = false;
++                        }
++                    }
++                }
++                if (labelsInNext > 0 && fieldsInNext > 0 && colsCovered) {
++                    int d = row + 1;
++                    while (d <= maxRow) {
++                        QVector<Pos> rowLabels;
++                        QVector<Pos> rowFields;
++                        for (const Pos& p : order) {
++                            if (p.row != d || !activeItem(p)) {
++                                continue;
++                            }
++                            if (isLabel(p)) {
++                                rowLabels.append(p);
++                            } else {
++                                rowFields.append(p);
++                            }
++                        }
++                        if (rowFields.isEmpty()) {
++                            break;
++                        }
++                        std::sort(rowLabels.begin(), rowLabels.end(), byCol);
++                        std::sort(rowFields.begin(), rowFields.end(), byCol);
++                        bool covered = true;
++                        for (const Pos& f : rowFields) {
++                            QString title;
++                            if (!colTitle(titles, f, title)) {
++                                covered = false;
++                                break;
++                            }
++                        }
++                        if (!covered) {
++                            break;
++                        }
++                        QString rowLabel;
++                        for (const Pos& l : rowLabels) {
++                            if (l.col >= rowFields.first().col) {
++                                continue;
++                            }
++                            const QString text = labelText(l);
++                            if (!text.isEmpty()) {
++                                rowLabel = rowLabel.isEmpty() ? text : rowLabel + QStringLiteral(" · ") + text;
++                            }
++                        }
++                        for (const Pos& f : rowFields) {
++                            QString title;
++                            colTitle(titles, f, title);
++                            const QString combined = rowLabel.isEmpty() ? title
++                                                        : title.isEmpty() ? rowLabel
++                                                        : rowLabel + QStringLiteral(" · ") + title;
++                            if (!combined.isEmpty()) {
++                                pending = combined;
++                            }
++                            ndhProcessItem(grid->itemAt(f.index), st, pending, rows);
++                            if (!pending.isEmpty()) {
++                                ndhAddNote(rows, pending);
++                                pending.clear();
++                            }
++                        }
++                        ++d;
++                    }
++                    row = d - 1;
++                    continue;
++                }
++            }
++            if (!rowIs(row, true) || !rowIs(row + 1, false)) {
++                QVector<Pos> rowCells;
++                for (const Pos& p : order) {
++                    if (p.row == row && activeItem(p)) {
++                        rowCells.append(p);
++                    }
++                }
++                std::sort(rowCells.begin(), rowCells.end(), byCol);
++                for (const Pos& p : rowCells) {
++                    ndhProcessItem(grid->itemAt(p.index), st, pending, rows);
++                }
++                continue;
++            }
++            QVector<Pos> labels;
++            QVector<Pos> fields;
++            for (const Pos& p : order) {
++                if (!activeItem(p)) {
++                    continue;
++                }
++                if (p.row == row) {
++                    labels.append(p);
++                } else if (p.row == row + 1) {
++                    fields.append(p);
++                }
++            }
++            std::sort(labels.begin(), labels.end(), byCol);
++            std::sort(fields.begin(), fields.end(), byCol);
++            QSet<int> used;
++            QVector<Pos> pairOrder;
++            for (const Pos& l : labels) {
++                pairOrder.append(l);
++                int match = -1;
++                for (int i = 0; i < fields.size(); ++i) {
++                    const Pos& f = fields.at(i);
++                    if (!used.contains(f.index) && f.col == l.col) {
++                        match = i;
++                        break;
++                    }
++                }
++                if (match < 0) {
++                    for (int i = 0; i < fields.size(); ++i) {
++                        const Pos& f = fields.at(i);
++                        if (used.contains(f.index)) {
++                            continue;
++                        }
++                        if (f.col <= l.col + l.colSpan - 1 && f.col + f.colSpan - 1 >= l.col) {
++                            match = i;
++                            break;
++                        }
++                    }
++                }
++                if (match >= 0) {
++                    pairOrder.append(fields.at(match));
++                    used.insert(fields.at(match).index);
++                }
++            }
++            for (const Pos& f : fields) {
++                if (!used.contains(f.index)) {
++                    pairOrder.append(f);
++                }
++            }
++            for (const Pos& p : pairOrder) {
++                ndhProcessItem(grid->itemAt(p.index), st, pending, rows);
++            }
++            ++row;
++        }
++        return;
++    }
++
++    if (auto* form = qobject_cast<QFormLayout*>(layout)) {
++        for (int r = 0; r < form->rowCount(); ++r) {
++            for (QFormLayout::ItemRole role : { QFormLayout::LabelRole, QFormLayout::FieldRole, QFormLayout::SpanningRole }) {
++                if (QLayoutItem* item = form->itemAt(r, role)) {
++                    ndhProcessItem(item, st, pending, rows);
++                }
++            }
++        }
++        return;
++    }
++
++    if (auto* stack = qobject_cast<QStackedLayout*>(layout)) {
++        if (QWidget* current = stack->currentWidget()) {
++            ndhWalkWidget(current, st, pending, rows);
++        }
++        return;
++    }
++
++    for (int i = 0; i < layout->count(); ++i) {
++        ndhProcessItem(layout->itemAt(i), st, pending, rows);
++    }
++}
++
++void ndhWalkWidget(QWidget* w, WalkState& st, QString& pending, QJsonArray& rows, bool force)
++{
++    if (!w || st.visited.contains(w)) {
++        return;
++    }
++    st.visited.insert(w);
++    if (!force && w->isHidden()) {
++        return;
++    }
++
++    const QString className = QString::fromLatin1(w->metaObject()->className());
++
++    if (qobject_cast<QDialogButtonBox*>(w)) {
++        ndhFlushAutoGroup(st, rows);
++        return;
++    }
++    if (className.contains(QLatin1String("QQuick"))) {
++        ndhFlushAutoGroup(st, rows);
++        return;
++    }
++
++    if (auto* radio = qobject_cast<QRadioButton*>(w)) {
++        if (st.seenButtons.contains(radio)) {
++            return;
++        }
++        if (QButtonGroup* bg = radio->group()) {
++            ndhEmitExplicitGroup(radio, bg, st, pending, rows);
++            return;
++        }
++        if (!pending.isEmpty()) {
++            ndhFlushAutoGroup(st, rows);
++            st.autoGroupLabel = ndhTakeLabel(pending);
++        }
++        if (!st.autoGroupButtons.isEmpty() && st.autoGroupButtons.first()->parentWidget() != radio->parentWidget()) {
++            ndhFlushAutoGroup(st, rows);
++        }
++        st.autoGroupButtons.append(radio);
++        return;
++    }
++
++    ndhFlushAutoGroup(st, rows);
++
++    if (auto* label = qobject_cast<QLabel*>(w)) {
++        const QString text = ndhCleanLabel(label->text());
++        if (text.isEmpty()) {
++            return;
++        }
++        if (!pending.isEmpty()) {
++            ndhAddNote(rows, pending);
++            pending.clear();
++        }
++        if (text.length() > 80) {
++            ndhAddNote(rows, text);
++        } else {
++            pending = text;
++        }
++        return;
++    }
++
++    if (auto* gb = qobject_cast<QGroupBox*>(w)) {
++        const QString title = ndhCleanLabel(gb->title());
++        if (gb->isCheckable()) {
++            ndhFlushPending(pending, rows);
++            const QString id = ndhIdOf(gb, st.a);
++            QJsonObject f;
++            f["kind"] = "check";
++            f["id"] = id;
++            if (!title.isEmpty()) {
++                f["label"] = title;
++            }
++            f["value"] = gb->isChecked();
++            f["enabled"] = gb->isEnabled();
++            rows.append(f);
++            FieldRef ref;
++            ref.type = FieldRef::GroupCheck;
++            ref.widget = gb;
++            st.a.fields.insert(id, ref);
++        } else if (!title.isEmpty()) {
++            ndhFlushPending(pending, rows);
++            QJsonObject s;
++            s["kind"] = "section";
++            s["label"] = title;
++            rows.append(s);
++        }
++        if (gb->layout()) {
++            ndhWalkLayout(gb->layout(), st, pending, rows);
++        } else {
++            const auto children = gb->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
++            for (QWidget* cw : children) {
++                ndhWalkWidget(cw, st, pending, rows);
++            }
++        }
++        ndhFlushAutoGroup(st, rows);
++        return;
++    }
++
++    if (auto* cb = qobject_cast<QCheckBox*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        const QString own = ndhCleanLabel(cb->text());
++        if (label.isEmpty()) {
++            label = own;
++            if (label.isEmpty()) {
++                label = ndhCleanLabel(cb->accessibleName());
++            }
++        } else if (!own.isEmpty() && own != label) {
++            label = label + QStringLiteral(" · ") + own;
++        }
++        const QString id = ndhIdOf(cb, st.a);
++        QJsonObject f;
++        f["kind"] = "check";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = cb->isChecked();
++        f["enabled"] = cb->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::Check;
++        ref.widget = cb;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* combo = qobject_cast<QComboBox*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(combo->accessibleName());
++        }
++        const QString id = ndhIdOf(combo, st.a);
++        QJsonObject f;
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["enabled"] = combo->isEnabled();
++        FieldRef ref;
++        if (auto* fcombo = qobject_cast<QFontComboBox*>(combo)) {
++            f["kind"] = QStringLiteral("font");
++            f["value"] = fcombo->currentFont().family();
++            ref.type = FieldRef::FontCombo;
++        } else {
++            QJsonArray options;
++            for (int i = 0; i < combo->count(); ++i) {
++                options.append(combo->itemText(i));
++            }
++            f["kind"] = "combo";
++            f["options"] = options;
++            f["value"] = combo->currentIndex();
++            ref.type = FieldRef::Combo;
++        }
++        rows.append(f);
++        ref.widget = combo;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* dsb = qobject_cast<QDoubleSpinBox*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(dsb->accessibleName());
++        }
++        const QString id = ndhIdOf(dsb, st.a);
++        QJsonObject f;
++        f["kind"] = "dspin";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = dsb->value();
++        f["min"] = dsb->minimum();
++        f["max"] = dsb->maximum();
++        f["step"] = dsb->singleStep();
++        f["decimals"] = dsb->decimals();
++        if (!dsb->suffix().isEmpty()) {
++            f["suffix"] = dsb->suffix();
++        }
++        f["enabled"] = dsb->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::DoubleSpin;
++        ref.widget = dsb;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* sb = qobject_cast<QSpinBox*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(sb->accessibleName());
++        }
++        const QString id = ndhIdOf(sb, st.a);
++        QJsonObject f;
++        f["kind"] = "spin";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = sb->value();
++        f["min"] = sb->minimum();
++        f["max"] = sb->maximum();
++        f["step"] = sb->singleStep();
++        if (!sb->suffix().isEmpty()) {
++            f["suffix"] = sb->suffix();
++        }
++        f["enabled"] = sb->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::Spin;
++        ref.widget = sb;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* le = qobject_cast<QLineEdit*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(le->accessibleName());
++        }
++        const QString id = ndhIdOf(le, st.a);
++        QJsonObject f;
++        f["kind"] = "text";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = le->text();
++        f["readonly"] = le->isReadOnly();
++        f["enabled"] = le->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::LineEdit;
++        ref.widget = le;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* te = qobject_cast<QTextEdit*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(te->accessibleName());
++        }
++        const QString id = ndhIdOf(te, st.a);
++        QJsonObject f;
++        f["kind"] = "multiline";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = te->toPlainText();
++        f["readonly"] = te->isReadOnly();
++        f["enabled"] = te->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::TextEdit;
++        ref.widget = te;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* pte = qobject_cast<QPlainTextEdit*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(pte->accessibleName());
++        }
++        const QString id = ndhIdOf(pte, st.a);
++        QJsonObject f;
++        f["kind"] = "multiline";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = pte->toPlainText();
++        f["readonly"] = pte->isReadOnly();
++        f["enabled"] = pte->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::TextEdit;
++        ref.widget = pte;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* lw = qobject_cast<QListWidget*>(w)) {
++        QString label = ndhTakeLabel(pending);
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(lw->accessibleName());
++        }
++        const QString id = ndhIdOf(lw, st.a);
++        QJsonArray options;
++        QJsonArray values;
++        QJsonArray disabled;
++        for (int i = 0; i < lw->count(); ++i) {
++            QListWidgetItem* item = lw->item(i);
++            options.append(item ? ndhCleanLabel(item->text()) : QString());
++            values.append(i);
++            if (item && item->isHidden()) {
++                disabled.append(i);
++            }
++        }
++        QJsonObject f;
++        f["kind"] = "list";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["options"] = options;
++        f["values"] = values;
++        f["disabled"] = disabled;
++        f["value"] = lw->currentRow();
++        f["enabled"] = lw->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::List;
++        ref.widget = lw;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (className == QLatin1String("Awl::ColorLabel")) {
++        const QString label = ndhTakeLabel(pending);
++        const QString id = ndhIdOf(w, st.a);
++        const QColor color = w->property("color").value<QColor>();
++        QJsonObject f;
++        f["kind"] = "color";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["value"] = color.name(QColor::HexArgb);
++        f["enabled"] = w->isEnabled();
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::Color;
++        ref.widget = w;
++        st.a.fields.insert(id, ref);
++        return;
++    }
++
++    if (auto* btn = qobject_cast<QAbstractButton*>(w)) {
++        const QString name = btn->objectName();
++        const QString id = ndhIdOf(btn, st.a);
++        if (qobject_cast<QToolButton*>(btn) && name.startsWith(QLatin1String("reset"))) {
++            st.a.buttons.insert(id, btn);
++            ndhAttachReset(rows, id);
++            return;
++        }
++        QString label = ndhCleanLabel(btn->text());
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(btn->toolTip());
++        }
++        if (label.isEmpty()) {
++            label = ndhCleanLabel(btn->accessibleName());
++        }
++        if (label.isEmpty()) {
++            label = ndhTakeLabel(pending);
++        }
++        QJsonObject f;
++        f["kind"] = "button";
++        f["id"] = id;
++        if (!label.isEmpty()) {
++            f["label"] = label;
++        }
++        f["enabled"] = btn->isEnabled();
++        f["safe"] = btn->isEnabled() && ndhButtonSafe(st.a.kind, id, nullptr, btn);
++        rows.append(f);
++        FieldRef ref;
++        ref.type = FieldRef::Button;
++        ref.widget = btn;
++        st.a.fields.insert(id, ref);
++        st.a.buttons.insert(id, btn);
++        return;
++    }
++
++    if (auto* scroll = qobject_cast<QScrollArea*>(w)) {
++        if (QWidget* content = scroll->widget()) {
++            ndhWalkWidget(content, st, pending, rows);
++        }
++        return;
++    }
++
++    if (auto* stack = qobject_cast<QStackedWidget*>(w)) {
++        if (QWidget* current = stack->currentWidget()) {
++            ndhWalkWidget(current, st, pending, rows);
++        }
++        return;
++    }
++
++    if (w->layout()) {
++        ndhWalkLayout(w->layout(), st, pending, rows);
++        return;
++    }
++
++    const auto children = w->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
++    for (QWidget* cw : children) {
++        ndhWalkWidget(cw, st, pending, rows);
++    }
++}
++
++QJsonObject ndhBuildForm(ActiveDialog& a)
++{
++    a.fields.clear();
++    a.buttons.clear();
++
++    QJsonObject form;
++    form["kind"] = a.kind;
++
++    QJsonArray actions;
++    QDialogButtonBox* bb = a.dialog->findChild<QDialogButtonBox*>("buttonBox");
++    if (bb) {
++        const auto buttons = bb->buttons();
++        for (QAbstractButton* b : buttons) {
++            const QDialogButtonBox::StandardButton sb = bb->standardButton(b);
++            if (sb == QDialogButtonBox::Ok || sb == QDialogButtonBox::Cancel
++                || sb == QDialogButtonBox::Close || sb == QDialogButtonBox::Help) {
++                continue;
++            }
++            const QString id = ndhIdOf(b, a);
++            QJsonObject act;
++            act["id"] = id;
++            act["label"] = ndhCleanLabel(b->text());
++            act["enabled"] = b->isEnabled();
++            act["safe"] = b->isEnabled() && ndhButtonSafe(a.kind, id, bb, b);
++            actions.append(act);
++            a.buttons.insert(id, b);
++        }
++    }
++
++    QJsonArray pages;
++    int initialPage = 0;
++
++    if (a.kind == QLatin1String("style")) {
++        auto* pageStack = a.dialog->findChild<QStackedWidget*>("pageStack");
++        auto* pageList = a.dialog->findChild<QListWidget*>("pageList");
++        if (pageStack) {
++            initialPage = -1;
++            for (int i = 0; i < pageStack->count(); ++i) {
++                QListWidgetItem* item = pageList ? pageList->item(i) : nullptr;
++                if (item && item->isHidden()) {
++                    continue;
++                }
++                QWidget* page = pageStack->widget(i);
++                WalkState st{ a };
++                QString pending;
++                QJsonArray rows;
++                if (page) {
++                    if (page->layout()) {
++                        ndhWalkLayout(page->layout(), st, pending, rows);
++                    } else {
++                        const auto children = page->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
++                        for (QWidget* cw : children) {
++                            ndhWalkWidget(cw, st, pending, rows, true);
++                        }
++                    }
++                }
++                ndhFlushAutoGroup(st, rows);
++                ndhFlushPending(pending, rows);
++
++                QJsonObject p;
++                p["title"] = item ? ndhCleanLabel(item->text()) : QString();
++                p["rows"] = rows;
++                if (pageList && pageList->currentRow() == i) {
++                    initialPage = pages.size();
++                }
++                pages.append(p);
++            }
++            if (initialPage < 0) {
++                initialPage = 0;
++            }
++        }
++    }
++
++    if (pages.isEmpty()) {
++        WalkState st{ a };
++        QString pending;
++        QJsonArray rows;
++        if (a.dialog->layout()) {
++            ndhWalkLayout(a.dialog->layout(), st, pending, rows);
++        } else {
++            const auto children = a.dialog->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
++            for (QWidget* cw : children) {
++                ndhWalkWidget(cw, st, pending, rows);
++            }
++        }
++        ndhFlushAutoGroup(st, rows);
++        ndhFlushPending(pending, rows);
++        QJsonObject p;
++        p["title"] = QString();
++        p["rows"] = rows;
++        pages.append(p);
++        initialPage = 0;
++    }
++
++    form["pages"] = pages;
++    form["initialPage"] = initialPage;
++    form["actions"] = actions;
++    return form;
++}
++
++QString ndhSerialize(const QJsonObject& o)
++{
++    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
++}
++
++QString ndhExportActive()
++{
++    if (!g_active || !g_active->dialog) {
++        return QString();
++    }
++    return ndhSerialize(ndhBuildForm(*g_active));
++}
++
++QJsonValue ndhParseScalar(const QString& text)
++{
++    const QJsonDocument doc = QJsonDocument::fromJson(("[" + text + "]").toUtf8());
++    if (!doc.isArray()) {
++        return QJsonValue();
++    }
++    const QJsonArray arr = doc.array();
++    return arr.isEmpty() ? QJsonValue() : arr.at(0);
++}
++
++QWidget* ndhCreateDialog(const QString& kind, int ctxId, const QString& pageCode, const QString& subPageCode, QString& error)
++{
++    const QVariant ctx = ctxId;
++
++    if (kind == QLatin1String("page")) {
++        auto* d = new PageSettings(nullptr);
++        d->setProperty("ioc_context", ctx);
++        d->classBegin();
++        d->componentComplete();
++        d->prepareNative();
++        return d;
++    }
++
++    if (kind == QLatin1String("style")) {
++        auto* d = new EditStyle(nullptr);
++        d->setProperty("ioc_context", ctx);
++        d->classBegin();
++        if (!pageCode.isEmpty()) {
++            d->setCurrentPageCode(pageCode);
++        }
++        if (!subPageCode.isEmpty() && pageCode == QLatin1String("text-styles")) {
++            d->setCurrentSubPageCode(subPageCode);
++        }
++        d->prepareNative();
++        return d;
++    }
++
++    if (kind == QLatin1String("staff")) {
++        auto* d = new EditStaff(nullptr);
++        d->setProperty("ioc_context", ctx);
++        d->classBegin();
++        d->prepareNative();
++        if (!d->hasStaff()) {
++            delete d;
++            error = QStringLiteral("no-selection");
++            return nullptr;
++        }
++        return d;
++    }
++
++    error = QStringLiteral("unsupported");
++    return nullptr;
++}
++
++} // namespace
++
++NativeDialogHost& NativeDialogHost::instance()
++{
++    static NativeDialogHost host;
++    return host;
++}
++
++QString NativeDialogHost::openForm(const QString& kind, int ctxId, const QString& pageCode, const QString& subPageCode)
++{
++    __android_log_print(ANDROID_LOG_INFO, "MSDLG", "openForm kind=%s ctx=%d page=%s",
++                        kind.toUtf8().constData(), ctxId, pageCode.toUtf8().constData());
++    if (g_active && g_active->kind == kind && g_active->dialog) {
++        return ndhExportActive();
++    }
++
++    if (g_active) {
++        closeDialog(g_active->kind, false);
++    }
++
++    QString error;
++    QWidget* dialog = ndhCreateDialog(kind, ctxId, pageCode, subPageCode, error);
++    if (!dialog) {
++        if (error.isEmpty()) {
++            error = QStringLiteral("failed");
++        }
++        QJsonObject o;
++        o["error"] = error;
++        return ndhSerialize(o);
++    }
++
++    g_active = new ActiveDialog;
++    g_active->kind = kind;
++    g_active->dialog = dialog;
++    return ndhExportActive();
++}
++
++QString NativeDialogHost::changeField(const QString& kind, const QString& fieldId, const QString& valueJson)
++{
++    __android_log_print(ANDROID_LOG_INFO, "MSDLG", "changeField kind=%s field=%s value=%s",
++                        kind.toUtf8().constData(), fieldId.toUtf8().constData(), valueJson.toUtf8().constData());
++    if (!g_active || g_active->kind != kind || !g_active->dialog) {
++        return QString();
++    }
++
++    const QJsonValue value = ndhParseScalar(valueJson);
++    const auto it = g_active->fields.constFind(fieldId);
++    if (it == g_active->fields.constEnd()) {
++        return ndhExportActive();
++    }
++
++    const FieldRef ref = it.value();
++    switch (ref.type) {
++    case FieldRef::Spin: {
++        auto* sb = qobject_cast<QSpinBox*>(ref.widget);
++        if (sb && sb->isEnabled()) {
++            const int v = value.toInt(sb->value());
++            if (sb->value() != v) {
++                sb->setValue(v);
++            }
++        }
++    } break;
++    case FieldRef::DoubleSpin: {
++        auto* dsb = qobject_cast<QDoubleSpinBox*>(ref.widget);
++        if (dsb && dsb->isEnabled()) {
++            const double v = value.toDouble(dsb->value());
++            if (!qFuzzyCompare(dsb->value() + 1.0, v + 1.0)) {
++                dsb->setValue(v);
++            }
++        }
++    } break;
++    case FieldRef::Combo: {
++        auto* combo = qobject_cast<QComboBox*>(ref.widget);
++        if (combo && combo->isEnabled()) {
++            const int idx = value.toInt(combo->currentIndex());
++            if (idx >= 0 && idx < combo->count()) {
++                if (combo->currentIndex() != idx) {
++                    combo->setCurrentIndex(idx);
++                }
++                QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, idx));
++            }
++        }
++    } break;
++    case FieldRef::FontCombo: {
++        auto* combo = qobject_cast<QFontComboBox*>(ref.widget);
++        if (combo && combo->isEnabled()) {
++            const QString family = value.toString();
++            if (combo->currentFont().family() != family) {
++                combo->setCurrentFont(QFont(family));
++            }
++        }
++    } break;
++    case FieldRef::Check: {
++        auto* btn = qobject_cast<QAbstractButton*>(ref.widget);
++        if (btn && btn->isEnabled()) {
++            const bool v = value.toBool(btn->isChecked());
++            if (btn->isChecked() != v) {
++                btn->click();
++            }
++        }
++    } break;
++    case FieldRef::GroupCheck: {
++        auto* gb = qobject_cast<QGroupBox*>(ref.widget);
++        if (gb && gb->isEnabled()) {
++            const bool v = value.toBool(gb->isChecked());
++            if (gb->isChecked() != v) {
++                gb->setChecked(v);
++                QMetaObject::invokeMethod(gb, "clicked", Q_ARG(bool, v));
++            }
++        }
++    } break;
++    case FieldRef::Radio: {
++        if (ref.buttons.isEmpty()) {
++            break;
++        }
++        const int idx = value.toInt(-1);
++        if (idx >= 0 && idx < ref.buttons.size() && ref.buttons.at(idx)->isEnabled()) {
++            if (!ref.buttons.at(idx)->isChecked()) {
++                ref.buttons.at(idx)->click();
++            }
++        }
++    } break;
++    case FieldRef::LineEdit: {
++        auto* le = qobject_cast<QLineEdit*>(ref.widget);
++        if (le && le->isEnabled() && !le->isReadOnly()) {
++            const QString s = value.toString();
++            if (le->text() != s) {
++                le->setText(s);
++                if (le->objectName() == QLatin1String("styleName")) {
++                    QMetaObject::invokeMethod(le, "textEdited", Q_ARG(QString, s));
++                    QMetaObject::invokeMethod(le, "editingFinished");
++                }
++            }
++        }
++    } break;
++    case FieldRef::TextEdit: {
++        if (auto* te = qobject_cast<QTextEdit*>(ref.widget)) {
++            if (te->isEnabled() && !te->isReadOnly()) {
++                const QString s = value.toString();
++                if (te->toPlainText() != s) {
++                    te->setPlainText(s);
++                }
++            }
++        } else if (auto* pte = qobject_cast<QPlainTextEdit*>(ref.widget)) {
++            if (pte->isEnabled() && !pte->isReadOnly()) {
++                const QString s = value.toString();
++                if (pte->toPlainText() != s) {
++                    pte->setPlainText(s);
++                }
++            }
++        }
++    } break;
++    case FieldRef::Color: {
++        if (ref.widget && ref.widget->isEnabled()) {
++            const QColor c(value.toString());
++            if (c.isValid() && ref.widget->property("color").value<QColor>() != c) {
++                ref.widget->setProperty("color", c);
++            }
++        }
++    } break;
++    case FieldRef::List: {
++        auto* lw = qobject_cast<QListWidget*>(ref.widget);
++        if (lw && lw->isEnabled()) {
++            const int row = value.toInt(lw->currentRow());
++            if (row >= 0 && row < lw->count() && lw->currentRow() != row) {
++                lw->setCurrentRow(row);
++            }
++        }
++    } break;
++    case FieldRef::Button:
++        break;
++    }
++
++    return ndhExportActive();
++}
++
++QString NativeDialogHost::runButton(const QString& kind, const QString& buttonId)
++{
++    __android_log_print(ANDROID_LOG_INFO, "MSDLG", "runButton kind=%s button=%s",
++                        kind.toUtf8().constData(), buttonId.toUtf8().constData());
++    if (!g_active || g_active->kind != kind || !g_active->dialog) {
++        return QString();
++    }
++
++    QAbstractButton* button = g_active->buttons.value(buttonId, nullptr);
++    if (!button || !button->isEnabled()) {
++        return ndhExportActive();
++    }
++
++    QDialogButtonBox* bb = g_active->dialog->findChild<QDialogButtonBox*>("buttonBox");
++    if (!ndhButtonSafe(kind, buttonId, bb, button)) {
++        return ndhExportActive();
++    }
++
++    button->click();
++    return ndhExportActive();
++}
++
++void NativeDialogHost::closeDialog(const QString& kind, bool accept)
++{
++    __android_log_print(ANDROID_LOG_INFO, "MSDLG", "closeDialog kind=%s accept=%d",
++                        kind.toUtf8().constData(), accept ? 1 : 0);
++    if (!g_active || g_active->kind != kind) {
++        return;
++    }
++
++    ActiveDialog* a = g_active;
++    g_active = nullptr;
++    QWidget* dialog = a->dialog;
++
++    if (dialog) {
++        if (kind == QLatin1String("staff")) {
++            if (auto* bb = dialog->findChild<QDialogButtonBox*>("buttonBox")) {
++                QAbstractButton* button = bb->button(accept ? QDialogButtonBox::Ok : QDialogButtonBox::Cancel);
++                if (!button && accept) {
++                    button = bb->button(QDialogButtonBox::Apply);
++                }
++                if (button) {
++                    button->click();
++                }
++            }
++        } else if (kind == QLatin1String("style")) {
++            if (auto* style = qobject_cast<EditStyle*>(dialog)) {
++                if (accept) {
++                    style->accept();
++                } else {
++                    style->reject();
++                }
++            }
++        } else if (kind == QLatin1String("page")) {
++            if (auto* page = qobject_cast<PageSettings*>(dialog)) {
++                if (accept) {
++                    page->accept();
++                } else {
++                    page->reject();
++                }
++            }
++        }
++        dialog->deleteLater();
++    }
++
++    delete a;
++}
++
++} // namespace mu::notation
++
++#if defined(Q_OS_ANDROID)
++namespace mu::notation {
++namespace {
++
++QString ndhFromJString(JNIEnv* env, jstring s)
++{
++    if (!s) {
++        return QString();
++    }
++    const char* utf8 = env->GetStringUTFChars(s, nullptr);
++    QString result = utf8 ? QString::fromUtf8(utf8) : QString();
++    if (utf8) {
++        env->ReleaseStringUTFChars(s, utf8);
++    }
++    return result;
++}
++
++jstring ndhToJString(JNIEnv* env, const QString& s)
++{
++    const QByteArray utf8 = s.toUtf8();
++    return env->NewStringUTF(utf8.constData());
++}
++
++template<typename Fn>
++auto ndhOnQtThread(Fn&& fn) -> decltype(fn())
++{
++    using R = decltype(fn());
++    QCoreApplication* app = QCoreApplication::instance();
++    if (!app || QThread::currentThread() == app->thread()) {
++        return fn();
++    }
++    R result{};
++    QMetaObject::invokeMethod(app, [&fn, &result]() { result = fn(); }, Qt::BlockingQueuedConnection);
++    return result;
++}
++
++void ndhOnQtThreadVoid(const std::function<void()>& fn)
++{
++    QCoreApplication* app = QCoreApplication::instance();
++    if (!app || QThread::currentThread() == app->thread()) {
++        fn();
++        return;
++    }
++    QMetaObject::invokeMethod(app, fn, Qt::BlockingQueuedConnection);
++}
++
++} // namespace
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_dialogForm(JNIEnv* env, jclass, jstring jkind, jint ctxId, jstring jpage, jstring jsub)
++{
++    const QString kind = ndhFromJString(env, jkind);
++    const QString page = ndhFromJString(env, jpage);
++    const QString sub = ndhFromJString(env, jsub);
++    const QString result = ndhOnQtThread([&kind, ctxId, &page, &sub]() {
++        return NativeDialogHost::instance().openForm(kind, static_cast<int>(ctxId), page, sub);
++    });
++    return ndhToJString(env, result);
++}
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_dialogChange(JNIEnv* env, jclass, jstring jkind, jstring jfield, jstring jvalue)
++{
++    const QString kind = ndhFromJString(env, jkind);
++    const QString field = ndhFromJString(env, jfield);
++    const QString value = ndhFromJString(env, jvalue);
++    const QString result = ndhOnQtThread([&kind, &field, &value]() {
++        return NativeDialogHost::instance().changeField(kind, field, value);
++    });
++    return ndhToJString(env, result);
++}
++
++extern "C" JNIEXPORT jstring JNICALL Java_me_lakitu_musescore_EngineBridge_dialogButton(JNIEnv* env, jclass, jstring jkind, jstring jbutton)
++{
++    const QString kind = ndhFromJString(env, jkind);
++    const QString button = ndhFromJString(env, jbutton);
++    const QString result = ndhOnQtThread([&kind, &button]() {
++        return NativeDialogHost::instance().runButton(kind, button);
++    });
++    return ndhToJString(env, result);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_me_lakitu_musescore_EngineBridge_dialogClose(JNIEnv* env, jclass, jstring jkind, jboolean accept)
++{
++    const QString kind = ndhFromJString(env, jkind);
++    ndhOnQtThreadVoid([&kind, accept]() {
++        NativeDialogHost::instance().closeDialog(kind, accept == JNI_TRUE);
++    });
++}
++} // namespace mu::notation
++#endif
+diff --git a/src/notationscene/widgets/nativedialoghost.h b/src/notationscene/widgets/nativedialoghost.h
+new file mode 100644
+index 0000000000..781ae1f446
+--- /dev/null
++++ b/src/notationscene/widgets/nativedialoghost.h
+@@ -0,0 +1,42 @@
++/*
++ * SPDX-License-Identifier: GPL-3.0-only
++ * MuseScore-Studio-CLA-applies
++ *
++ * MuseScore Studio
++ * Music Composition & Notation
++ *
++ * Copyright (C) 2026 MuseScore Limited and others
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 3 as
++ * published by the Free Software Foundation.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <QString>
++
++namespace mu::notation {
++// Drives the three modeless page settings / staff properties / style dialogs
++// from the native Android front end. The dialogs are the existing Qt widgets;
++// the native Activity shows a reflected copy of their widgets as a form and
++// writes values back through the same signals a desktop user would trigger.
++class NativeDialogHost
++{
++public:
++    static NativeDialogHost& instance();
++
++    //! Called on the Qt thread by the JNI bridge.
++    QString openForm(const QString& kind, int ctxId, const QString& pageCode, const QString& subPageCode);
++    QString changeField(const QString& kind, const QString& fieldId, const QString& valueJson);
++    QString runButton(const QString& kind, const QString& buttonId);
++    void closeDialog(const QString& kind, bool accept);
++};
++}
 diff --git a/src/notationscene/widgets/pagesettings.cpp b/src/notationscene/widgets/pagesettings.cpp
-index c8d886244a..1ab7e65181 100644
+index c8d886244a..51e611359f 100644
 --- a/src/notationscene/widgets/pagesettings.cpp
 +++ b/src/notationscene/widgets/pagesettings.cpp
 @@ -24,6 +24,8 @@
@@ -8994,7 +11417,7 @@ index c8d886244a..1ab7e65181 100644
  PageSettings::PageSettings(QWidget* parent)
      : muse::ui::WidgetDialog(parent)
  {
-@@ -49,7 +85,54 @@ PageSettings::PageSettings(QWidget* parent)
+@@ -49,8 +85,55 @@ PageSettings::PageSettings(QWidget* parent)
      setupUi(this);
      setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
      setModal(true);
@@ -9002,8 +11425,8 @@ index c8d886244a..1ab7e65181 100644
 +#if defined(Q_OS_ANDROID)
 +    applyAndroidLayout();
 +#endif
-+}
-+
+ }
+ 
 +#if defined(Q_OS_ANDROID)
 +void PageSettings::applyAndroidLayout()
 +{
@@ -9044,12 +11467,19 @@ index c8d886244a..1ab7e65181 100644
 +    pageGroup->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 +    pageOffsetEntry->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 +    pageOffsetEntry->setMinimumHeight(38);
- }
++}
 +#endif
- 
++
  void PageSettings::componentComplete()
  {
-@@ -110,6 +193,10 @@ void PageSettings::showEvent(QShowEvent* event)
+     mmUnit = configuration()->metricUnit();
+@@ -105,11 +188,20 @@ void PageSettings::componentComplete()
+ 
+ void PageSettings::showEvent(QShowEvent* event)
+ {
+-    projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit page settings"));
+-    updateValues();
++    prepareNative();
  
      WidgetStateStore::restoreGeometry(this);
      QWidget::showEvent(event);
@@ -9057,14 +11487,28 @@ index c8d886244a..1ab7e65181 100644
 +    WidgetUtils::fitAndroidDialog(this);
 +    WidgetUtils::enableAndroidTouchScrolling(this);
 +#endif
++}
++
++void PageSettings::prepareNative()
++{
++    projectSession()->currentNotation()->undoStack()->prepareChanges(muse::TranslatableString("undoableAction", "Edit page settings"));
++    updateValues();
  }
  
  void PageSettings::hideEvent(QHideEvent* event)
 diff --git a/src/notationscene/widgets/pagesettings.h b/src/notationscene/widgets/pagesettings.h
-index 9ddcdc385a..7bd9828bb5 100644
+index 9ddcdc385a..60ce7d57fc 100644
 --- a/src/notationscene/widgets/pagesettings.h
 +++ b/src/notationscene/widgets/pagesettings.h
-@@ -57,6 +57,10 @@ private:
+@@ -47,6 +47,7 @@ public:
+     explicit PageSettings(QWidget* parent = 0);
+ 
+     void componentComplete() override;
++    void prepareNative();
+ 
+ public slots:
+     void accept() override;
+@@ -57,6 +58,10 @@ private:
      void hideEvent(QHideEvent*) override;
      void keyPressEvent(QKeyEvent* event) override;
  

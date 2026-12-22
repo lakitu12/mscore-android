@@ -171,6 +171,25 @@ class ScoreActivity : QtActivity(), EngineBridge.Listener {
         }
     }
 
+    override fun onNativeDialogRequested(kind: String, pageCode: String, subPageCode: String, ctxId: Int) {
+        runOnUiThread {
+            android.util.Log.i("MSDLG", "activity request kind=" + kind + " finishing=" + isFinishing + " destroyed=" + isDestroyed)
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            val target = when (kind) {
+                "style" -> EditStyleActivity::class.java
+                "page" -> PageSettingsActivity::class.java
+                "staff" -> StaffPropertiesActivity::class.java
+                else -> return@runOnUiThread
+            }
+            startActivity(
+                Intent(this, target)
+                    .putExtra(NativeFormActivity.EXTRA_PAGE, pageCode)
+                    .putExtra(NativeFormActivity.EXTRA_SUB_PAGE, subPageCode)
+                    .putExtra(NativeFormActivity.EXTRA_CTX, ctxId),
+            )
+        }
+    }
+
     /** Called by HomeActivity when this engine session is reused for another score. */
     fun loadScore(path: String?, instruments: List<String>?) {
         // A sheet left open from the previous score belongs to that score's

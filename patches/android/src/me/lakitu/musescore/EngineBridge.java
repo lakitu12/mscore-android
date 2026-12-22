@@ -21,6 +21,8 @@ public final class EngineBridge {
         void onBackgroundScoreSaved(String path);
 
         void onPanelOpened(boolean opened);
+
+        void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId);
     }
 
     private static volatile Listener sListener;
@@ -75,6 +77,16 @@ public final class EngineBridge {
         }
     }
 
+    /** Called from C++ instead of opening one of the Qt widget dialogs. */
+    public static void onNativeDialogRequested(String kind, String pageCode, String subPageCode, int ctxId) {
+        Listener listener = sListener;
+        android.util.Log.i("MSDLG", "java request kind=" + kind + " page=" + pageCode
+                + " sub=" + subPageCode + " ctx=" + ctxId + " listener=" + (listener != null));
+        if (listener != null) {
+            listener.onNativeDialogRequested(kind, pageCode, subPageCode, ctxId);
+        }
+    }
+
     /** Dispatch a command:// URI on the engine's Qt thread. */
     public static native void dispatchCommand(String command);
 
@@ -113,4 +125,16 @@ public final class EngineBridge {
 
     /** Tell the QML editor that the score was reloaded, so it refits the zoom. */
     public static native void notifyViewRefit();
+
+    /** Build (or re-read) the form description of the open native dialog. */
+    public static native String dialogForm(String kind, int ctxId, String pageCode, String subPageCode);
+
+    /** Write one field change into the engine dialog; returns the updated form. */
+    public static native String dialogChange(String kind, String fieldId, String valueJson);
+
+    /** Press a dialog button (reset, previous/next staff, apply); returns the updated form. */
+    public static native String dialogButton(String kind, String buttonId);
+
+    /** Finish the engine dialog: commit the changes or roll them back. */
+    public static native void dialogClose(String kind, boolean accept);
 }

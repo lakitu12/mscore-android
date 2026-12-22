@@ -46,6 +46,27 @@
             android:label="@string/instrument_title" />
 
         <activity
+            android:name="me.lakitu.musescore.EditStyleActivity"
+            android:exported="false"
+            android:label="@string/edit_style_title"
+            android:theme="@style/Theme.MuseScore.Form"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="me.lakitu.musescore.PageSettingsActivity"
+            android:exported="false"
+            android:label="@string/page_settings_title"
+            android:theme="@style/Theme.MuseScore.Form"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <activity
+            android:name="me.lakitu.musescore.StaffPropertiesActivity"
+            android:exported="false"
+            android:label="@string/staff_properties_title"
+            android:theme="@style/Theme.MuseScore.Form"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
+
+        <activity
             android:name="me.lakitu.musescore.ScoreActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
             android:label="@string/app_name"

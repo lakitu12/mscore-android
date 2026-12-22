@@ -19,4 +19,13 @@
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
     </style>
+
+    <!-- The native engine dialogs are full-screen Activities, but they must
+         stay translucent to Android so the ScoreActivity underneath is only
+         paused, not stopped: Qt stops pumping its event loop once the Qt
+         Activity is stopped, which would hang every JNI call back into it. -->
+    <style name="Theme.MuseScore.Form" parent="Theme.MuseScore">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

@@ -61,4 +61,12 @@
     <string name="settings_language_follow_system">Follow system</string>
     <string name="settings_clear_recent">Clear recent scores</string>
     <string name="clear_recent_done">Recent scores cleared</string>
+    <string name="page_settings_title">Page settings</string>
+    <string name="staff_properties_title">Staff properties</string>
+    <string name="edit_style_title">Style</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_reset">Reset</string>
+    <string name="dialog_part_not_migrated">This part has not been migrated to the native dialog yet</string>
+    <string name="dialog_no_selection">Select an element on the score first</string>
+    <string name="dialog_open_failed">Could not open this dialog</string>
 </resources>

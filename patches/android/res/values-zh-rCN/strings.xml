@@ -60,4 +60,12 @@
     <string name="settings_language_follow_system">跟随系统</string>
     <string name="settings_clear_recent">清空最近乐谱</string>
     <string name="clear_recent_done">已清空最近乐谱</string>
+    <string name="page_settings_title">页面设置</string>
+    <string name="staff_properties_title">谱表属性</string>
+    <string name="edit_style_title">样式</string>
+    <string name="dialog_ok">确定</string>
+    <string name="dialog_reset">重置</string>
+    <string name="dialog_part_not_migrated">此部分尚未迁移到原生界面</string>
+    <string name="dialog_no_selection">请先在乐谱上选中一个元素</string>
+    <string name="dialog_open_failed">无法打开此对话框</string>
 </resources>
