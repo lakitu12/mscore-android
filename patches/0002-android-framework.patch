@@ -3409,10 +3409,10 @@ index 27d8101c..b9f0686a 100644
  
          readonly property bool sectionsEnabled: root.sectionRoleName !== ""
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
-index fa8f1adf..7ca95601 100644
+index fa8f1adf..a21dd958 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
 +++ b/framework/uicomponents/qml/Muse/UiComponents/dialogview.cpp
-@@ -51,6 +51,32 @@ void DialogView::initView()
+@@ -51,6 +51,49 @@ void DialogView::initView()
      m_view->setFlags(Qt::Dialog);
      m_view->setIcon(QIcon(uiConfiguration()->appIconPath().toString()));
  
@@ -3440,12 +3440,29 @@ index fa8f1adf..7ca95601 100644
 +
 +    watchScreen(m_view->screen());
 +    QObject::connect(m_view, &QWindow::screenChanged, this, watchScreen);
++
++    //! NOTE The content can change size after the dialog is open (wrapped
++    //! text settles, or QML re-applies its size when the screen turns). Run
++    //! the geometry pass again so the window follows the new size instead of
++    //! keeping the position it was opened at.
++    auto relayout = [this]() {
++        if (m_view && m_view->isVisible()) {
++            updateGeometry();
++        }
++    };
++    //! NOTE Queued, not direct: updateGeometry writes the settled size back
++    //! into the content properties, which notify again. A direct connection
++    //! turns that echo into a synchronous re-entrant loop that starves the
++    //! event loop, so the platform resize events of a rotation never get
++    //! delivered and the dialog keeps the geometry of the old orientation.
++    connect(this, &WindowView::contentWidthChanged, this, relayout, Qt::QueuedConnection);
++    connect(this, &WindowView::contentHeightChanged, this, relayout, Qt::QueuedConnection);
 +#endif
 +
      if (m_frameless) {
          m_view->setColor(QColor(Qt::transparent));
      } else {
-@@ -93,6 +119,26 @@ void DialogView::beforeOpen()
+@@ -93,6 +136,26 @@ void DialogView::beforeOpen()
      setRetCode(Ret::Code::Cancel);
  
      windowsController()->regWindow(m_view->winId());
@@ -3472,6 +3489,21 @@ index fa8f1adf..7ca95601 100644
  }
  
  void DialogView::onHidden()
+@@ -160,6 +223,14 @@ void DialogView::updateGeometry()
+ 
+     setContentWidth(dlgRect.width());
+     setContentHeight(dlgRect.height());
++#ifdef Q_OS_ANDROID
++    //! NOTE Content changes only re-size the view (WindowView::updateSize)
++    //! and leave it at the old position. Move the window to the rect that was
++    //! just settled on, so a clamped or re-centred dialog stays on screen.
++    if (m_view && m_view->isVisible() && m_view->geometry() != dlgRect) {
++        m_view->setGeometry(dlgRect);
++    }
++#endif
+ }
+ 
+ QRect DialogView::viewGeometry() const
 diff --git a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h b/framework/uicomponents/qml/Muse/UiComponents/dialogview.h
 index 5d816390..89956685 100644
 --- a/framework/uicomponents/qml/Muse/UiComponents/dialogview.h

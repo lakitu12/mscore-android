@@ -12784,7 +12784,7 @@ index 56ac379b82..fea7030441 100644
      }
  }
 diff --git a/src/project/qml/MuseScore/Project/MigrationDialog.qml b/src/project/qml/MuseScore/Project/MigrationDialog.qml
-index 81f2ceb330..5cd205f38d 100644
+index 81f2ceb330..f7f00689d8 100644
 --- a/src/project/qml/MuseScore/Project/MigrationDialog.qml
 +++ b/src/project/qml/MuseScore/Project/MigrationDialog.qml
 @@ -23,7 +23,9 @@
@@ -12797,7 +12797,7 @@ index 81f2ceb330..5cd205f38d 100644
  
  import Muse.Ui
  import Muse.UiComponents
-@@ -46,24 +48,71 @@ StyledDialogView {
+@@ -46,24 +48,115 @@ StyledDialogView {
      property bool isRemapPercussion: true
      property bool isAskAgain: true
  
@@ -12837,11 +12837,30 @@ index 81f2ceb330..5cd205f38d 100644
 +                                                + footer.Layout.topMargin + footer.Layout.bottomMargin
 +                                                + separator.height
 +
-+    function applyContentSize() {
-+        root.contentWidth = Math.min(root.desktopContentWidth, root.maxContentWidth)
-+        root.contentHeight = root.fitsDesktopSize
++    function applyContentSize(withWidth: bool) {
++        //! NOTE Read Screen directly here: a binding on it in this dialog does
++        //! not re-evaluate when the screen turns, so the limits would stay at
++        //! the values of the orientation the dialog was created in.
++        const maxW = Math.max(240, Screen.width - 16)
++        const maxH = Math.max(240, Screen.height - 32)
++        const fitsDesktop = root.desktopContentWidth <= maxW && root.desktopContentHeight <= maxH
++
++        const w = Math.min(root.desktopContentWidth, maxW)
++        const h = fitsDesktop
 +                ? root.desktopContentHeight
-+                : Math.min(root.maxContentHeight, Math.max(root.desktopContentHeight, root.contentColumnHeight))
++                : Math.min(maxH, Math.max(root.desktopContentHeight, root.contentColumnHeight))
++
++        //! NOTE Assign only what changed and what this call is allowed to
++        //! change: DialogView writes its settled (clamped) size back into
++        //! these properties, and the content re-wraps at the clamped width,
++        //! which changes the column height again. Re-posting unchanged values
++        //! keeps a resize -> rewrap -> repost loop spinning forever.
++        if (withWidth && root.contentWidth !== w) {
++            root.contentWidth = w
++        }
++        if (root.contentHeight !== h) {
++            root.contentHeight = h
++        }
 +    }
 +
 +    contentWidth: Math.min(desktopContentWidth, maxContentWidth)
@@ -12851,16 +12870,41 @@ index 81f2ceb330..5cd205f38d 100644
 +
 +    //! NOTE DialogView::updateGeometry writes the geometry it settled on back
 +    //! into contentWidth / contentHeight, which cuts the bindings above. Re-apply
-+    //! the size when the screen turns or the wrapped content changes height.
++    //! the size when the screen turns or the wrapped content changes height. A
++    //! screen turn re-posts the width; a rewrap only the height, or the two
++    //! sides fight over the width while the window still has the old size.
++    //! NOTE A rotation reaches the dialog in stages: the QML screen changes
++    //! first, the screen's available geometry a moment later and the app window
++    //! last. The immediate re-post still sees stale limits and settles on the
++    //! clamped old size, so the settle counter re-posts a couple of times
++    //! after everything has caught up. The re-posts run off a repeating timer:
++    //! a one-shot Timer restarted from the screen-change handlers never fired
++    //! on device, while this timer's ticks do.
++    property int settlePending: 0
++
++    Timer {
++        interval: 250
++        repeat: true
++        running: true
++        onTriggered: {
++            if (root.settlePending > 0) {
++                root.settlePending--
++                root.applyContentSize(true)
++            }
++        }
++    }
++
 +    Connections {
 +        target: Screen
 +
 +        function onWidthChanged() {
-+            root.applyContentSize()
++            root.applyContentSize(true)
++            root.settlePending = 2
 +        }
 +
 +        function onHeightChanged() {
-+            root.applyContentSize()
++            root.applyContentSize(true)
++            root.settlePending = 2
 +        }
 +    }
 +
@@ -12868,23 +12912,23 @@ index 81f2ceb330..5cd205f38d 100644
 +        target: contentColumn
 +
 +        function onImplicitHeightChanged() {
-+            root.applyContentSize()
++            root.applyContentSize(false)
 +        }
 +    }
 +
      //! NOTE Different dialogs for different migration versions
      onOpened: {
          switch(root.migrationType) {
-@@ -78,6 +127,8 @@ StyledDialogView {
+@@ -78,6 +171,8 @@ StyledDialogView {
          default:
              console.assert(false, "Wrong migration type!")
          }
 +
-+        Qt.callLater(root.applyContentSize)
++        Qt.callLater(function () { root.applyContentSize(true) })
      }
  
      function makeRet(isApply) {
-@@ -103,18 +154,35 @@ StyledDialogView {
+@@ -103,18 +198,35 @@ StyledDialogView {
          spacing: 0
          anchors.fill: parent
  
@@ -12896,9 +12940,7 @@ index 81f2ceb330..5cd205f38d 100644
              Layout.fillWidth: true
 -            Layout.margins: 20
 +            Layout.fillHeight: true
- 
--            onLoaded: {
--                item.activateNavigation()
++
 +            contentWidth: width
 +            contentHeight: contentColumn.implicitHeight
 +
@@ -12907,7 +12949,9 @@ index 81f2ceb330..5cd205f38d 100644
 +
 +                width: scroll.width
 +                spacing: 0
-+
+ 
+-            onLoaded: {
+-                item.activateNavigation()
 +                Loader {
 +                    id: loader
 +
